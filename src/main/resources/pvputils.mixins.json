@@ -1,0 +1,23 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "dev.pvputils.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "ClientPlayNetworkHandlerMixin",
+    "ClientPlayerEntityMixin",
+    "CreativeInventoryScreenMixin",
+    "EntityRendererMixin",
+    "EquipmentRendererMixin",
+    "HandledScreenAccessor",
+    "HandledScreenMixin",
+    "ItemModelManagerMixin",
+    "ItemRenderStateMixin",
+    "ItemRendererMixin",
+    "LayerRenderStateAccessor",
+    "LivingEntityAccessor"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

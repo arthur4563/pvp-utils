@@ -1,0 +1,74 @@
+package dev.pvputils;
+
+import dev.pvputils.config.ModConfig;
+import dev.pvputils.lock.ItemLock;
+import dev.pvputils.mixin.HandledScreenAccessor;
+import net.fabricmc.fabric.api.client.rendering.v1.DrawItemStackOverlayCallback;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents;
+import net.minecraft.client.gui.screen.ingame.HandledScreen;
+import net.minecraft.item.ItemStack;
+import net.minecraft.screen.slot.Slot;
+import dev.pvputils.hud.PvpHud;
+import dev.pvputils.invsee.InvseeOverlay;
+import dev.pvputils.screen.MainMenuScreen;
+import dev.pvputils.totem.TotemPopTracker;
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.minecraft.client.option.KeyBinding;
+import net.minecraft.client.util.InputUtil;
+import net.minecraft.util.Identifier;
+
+public final class PvpUtilsClient implements ClientModInitializer {
+    public static final String MOD_ID = "pvputils";
+    public static KeyBinding menuKey;
+    public static KeyBinding lockKey;
+
+    @Override
+    public void onInitializeClient() {
+        ModConfig.load();
+        dev.pvputils.update.Updater.onStart();
+        KeyBinding.Category category = KeyBinding.Category.create(Identifier.of(MOD_ID, "main"));
+        menuKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.pvputils.menu", InputUtil.Type.KEYSYM, InputUtil.GLFW_KEY_RIGHT_SHIFT, category));
+
+        lockKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.pvputils.lock", InputUtil.Type.KEYSYM, InputUtil.GLFW_KEY_K, category));
+
+        ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            dev.pvputils.totem.TotemAutoDetect.tick(client);
+            TotemPopTracker.tick(client);
+            dev.pvputils.warn.TotemWarning.tick(client);
+            dev.pvputils.warn.ArmorWarning.tick(client);
+            dev.pvputils.egap.EGapTracker.tick(client);
+            while (lockKey.wasPressed()) {
+                if (client.player != null && client.currentScreen == null) {
+                    ItemStack s = client.player.getMainHandStack();
+                    ItemLock.toggle(s.isEmpty() ? client.player.getOffHandStack() : s);
+                }
+            }
+            while (menuKey.wasPressed()) {
+                if (client.currentScreen == null) client.setScreen(new MainMenuScreen(null));
+            }
+        });
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> { TotemPopTracker.clear(); dev.pvputils.warn.TotemWarning.reset(); dev.pvputils.egap.EGapTracker.clear(); });
+        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> { TotemPopTracker.clear(); dev.pvputils.egap.EGapTracker.clear(); });
+        HudElementRegistry.addLast(Identifier.of(MOD_ID, "hud"), PvpHud::render);
+        InvseeOverlay.register();
+
+        // Item Lock: Taste im Inventar über einem Slot
+        ScreenEvents.AFTER_INIT.register((client, screen, w, h) -> {
+            if (!(screen instanceof HandledScreen<?>)) return;
+            ScreenKeyboardEvents.allowKeyPress(screen).register((s, key) -> {
+                if (!lockKey.matchesKey(key)) return true;
+                Slot slot = ((HandledScreenAccessor) s).pvputils$getFocusedSlot();
+                if (slot == null || !slot.hasStack()) return true;
+                ItemLock.toggle(slot.getStack());
+                return false;
+            });
+        });
+        if (Boolean.getBoolean("pvputils.prodtest")) ProdTest.register();
+        DrawItemStackOverlayCallback.EVENT.register((ctx, tr, stack, x, y) -> ItemLock.drawIcon(ctx, stack, x, y));
+    }
+}

@@ -1,0 +1,67 @@
+plugins {
+    id 'fabric-loom' version '1.14.10'
+}
+version = project.mod_version
+group = 'dev.pvputils'
+base { archivesName = 'pvp-utils' }
+repositories { maven { url = 'https://repo1.maven.org/maven2/' } }
+dependencies {
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    mappings "net.fabricmc:yarn:${project.yarn_mappings}:v2"
+    modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    // Nur die Teile von Fabric API, die die Mod braucht – direkt in die Jar gepackt (Jar-in-Jar).
+    // So muss man Fabric API nicht extra installieren.
+    [
+        "fabric-api-base",
+        "fabric-lifecycle-events-v1",
+        "fabric-key-binding-api-v1",
+        "fabric-networking-api-v1",
+        "fabric-rendering-v1",
+        "fabric-screen-api-v1",
+        "fabric-resource-loader-v0",
+        "fabric-resource-loader-v1",
+        "fabric-transitive-access-wideners-v1",
+    ].each { name ->
+        def dep = fabricApi.module(name, project.fabric_version)
+        modImplementation dep
+        include dep
+    }
+}
+processResources {
+    inputs.property "version", project.version
+    filesMatching("fabric.mod.json") { expand "version": project.version }
+}
+java {
+    sourceCompatibility = JavaVersion.VERSION_21
+    targetCompatibility = JavaVersion.VERSION_21
+}
+tasks.withType(JavaCompile).configureEach { it.options.release = 21; it.options.encoding = 'UTF-8' }
+
+// ---- Nur für den automatischen Test (kommt NICHT in die fertige Mod) ----
+sourceSets {
+    testmod {
+        compileClasspath += main.compileClasspath + main.output
+        runtimeClasspath += main.runtimeClasspath + main.output
+    }
+}
+loom {
+    runs {
+        testClient {
+            client()
+            name = "Test Client"
+            source sourceSets.testmod
+            programArgs "--width", "1280", "--height", "720"
+            vmArgs "-Dpvputils.autotest=true"
+            runDir "run"
+        }
+    }
+}
+
+// Test mit der fertigen Jar in einem echten (nicht-Entwickler-) Minecraft
+tasks.register("prodClient", net.fabricmc.loom.task.prod.ClientProductionRunTask) {
+    if (!project.hasProperty("onlyExtra")) mods.from(remapJar)
+    // Für Tests: weitere Jars dazulegen, z.B. -PextraMods=/pfad/alt.jar
+    if (project.hasProperty("extraMods")) mods.from(project.property("extraMods").toString().split(","))
+    jvmArgs.add("-Dpvputils.prodtest=true")
+    if (project.hasProperty("prodJvm")) project.property("prodJvm").toString().split(" ").each { jvmArgs.add(it) }
+}

@@ -1,0 +1,213 @@
+package dev.pvputils.config;
+
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import net.fabricmc.loader.api.FabricLoader;
+
+import java.io.Reader;
+import java.io.Writer;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/** Alle Einstellungen der Mod. Wird als config/pvputils.json gespeichert. */
+public final class ModConfig {
+    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+    private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("pvputils.json");
+    private static ModConfig instance = new ModConfig();
+
+    // ---------- Allgemein ----------
+    public int accentColor = 0xFF3B82F6;
+
+    // ---------- Blast Checker ----------
+    public boolean blastEnabled = true;
+    /** Getragene Rüstung (bei dir und allen anderen Spielern / Rüstungsständern). */
+    public boolean blastWorn = true;
+    /** Rüstungs-Items (Inventar, Hand, Boden, Item-Rahmen). */
+    public boolean blastItems = true;
+    public int blastColor = 0xFFFF0C0C;
+    /** Ab welcher Stufe markiert wird (1-4). */
+    public int blastMinLevel = 1;
+
+    // ---------- Totem Pop Counter ----------
+    public boolean totemEnabled = true;
+    /** Leer = jedes Item, das einen Totem-Effekt hat. Sonst z.B. "minecraft:totem_of_undying". */
+    public String totemItemId = "";
+    /** Server-Totem bei jedem Pop automatisch erkennen (für Server, die das Item ständig wechseln). */
+    public boolean totemAuto = true;
+    public boolean totemAutoMessage = true;
+    /** Fallback: Pop erkennen, wenn das Totem-Item aus der Hand eines Spielers verschwindet. */
+    public boolean totemItemFallback = true;
+    public boolean totemChat = true;
+    public String totemChatFormat = "&c{name} &7hat &e{pops} &7Totem{s} gepoppt";
+    public boolean totemDeathChat = true;
+    public String totemDeathFormat = "&c{name} &7ist nach &e{pops} &7Pop{s} gestorben";
+    public boolean totemToast = true;
+    public boolean totemHud = true;
+    public int totemHudMax = 5;
+    public boolean totemSound = false;
+    public int totemSoundVolume = 60;
+    public boolean totemCountSelf = true;
+    public boolean totemResetOnDeath = true;
+    /** 0 = aus. */
+    public int totemResetSeconds = 0;
+    public boolean totemNametag = true;
+    public int totemHudX = 6;
+    public int totemHudY = 6;
+
+    // ---------- InvSee ----------
+    public boolean invseeSummary = true;
+    public boolean invseeItemNames = true;
+    public boolean invseeEveryChest = false;
+    public boolean invseeSeparate = false;
+    /** Hintergrund-Deckkraft 0-100. */
+    public int invseeBackground = 85;
+    public boolean invseeHideZero = false;
+    public boolean invseeShowBlast = true;
+    /** Befehle, die als InvSee zählen (ohne /). */
+    public String invseeCommands = "invsee,inv,openinv,see";
+    public List<String> invseeItems = new ArrayList<>(List.of(
+            "minecraft:totem_of_undying", "minecraft:end_crystal", "minecraft:enchanted_golden_apple"));
+    /** -1 = automatisch links neben dem Inventar. */
+    public int invseeListX = -1;
+    public int invseeListY = -1;
+    public Map<String, int[]> invseeSeparatePos = new HashMap<>();
+
+    // ---------- Item Lock ----------
+    public boolean lockEnabled = true;
+    /** Gesperrte Item-Typen, z.B. "minecraft:elytra". */
+    public List<String> lockedItems = new ArrayList<>();
+    public boolean lockShowIcon = true;
+    public boolean lockMessage = true;
+
+    // ---------- Totem-Warnung ----------
+    public boolean warnEnabled = true;
+    /** Totem in der Haupthand zählt auch als "geschützt". */
+    public boolean warnMainHand = false;
+    public String warnText = "KEIN TOTEM!";
+    public boolean warnShowCount = true;
+    public int warnColor = 0xFFFF0C0C;
+    public boolean warnBlink = true;
+    public boolean warnVignette = true;
+    public int warnSize = 200;
+    public int warnHeight = 30;
+    public boolean warnSound = true;
+    /** 0 = Glocke, 1 = Bass, 2 = Amboss, 3 = Pling */
+    public int warnSoundType = 0;
+    public int warnSoundVolume = 80;
+    /** Sekunden zwischen Wiederholungen, 0 = nur einmal. */
+    public int warnRepeat = 0;
+    public boolean warnOnlyEnemies = false;
+    public int warnEnemyRange = 20;
+    /** Warnung erst nach dem ersten Totem in der Session (nicht direkt nach dem Joinen). */
+    public boolean warnOnlyAfterHeld = true;
+
+    // ---------- Rüstungs-Warnung ----------
+    public boolean armorWarnEnabled = true;
+    public int armorWarnPercent = 20;
+    public String armorWarnText = "RÜSTUNG FAST KAPUTT!";
+    public int armorWarnColor = 0xFFF97316;
+    public int armorWarnSize = 150;
+    public int armorWarnHeight = 42;
+    public boolean armorWarnBlink = true;
+    public boolean armorWarnVignette = false;
+    public boolean armorWarnElytra = true;
+    public boolean armorWarnSound = true;
+    public int armorWarnSoundType = 1;
+    public int armorWarnVolume = 80;
+    public int armorWarnRepeat = 0;
+
+    // ---------- Gegner-Effekte ----------
+    public boolean effEnabled = true;
+    public boolean effNametag = true;
+    public boolean effHud = true;
+    /** false = nur PvP-wichtige Effekte */
+    public boolean effShowAll = false;
+    public int effRange = 32;
+    public int effHudMax = 5;
+    /** -1 = rechts am Rand */
+    public int effHudX = -1;
+    public int effHudY = 60;
+
+    // ---------- E-Gap Tracker ----------
+    public boolean egapEnabled = true;
+    /** Leer = minecraft:enchanted_golden_apple (für Server mit eigenem Item). */
+    public String egapItemId = "";
+    public boolean egapCountGapples = false;
+    public boolean egapChat = true;
+    public String egapChatFormat = "&d{name} &7hat einen &dE-Gap &7gegessen &8(&e{count}&8)";
+    public String gapChatFormat = "&6{name} &7hat einen &6Goldapfel &7gegessen &8(&e{count}&8)";
+    public boolean egapNametag = true;
+    public boolean egapShowTimer = true;
+    public boolean egapHud = true;
+    public int egapHudMax = 5;
+    public int egapHudX = -1;
+    public int egapHudY = 130;
+    public boolean egapSound = false;
+    public int egapSoundVolume = 60;
+    public boolean egapSelf = false;
+    public boolean egapResetOnDeath = true;
+    public int egapResetSeconds = 0;
+
+    // ---------- Updates ----------
+    public boolean updateCheck = true;
+    public boolean updateAuto = true;
+
+    // ---------- HUD ----------
+    public boolean hudTextShadow = true;
+    public int hudBackground = 85;
+
+    public static ModConfig get() { return instance; }
+
+    public static void load() {
+        if (Files.exists(FILE)) {
+            try (Reader r = Files.newBufferedReader(FILE)) {
+                ModConfig c = GSON.fromJson(r, ModConfig.class);
+                if (c != null) instance = c;
+            } catch (Exception e) {
+                System.err.println("[PvP Utils] Konfig konnte nicht geladen werden: " + e);
+            }
+        }
+        instance.sanitize();
+        save();
+    }
+
+    public static void save() {
+        try {
+            Files.createDirectories(FILE.getParent());
+            try (Writer w = Files.newBufferedWriter(FILE)) { GSON.toJson(instance, w); }
+        } catch (Exception e) {
+            System.err.println("[PvP Utils] Konfig konnte nicht gespeichert werden: " + e);
+        }
+    }
+
+    public static void reset() {
+        instance = new ModConfig();
+        save();
+    }
+
+    private void sanitize() {
+        if (invseeItems == null) invseeItems = new ArrayList<>();
+        if (lockedItems == null) lockedItems = new ArrayList<>();
+        if (invseeSeparatePos == null) invseeSeparatePos = new HashMap<>();
+        if (totemItemId == null) totemItemId = "";
+        if (warnText == null) warnText = "KEIN TOTEM!";
+        if (egapItemId == null) egapItemId = "";
+        if (egapChatFormat == null) egapChatFormat = new ModConfig().egapChatFormat;
+        if (gapChatFormat == null) gapChatFormat = new ModConfig().gapChatFormat;
+        if (armorWarnText == null) armorWarnText = "RÜSTUNG FAST KAPUTT!";
+        armorWarnSize = Math.max(100, Math.min(400, armorWarnSize));
+        armorWarnHeight = Math.max(5, Math.min(90, armorWarnHeight));
+        armorWarnPercent = Math.max(1, Math.min(90, armorWarnPercent));
+        warnSize = Math.max(100, Math.min(400, warnSize));
+        warnHeight = Math.max(5, Math.min(90, warnHeight));
+        if (invseeCommands == null) invseeCommands = "invsee";
+        if (totemChatFormat == null) totemChatFormat = new ModConfig().totemChatFormat;
+        if (totemDeathFormat == null) totemDeathFormat = new ModConfig().totemDeathFormat;
+        blastMinLevel = Math.max(1, Math.min(4, blastMinLevel));
+        while (invseeItems.size() > 12) invseeItems.remove(invseeItems.size() - 1);
+    }
+}

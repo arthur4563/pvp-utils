@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "id": "pvputils",
+  "version": "${version}",
+  "name": "PvP Utils",
+  "description": "Blast Checker, Totem Pop Counter und InvSee-Übersicht in einer Mod. Rein clientseitig.",
+  "authors": [],
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["dev.pvputils.PvpUtilsClient"]
+  },
+  "mixins": ["pvputils.mixins.json"],
+  "depends": {
+    "fabricloader": ">=0.18.1",
+    "fabric-api-base": "*",
+    "fabric-lifecycle-events-v1": "*",
+    "fabric-key-binding-api-v1": "*",
+    "fabric-networking-api-v1": "*",
+    "fabric-rendering-v1": "*",
+    "fabric-screen-api-v1": "*",
+    "fabric-resource-loader-v0": "*",
+    "minecraft": "~1.21.11",
+    "java": ">=21"
+  },
+  "breaks": {
+    "blastchecker": "*"
+  }
+}

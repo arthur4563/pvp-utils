@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "id": "pvputils_test",
+  "version": "1.0.0",
+  "name": "PvP Utils Autotest",
+  "environment": "client",
+  "entrypoints": { "client": ["dev.pvputils.test.AutoTest"] },
+  "depends": { "pvputils": "*" }
+}

@@ -1,0 +1,443 @@
+package dev.pvputils.test;
+
+import dev.pvputils.config.ModConfig;
+import dev.pvputils.invsee.InvseeOverlay;
+import dev.pvputils.screen.HudEditorScreen;
+import dev.pvputils.screen.InvseeItemsScreen;
+import dev.pvputils.screen.MainMenuScreen;
+import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.screen.TitleScreen;
+import net.minecraft.client.gui.screen.ingame.GenericContainerScreen;
+import net.minecraft.client.option.Perspective;
+import net.minecraft.client.util.ScreenshotRecorder;
+import net.minecraft.enchantment.Enchantment;
+import net.minecraft.enchantment.Enchantments;
+import net.minecraft.inventory.SimpleInventory;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
+import net.minecraft.network.packet.s2c.play.EntityStatusS2CPacket;
+import net.minecraft.registry.RegistryKey;
+import net.minecraft.registry.RegistryKeys;
+import net.minecraft.resource.DataConfiguration;
+import net.minecraft.screen.GenericContainerScreenHandler;
+import net.minecraft.text.Text;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.GameMode;
+import net.minecraft.world.level.LevelInfo;
+import net.minecraft.world.gen.GeneratorOptions;
+import net.minecraft.world.gen.WorldPresets;
+import net.minecraft.world.rule.GameRules;
+
+import java.io.File;
+
+public class AutoTest implements ClientModInitializer {
+    private int step = 0, wait = 0, worldTicks = 0;
+    private boolean started;
+
+    @Override
+    public void onInitializeClient() {
+        if (!Boolean.getBoolean("pvputils.autotest")) return;
+        ClientTickEvents.END_CLIENT_TICK.register(this::tick);
+    }
+
+    private void shot(MinecraftClient mc, String name) {
+        ScreenshotRecorder.saveScreenshot(new File(mc.runDirectory, ""), name + ".png", mc.getFramebuffer(), 1, t -> System.out.println("[AUTOTEST] " + t.getString()));
+        System.out.println("[AUTOTEST] shot " + name);
+    }
+
+    private void cmd(MinecraftClient mc, String c) { mc.player.networkHandler.sendChatCommand(c); }
+
+    private void tick(MinecraftClient mc) {
+        if (!started) {
+            if (mc.currentScreen instanceof TitleScreen && mc.getOverlay() == null) {
+                started = true;
+                try {
+                    LevelInfo info = new LevelInfo("pvptest", GameMode.CREATIVE, false, Difficulty.PEACEFUL, true,
+                            new GameRules(DataConfiguration.SAFE_MODE.enabledFeatures()), DataConfiguration.SAFE_MODE);
+                    mc.createIntegratedServerLoader().createAndStart("pvptest" + System.currentTimeMillis(), info,
+                            new GeneratorOptions(1234L, false, false), WorldPresets::createTestOptions, new TitleScreen());
+                } catch (Exception e) { e.printStackTrace(); mc.scheduleStop(); }
+            }
+            return;
+        }
+        if (mc.player == null || mc.world == null) return;
+        worldTicks++;
+        if (wait > 0) { wait--; return; }
+        try {
+            run(mc);
+        } catch (Throwable t) {
+            System.out.println("[AUTOTEST] FEHLER in Schritt " + step);
+            t.printStackTrace();
+            step = 999;
+        }
+    }
+
+    private ItemStack ench(MinecraftClient mc, Item item, RegistryKey<Enchantment> key) {
+        ItemStack s = new ItemStack(item);
+        s.addEnchantment(mc.world.getRegistryManager().getOrThrow(RegistryKeys.ENCHANTMENT).getOrThrow(key), 4);
+        return s;
+    }
+
+    private void run(MinecraftClient mc) {
+        switch (step++) {
+            case 0 -> { wait = 60; }
+            case 1 -> {
+                cmd(mc, "time set day");
+                cmd(mc, "gamerule doDaylightCycle false");
+                cmd(mc, "item replace entity @s armor.head with minecraft:netherite_helmet[minecraft:enchantments={\"minecraft:blast_protection\":4}]");
+                cmd(mc, "item replace entity @s armor.chest with minecraft:netherite_chestplate[minecraft:enchantments={\"minecraft:blast_protection\":4}]");
+                cmd(mc, "item replace entity @s armor.legs with minecraft:netherite_leggings[minecraft:enchantments={\"minecraft:protection\":4}]");
+                cmd(mc, "item replace entity @s armor.feet with minecraft:netherite_boots[minecraft:enchantments={\"minecraft:blast_protection\":4}]");
+                cmd(mc, "item replace entity @s hotbar.0 with minecraft:netherite_sword");
+                cmd(mc, "item replace entity @s hotbar.1 with minecraft:end_crystal 64");
+                cmd(mc, "item replace entity @s hotbar.2 with minecraft:netherite_chestplate[minecraft:enchantments={\"minecraft:blast_protection\":4}]");
+                cmd(mc, "item replace entity @s hotbar.3 with minecraft:netherite_chestplate[minecraft:enchantments={\"minecraft:protection\":4}]");
+                cmd(mc, "item replace entity @s weapon.offhand with minecraft:totem_of_undying");
+                cmd(mc, "summon minecraft:armor_stand ^ ^ ^3 {ShowArms:1b,Rotation:[180f,0f],equipment:{head:{id:\"minecraft:diamond_helmet\",components:{\"minecraft:enchantments\":{\"minecraft:blast_protection\":4}}},chest:{id:\"minecraft:diamond_chestplate\",components:{\"minecraft:enchantments\":{\"minecraft:blast_protection\":2}}},legs:{id:\"minecraft:diamond_leggings\"},feet:{id:\"minecraft:diamond_boots\",components:{\"minecraft:enchantments\":{\"minecraft:blast_protection\":4}}}}}");
+                mc.player.setPitch(10);
+                wait = 40;
+            }
+            case 2 -> { mc.options.setPerspective(Perspective.THIRD_PERSON_FRONT); wait = 30; }
+            case 3 -> { shot(mc, "01_blast_selbst_3rd_person"); mc.options.setPerspective(Perspective.FIRST_PERSON); wait = 20; }
+            case 4 -> { shot(mc, "02_blast_armorstand_und_hotbar"); wait = 5; }
+            case 5, 6, 7 -> { mc.getNetworkHandler().onEntityStatus(new EntityStatusS2CPacket(mc.player, (byte) 35)); wait = 12; }
+            case 8 -> { wait = 10; }
+            case 9 -> { shot(mc, "03_totem_pops_hud"); mc.setScreen(new MainMenuScreen(null)); wait = 15; }
+            case 10 -> { shot(mc, "04_menu_blast"); click(mc, 1); wait = 10; }
+            case 11 -> { shot(mc, "05_menu_totem"); click(mc, 2); wait = 10; }
+            case 12 -> { shot(mc, "06_menu_warnungen"); click(mc, 3); wait = 10; }
+            case 13 -> { shot(mc, "07_menu_gegner"); click(mc, 4); wait = 10; }
+            case 14 -> { shot(mc, "08_menu_invsee"); mc.setScreen(new InvseeItemsScreen(null)); wait = 15; }
+            case 15 -> { shot(mc, "09_invsee_items"); mc.setScreen(new HudEditorScreen(null)); wait = 15; }
+            case 16 -> { shot(mc, "10_hud_editor"); mc.setScreen(null); wait = 5; }
+            case 17 -> { openInvsee(mc); wait = 20; }
+            case 18 -> { shot(mc, "11_invsee_liste"); ModConfig.get().invseeSeparate = true; wait = 5; }
+            case 19 -> { shot(mc, "12_invsee_einzeln"); ModConfig.get().invseeSeparate = false; mc.setScreen(null); wait = 10; }
+            case 20 -> {
+                // Tod nach Pops (Status 3)
+                mc.getNetworkHandler().onEntityStatus(new EntityStatusS2CPacket(mc.player, (byte) 3));
+                wait = 10;
+            }
+            case 21 -> { shot(mc, "13_tod_nachricht"); wait = 5; }
+            case 22 -> {
+                cmd(mc, "clear @s");
+                cmd(mc, "gamemode survival");
+                cmd(mc, "item replace entity @s hotbar.0 with minecraft:elytra");
+                cmd(mc, "item replace entity @s hotbar.1 with minecraft:cobblestone 5");
+                select(mc, 0);
+                wait = 20;
+            }
+            case 23 -> {
+                ModConfig.get().lockedItems.clear();
+                dev.pvputils.lock.ItemLock.toggle(mc.player.getMainHandStack());
+                log("gesperrt=" + ModConfig.get().lockedItems);
+                // Drop-Taste auf R umlegen und über den echten Tastenweg drücken
+                var r = net.minecraft.client.util.InputUtil.Type.KEYSYM.createFromCode(82);
+                mc.options.dropKey.setBoundKey(r);
+                net.minecraft.client.option.KeyBinding.updateKeysByCode();
+                net.minecraft.client.option.KeyBinding.onKeyPressed(r);
+                net.minecraft.client.option.KeyBinding.onKeyPressed(r);
+                log("Drop-Taste ist jetzt R und wurde 2x gedrückt");
+                wait = 20;
+            }
+            case 24 -> {
+                state(mc, "case 24 ");
+                log("Drop-Taste R mit Elytra -> Elytra noch in Slot 0? " + mc.player.getInventory().getStack(0).isOf(Items.ELYTRA) + " (erwartet true)");
+                log("Elytra noch in Slot 0? " + mc.player.getInventory().getStack(0).isOf(Items.ELYTRA));
+                select(mc, 1);
+                boolean dropped = mc.player.dropSelectedItem(false);
+                log("Q mit Cobblestone (nicht gesperrt) -> gedroppt? " + dropped + " (erwartet true)");
+                mc.setScreen(new net.minecraft.client.gui.screen.ingame.InventoryScreen(mc.player));
+                wait = 20;
+            }
+            case 25 -> {
+                state(mc, "case 25 ");
+                shot(mc, "14_itemlock_inventar");
+                slotClick(mc, 36, 1, net.minecraft.screen.slot.SlotActionType.THROW); // Strg+Q über Elytra
+                wait = 20;
+            }
+            case 26 -> {
+                state(mc, "case 26 ");
+                log("Nach Strg+Q im Inventar: Elytra noch da? " + mc.player.getInventory().getStack(0).isOf(Items.ELYTRA));
+                slotClick(mc, 36, 0, net.minecraft.screen.slot.SlotActionType.PICKUP); // aufnehmen
+                wait = 5;
+            }
+            case 27 -> {
+                state(mc, "case 27 ");
+                slotClick(mc, -999, 0, net.minecraft.screen.slot.SlotActionType.PICKUP); // außerhalb ablegen = droppen
+                wait = 10;
+            }
+            case 28 -> {
+                state(mc, "case 28 ");
+                log("Nach Klick außerhalb: Elytra am Mauszeiger? " + mc.player.currentScreenHandler.getCursorStack().isOf(Items.ELYTRA));
+                slotClick(mc, 9, 0, net.minecraft.screen.slot.SlotActionType.PICKUP); // in Inventar-Slot ablegen
+                wait = 20;
+            }
+            case 29 -> {
+                state(mc, "case 29 ");
+                log("Verschoben nach Inventar-Slot 9? " + mc.player.getInventory().getStack(9).isOf(Items.ELYTRA) + " (erwartet true)");
+                int elytras = 0;
+                for (int i = 0; i < mc.player.getInventory().size(); i++) if (mc.player.getInventory().getStack(i).isOf(Items.ELYTRA)) elytras++;
+                long onGround = mc.world.getEntitiesByClass(net.minecraft.entity.ItemEntity.class, mc.player.getBoundingBox().expand(8), e -> e.getStack().isOf(Items.ELYTRA)).size();
+                log("Elytren im Inventar: " + elytras + ", auf dem Boden: " + onGround + " (erwartet 1 / 0)");
+                shot(mc, "15_itemlock_verschoben");
+                slotClick(mc, 9, 0, net.minecraft.screen.slot.SlotActionType.PICKUP); // Elytra an die Maus
+                wait = 10;
+            }
+            case 30 -> {
+                for (int i = 0; i < 36; i++) cmd(mc, "item replace entity @s container." + i + " with minecraft:stone 64");
+                wait = 20;
+            }
+            case 31 -> {
+                state(mc, "case 30 ");
+                ((net.minecraft.client.gui.screen.ingame.HandledScreen<?>) mc.currentScreen).close();
+                wait = 10;
+            }
+            case 32 -> {
+                state(mc, "case 31 ");
+                log("Volles Inventar, Schließen mit Elytra an der Maus -> noch offen? " + (mc.currentScreen != null) + " (erwartet true)");
+                cmd(mc, "item replace entity @s container.20 with minecraft:air");
+                wait = 10;
+            }
+            case 33 -> {
+                ((net.minecraft.client.gui.screen.ingame.HandledScreen<?>) mc.currentScreen).close();
+                wait = 20;
+            }
+            case 34 -> {
+                state(mc, "case 33 ");
+                var srv = mc.getServer().getPlayerManager().getPlayer(mc.player.getUuid());
+                long onGround = mc.world.getEntitiesByClass(net.minecraft.entity.ItemEntity.class, mc.player.getBoundingBox().expand(8), e -> e.getStack().isOf(Items.ELYTRA)).size();
+                log("Mit Platz geschlossen -> Elytra in Slot 20? " + srv.getInventory().getStack(20).isOf(Items.ELYTRA) + ", Boden=" + onGround + " (erwartet true / 0)");
+                mc.setScreen(new InvseeItemsScreen(null, true));
+                wait = 15;
+            }
+            case 35 -> { shot(mc, "16_itemlock_liste"); mc.setScreen(null); wait = 5; }
+            case 36 -> { cmd(mc, "clear @s"); cmd(mc, "item replace entity @s weapon.offhand with minecraft:totem_of_undying"); wait = 15; }
+            case 37 -> {
+                log("Totem in Offhand -> Warnung? " + dev.pvputils.warn.TotemWarning.isActive() + " (erwartet false)");
+                cmd(mc, "item replace entity @s weapon.offhand with minecraft:air");
+                cmd(mc, "give @s minecraft:totem_of_undying 4");
+                wait = 15;
+            }
+            case 38 -> {
+                log("Offhand leer -> Warnung? " + dev.pvputils.warn.TotemWarning.isActive() + " (erwartet true)");
+                ModConfig.get().warnBlink = false;
+                wait = 3;
+            }
+            case 39 -> { shot(mc, "17_totem_warnung"); wait = 5; }
+            case 40 -> {
+                cmd(mc, "item replace entity @s weapon.offhand with minecraft:totem_of_undying");
+                cmd(mc, "item replace entity @s armor.head with minecraft:diamond_helmet[damage=320]");
+                cmd(mc, "item replace entity @s armor.chest with minecraft:elytra[damage=400]");
+                cmd(mc, "item replace entity @s armor.legs with minecraft:diamond_leggings");
+                ModConfig.get().armorWarnBlink = false;
+                wait = 20;
+            }
+            case 41 -> {
+                StringBuilder sb = new StringBuilder();
+                for (var pc : dev.pvputils.warn.ArmorWarning.pieces()) sb.append(pc.stack().getItem()).append("=").append(pc.percent()).append("% ");
+                log("Rüstungs-Warnung aktiv? " + dev.pvputils.warn.ArmorWarning.isActive() + " (erwartet true) Teile: " + sb);
+                log("Totem-Warnung aktiv? " + dev.pvputils.warn.TotemWarning.isActive() + " (erwartet false)");
+                shot(mc, "18_ruestung_warnung");
+                wait = 5;
+            }
+            case 42 -> {
+                cmd(mc, "item replace entity @s armor.head with minecraft:diamond_helmet");
+                cmd(mc, "item replace entity @s armor.chest with minecraft:diamond_chestplate");
+                var look = mc.player.getRotationVector().multiply(1, 0, 1).normalize().multiply(3.5);
+                fake = new net.minecraft.client.network.OtherClientPlayerEntity(mc.world, new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "xyzoom"));
+                fake.refreshPositionAndAngles(mc.player.getX() + look.x, mc.player.getY(), mc.player.getZ() + look.z, mc.player.getYaw() + 180, 0);
+                fake.setHeadYaw(mc.player.getYaw() + 180);
+                fake.setBodyYaw(mc.player.getYaw() + 180);
+                fake.getDataTracker().set(dev.pvputils.mixin.LivingEntityAccessor.pvputils$swirls(), java.util.List.of(
+                        new net.minecraft.entity.effect.StatusEffectInstance(net.minecraft.entity.effect.StatusEffects.STRENGTH, 600, 1).createParticle(),
+                        new net.minecraft.entity.effect.StatusEffectInstance(net.minecraft.entity.effect.StatusEffects.SPEED, 600, 1).createParticle(),
+                        new net.minecraft.entity.effect.StatusEffectInstance(net.minecraft.entity.effect.StatusEffects.FIRE_RESISTANCE, 600, 0).createParticle()));
+                mc.world.addEntity(fake);
+                mc.player.setPitch(5);
+                wait = 20;
+            }
+            case 43 -> {
+                StringBuilder sb = new StringBuilder();
+                for (var e : dev.pvputils.effects.EnemyEffects.of(fake)) sb.append(e.getIdAsString()).append(" ");
+                log("Gegner-Effekte erkannt: " + sb + "(erwartet strength speed fire_resistance)");
+                log("HUD-Liste Einträge: " + dev.pvputils.effects.EnemyEffects.nearby().size() + " (erwartet 1)");
+                shot(mc, "19_gegner_effekte");
+                wait = 5;
+            }
+            case 44 -> {
+                fake.equipStack(net.minecraft.entity.EquipmentSlot.MAINHAND, new ItemStack(Items.ENCHANTED_GOLDEN_APPLE, 5));
+                eat(true);
+                wait = 35;
+            }
+            case 45 -> {
+                fake.equipStack(net.minecraft.entity.EquipmentSlot.MAINHAND, new ItemStack(Items.ENCHANTED_GOLDEN_APPLE, 4));
+                eat(false);
+                wait = 6;
+            }
+            case 46 -> {
+                log("Nach 1x fertig gegessen: E-Gaps = " + egaps() + " (erwartet 1)");
+                eat(true);
+                wait = 10;
+            }
+            case 47 -> { eat(false); wait = 8; }
+            case 48 -> {
+                log("Essen nach 0,5 s abgebrochen: E-Gaps = " + egaps() + " (erwartet 1)");
+                eat(true);
+                wait = 35;
+            }
+            case 49 -> {
+                fake.equipStack(net.minecraft.entity.EquipmentSlot.MAINHAND, new ItemStack(Items.ENCHANTED_GOLDEN_APPLE, 3));
+                wait = 35;
+            }
+            case 50 -> {
+                fake.equipStack(net.minecraft.entity.EquipmentSlot.MAINHAND, new ItemStack(Items.ENCHANTED_GOLDEN_APPLE, 2));
+                wait = 4;
+            }
+            case 51 -> {
+                eat(false);
+                log("2x weitergegessen (Taste gehalten): E-Gaps = " + egaps() + " (erwartet 3)");
+                fake.equipStack(net.minecraft.entity.EquipmentSlot.MAINHAND, new ItemStack(Items.DIAMOND_SWORD));
+                wait = 15;
+            }
+            case 52 -> {
+                shot(mc, "20_egap_tracker");
+                mc.getNetworkHandler().onEntityStatus(new EntityStatusS2CPacket(fake, (byte) 35));
+                wait = 10;
+            }
+            case 53 -> {
+                var e = dev.pvputils.egap.EGapTracker.get(fake.getUuid());
+                log("Nach Totem-Pop: Pop angezeigt? " + dev.pvputils.egap.EGapTracker.popped(e) + ", Absorption-Rest = "
+                        + dev.pvputils.egap.EGapTracker.absorptionLeft(e) + " (erwartet true / 0)");
+                shot(mc, "21_egap_pop");
+                wait = 5;
+            }
+            case 54 -> {
+                ModConfig.get().totemItemId = "minecraft:heart_of_the_sea";
+                ModConfig.get().invseeItems = new java.util.ArrayList<>(java.util.List.of("minecraft:totem_of_undying", "minecraft:end_crystal",
+                        "minecraft:heart_of_the_sea", "minecraft:enchanted_golden_apple"));
+                openInvsee(mc);
+                ((net.minecraft.client.gui.screen.ingame.HandledScreen<?>) mc.currentScreen).getScreenHandler().getSlot(25).setStack(new ItemStack(Items.HEART_OF_THE_SEA, 5));
+                wait = 20;
+            }
+            case 55 -> {
+                var lines = InvseeOverlay.count((net.minecraft.client.gui.screen.ingame.HandledScreen<?>) mc.currentScreen, ModConfig.get());
+                StringBuilder sb = new StringBuilder();
+                for (var l : lines) sb.append(l.id()).append("=").append(l.count()).append(" ");
+                log("InvSee mit 11 Totems + 5 Herz des Meeres: " + sb + "(erwartet totem=16, kein extra heart_of_the_sea)");
+                shot(mc, "22_invsee_totem_zusammen");
+                mc.setScreen(new InvseeItemsScreen(null));
+                wait = 15;
+            }
+            case 56 -> {
+                log("Vorher: " + ModConfig.get().invseeItems);
+                ((InvseeItemsScreen) mc.currentScreen).testDrag(3, 0);
+                log("E-Gap von Platz 4 nach ganz links gezogen: " + ModConfig.get().invseeItems + " (erwartet enchanted_golden_apple zuerst)");
+                ((InvseeItemsScreen) mc.currentScreen).testDrag(1, 3);
+                log("Totem nach ganz rechts gezogen: " + ModConfig.get().invseeItems + " (erwartet totem_of_undying zuletzt)");
+                wait = 10;
+            }
+            case 57 -> { shot(mc, "23_invsee_reihenfolge"); wait = 5; }
+            case 58 -> {
+                mc.setScreen(null);
+                ModConfig.get().totemItemId = "";
+                ModConfig.get().totemAuto = true;
+                cmd(mc, "clear @s");
+                cmd(mc, "item replace entity @s weapon.offhand with minecraft:heart_of_the_sea");
+                wait = 15;
+            }
+            case 59 -> {
+                mc.getNetworkHandler().onEntityStatus(new EntityStatusS2CPacket(mc.player, (byte) 35));
+                cmd(mc, "item replace entity @s weapon.offhand with minecraft:air");
+                wait = 10;
+            }
+            case 60 -> {
+                log("Eigener Pop mit Herz des Meeres -> erkannt: " + ModConfig.get().totemItemId + " (erwartet minecraft:heart_of_the_sea)");
+                fake.equipStack(net.minecraft.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.PRISMARINE_SHARD));
+                fake.equipStack(net.minecraft.entity.EquipmentSlot.MAINHAND, new ItemStack(Items.DIAMOND_SWORD));
+                wait = 5;
+            }
+            case 61 -> {
+                mc.getNetworkHandler().onEntityStatus(new EntityStatusS2CPacket(fake, (byte) 35));
+                wait = 2;
+            }
+            case 62 -> { fake.equipStack(net.minecraft.entity.EquipmentSlot.OFFHAND, ItemStack.EMPTY); wait = 5; }
+            case 63 -> {
+                log("Gegner poppt mit Prismarin-Scherbe -> erkannt: " + ModConfig.get().totemItemId + " (erwartet minecraft:prismarine_shard)");
+                cmd(mc, "give @s minecraft:stick[minecraft:death_protection={}]");
+                wait = 30;
+            }
+            case 64 -> {
+                log("Stock mit Totem-Effekt im Inventar -> erkannt: " + ModConfig.get().totemItemId + " (erwartet minecraft:stick)");
+                log("Echtes Totem zählt trotzdem? " + dev.pvputils.totem.TotemPopTracker.isTotem(new ItemStack(Items.TOTEM_OF_UNDYING)) + " (erwartet true)");
+                shot(mc, "24_totem_automatisch");
+                wait = 5;
+            }
+            case 65 -> { System.out.println("[AUTOTEST] FERTIG"); mc.scheduleStop(); }
+            default -> { if (step > 900) mc.scheduleStop(); }
+        }
+    }
+
+    private net.minecraft.client.network.OtherClientPlayerEntity fake;
+
+    private void eat(boolean on) {
+        fake.getDataTracker().set(dev.pvputils.mixin.LivingEntityAccessor.pvputils$livingFlags(), (byte) (on ? 1 : 0));
+    }
+
+    private int egaps() {
+        var e = dev.pvputils.egap.EGapTracker.get(fake.getUuid());
+        return e == null ? 0 : e.egaps;
+    }
+
+    private void select(MinecraftClient mc, int slot) {
+        mc.player.getInventory().setSelectedSlot(slot);
+        mc.getNetworkHandler().sendPacket(new net.minecraft.network.packet.c2s.play.UpdateSelectedSlotC2SPacket(slot));
+    }
+
+    private void log(String m) { System.out.println("[AUTOTEST] " + m); }
+
+    private void state(MinecraftClient mc, String where) {
+        long onGround = mc.world.getEntitiesByClass(net.minecraft.entity.ItemEntity.class, mc.player.getBoundingBox().expand(8), e -> e.getStack().isOf(Items.ELYTRA)).size();
+        var srv = mc.getServer().getPlayerManager().getPlayer(mc.player.getUuid());
+        log(where + ": slot0=" + mc.player.getInventory().getStack(0).getItem() + " cursor=" + mc.player.currentScreenHandler.getCursorStack().getItem()
+                + " boden=" + onGround + " server-slot0=" + srv.getInventory().getStack(0).getItem() + " screen=" + (mc.currentScreen == null ? null : mc.currentScreen.getClass().getSimpleName()));
+    }
+
+    private void slotClick(MinecraftClient mc, int slotId, int button, net.minecraft.screen.slot.SlotActionType type) {
+        try {
+            var screen = (net.minecraft.client.gui.screen.ingame.HandledScreen<?>) mc.currentScreen;
+            var slot = slotId >= 0 ? screen.getScreenHandler().getSlot(slotId) : null;
+            var m = net.minecraft.client.gui.screen.ingame.HandledScreen.class.getDeclaredMethod("onMouseClick",
+                    net.minecraft.screen.slot.Slot.class, int.class, int.class, net.minecraft.screen.slot.SlotActionType.class);
+            m.setAccessible(true);
+            m.invoke(screen, slot, slotId, button, type);
+        } catch (Exception e) { throw new RuntimeException(e); }
+    }
+
+    /** Klickt im Hauptmenü auf Tab i (über die öffentliche Klick-Logik). */
+    private void click(MinecraftClient mc, int i) {
+        if (!(mc.currentScreen instanceof MainMenuScreen m)) return;
+        m.testSelectTab(i);
+    }
+
+    private void openInvsee(MinecraftClient mc) {
+        SimpleInventory inv = new SimpleInventory(54);
+        int k = 0;
+        inv.setStack(k++, ench(mc, Items.NETHERITE_HELMET, Enchantments.BLAST_PROTECTION));
+        inv.setStack(k++, ench(mc, Items.NETHERITE_CHESTPLATE, Enchantments.BLAST_PROTECTION));
+        inv.setStack(k++, ench(mc, Items.NETHERITE_LEGGINGS, Enchantments.PROTECTION));
+        inv.setStack(k++, ench(mc, Items.NETHERITE_BOOTS, Enchantments.BLAST_PROTECTION));
+        for (int i = 0; i < 11; i++) inv.setStack(9 + i, new ItemStack(Items.TOTEM_OF_UNDYING));
+        inv.setStack(20, new ItemStack(Items.END_CRYSTAL, 12));
+        inv.setStack(21, new ItemStack(Items.ENCHANTED_GOLDEN_APPLE, 16));
+        inv.setStack(22, new ItemStack(Items.OBSIDIAN, 63));
+        inv.setStack(23, new ItemStack(Items.COBWEB, 64));
+        inv.setStack(24, new ItemStack(Items.EXPERIENCE_BOTTLE, 64));
+        GenericContainerScreenHandler h = GenericContainerScreenHandler.createGeneric9x6(1, mc.player.getInventory(), inv);
+        InvseeOverlay.onCommandSent("invsee xyzoom");
+        mc.setScreen(new GenericContainerScreen(h, mc.player.getInventory(), Text.literal("Inventar von xyzoom")));
+    }
+}

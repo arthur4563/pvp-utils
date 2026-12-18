@@ -1,0 +1,562 @@
+package dev.pvputils.screen;
+
+import dev.pvputils.blast.BlastArmor;
+import dev.pvputils.config.ModConfig;
+import dev.pvputils.hud.PvpHud;
+import dev.pvputils.invsee.InvseeOverlay;
+import dev.pvputils.totem.TotemPopTracker;
+import dev.pvputils.ui.Ui;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.Click;
+import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.gui.screen.option.KeybindsScreen;
+import net.minecraft.client.input.CharInput;
+import net.minecraft.client.input.KeyInput;
+import net.minecraft.enchantment.Enchantment;
+import net.minecraft.enchantment.Enchantments;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
+import net.minecraft.registry.Registries;
+import net.minecraft.registry.RegistryKey;
+import net.minecraft.registry.RegistryKeys;
+import net.minecraft.registry.entry.RegistryEntry;
+import net.minecraft.text.Text;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+/** Hauptmenü im Stil "F Dunkel": Tabs oben, Einstellungen links, Live-Vorschau rechts. */
+public class MainMenuScreen extends Screen {
+    private static int lastTab = 0;
+    private static final String[] TABS = {"Blast", "Totem Pops", "Warnungen", "Gegner", "InvSee", "Item Lock", "HUD", "Allgemein"};
+    private static final int[] COLORS = {0xFFFF0C0C, 0xFFF97316, 0xFFFACC15, 0xFF22C55E, 0xFF06B6D4, 0xFF3B82F6, 0xFFA855F7, 0xFFEC4899, 0xFFFFFFFF};
+    private static final int[] ACCENTS = {0xFF3B82F6, 0xFF8B5CF6, 0xFFEF4444, 0xFF10B981, 0xFFF59E0B, 0xFFEC4899};
+
+    private final Screen parent;
+    private int tab = lastTab;
+    private final List<List<Setting>> tabs = new ArrayList<>();
+    private double scroll;
+    private Setting active;
+    private boolean confirmReset;
+
+    // Fenster
+    private int wx, wy, ww, wh, listX, listY, listW, listH, prevX;
+
+    public MainMenuScreen(Screen parent) {
+        super(Text.literal("PvP Utils"));
+        this.parent = parent;
+        build();
+    }
+
+    private ModConfig c() { return ModConfig.get(); }
+
+    private void build() {
+        tabs.clear();
+        // ---------------- Blast
+        List<Setting> blast = new ArrayList<>();
+        blast.add(new Setting.Toggle("Modul aktiv", "Blast Checker ein/aus", () -> c().blastEnabled, v -> c().blastEnabled = v));
+        blast.add(new Setting.Colors("Farbe", "Farbe für Explosionsschutz", COLORS, () -> c().blastColor, v -> c().blastColor = v));
+        blast.add(new Setting.Toggle("Getragene Rüstung", "Bei dir und allen Gegnern", () -> c().blastWorn, v -> c().blastWorn = v));
+        blast.add(new Setting.Toggle("Rüstungs-Items", "Inventar, Hand, Boden, InvSee", () -> c().blastItems, v -> c().blastItems = v));
+        blast.add(new Setting.Cycle("Mindest-Stufe", "Ab welcher Stufe markiert wird", new String[]{"Stufe I", "Stufe II", "Stufe III", "Stufe IV"},
+                () -> c().blastMinLevel - 1, v -> c().blastMinLevel = v + 1));
+        tabs.add(blast);
+
+        // ---------------- Totem
+        List<Setting> totem = new ArrayList<>();
+        totem.add(new Setting.Toggle("Modul aktiv", "Totem-Pops zählen", () -> c().totemEnabled, v -> c().totemEnabled = v));
+        totem.add(new Setting.Toggle("Totem automatisch", "Erkennt das Server-Totem bei jedem Pop selbst", () -> c().totemAuto, v -> c().totemAuto = v));
+        totem.add(new Setting.Toggle("Meldung bei neuem Totem", "Chat-Hinweis, wenn ein neues Item erkannt wurde", () -> c().totemAutoMessage, v -> c().totemAutoMessage = v));
+        totem.add(new Setting.TextInput("Totem-Item", "Wird automatisch ausgefüllt", "echtes Totem", () -> c().totemItemId, v -> c().totemItemId = v));
+        totem.add(new Setting.Button("Aus Hand übernehmen", "Server-Totem in die Hand nehmen", "Übernehmen", true, () -> {
+            MinecraftClient mc = MinecraftClient.getInstance();
+            if (mc.player == null) return;
+            ItemStack s = mc.player.getMainHandStack();
+            c().totemItemId = s.isEmpty() ? "" : Registries.ITEM.getId(s.getItem()).toString();
+        }));
+        totem.add(new Setting.Toggle("Hand-Erkennung", "Zählt auch, wenn das Totem aus der Hand verschwindet", () -> c().totemItemFallback, v -> c().totemItemFallback = v));
+        totem.add(new Setting.Toggle("Chat-Nachricht", "Nachricht bei jedem Pop", () -> c().totemChat, v -> c().totemChat = v));
+        totem.add(new Setting.TextInput("Nachricht", "{name} {pops} {s}, Farben mit &", "", () -> c().totemChatFormat, v -> c().totemChatFormat = v));
+        totem.add(new Setting.Toggle("Todes-Nachricht", "Wenn jemand nach Pops stirbt", () -> c().totemDeathChat, v -> c().totemDeathChat = v));
+        totem.add(new Setting.TextInput("Todes-Text", "{name} {pops} {s}, Farben mit &", "", () -> c().totemDeathFormat, v -> c().totemDeathFormat = v));
+        totem.add(new Setting.Toggle("Pop-Meldung oben", "Kurze Meldung oben in der Mitte", () -> c().totemToast, v -> c().totemToast = v));
+        totem.add(new Setting.Toggle("HUD-Liste", "Liste mit allen Pops", () -> c().totemHud, v -> c().totemHud = v));
+        totem.add(new Setting.Slider("Max. Einträge", "Spieler in der Liste", 1, 15, () -> c().totemHudMax, v -> c().totemHudMax = v, String::valueOf));
+        totem.add(new Setting.Toggle("Sound beim Pop", "Kurzer Ton", () -> c().totemSound, v -> c().totemSound = v));
+        totem.add(new Setting.Slider("Lautstärke", "Lautstärke vom Pop-Sound", 0, 100, () -> c().totemSoundVolume, v -> c().totemSoundVolume = v, v -> v + " %"));
+        totem.add(new Setting.Toggle("Eigene Pops zählen", "Deine Pops auch anzeigen", () -> c().totemCountSelf, v -> c().totemCountSelf = v));
+        totem.add(new Setting.Toggle("Reset bei Tod", "Zähler zurücksetzen, wenn jemand stirbt", () -> c().totemResetOnDeath, v -> c().totemResetOnDeath = v));
+        totem.add(new Setting.Slider("Reset nach Zeit", "Ohne Pop so lange → löschen", 0, 600, () -> c().totemResetSeconds, v -> c().totemResetSeconds = v / 10 * 10,
+                v -> v == 0 ? "aus" : v + " s"));
+        totem.add(new Setting.Button("Liste leeren", "Alle Zähler auf 0", "Leeren", false, TotemPopTracker::clear));
+        tabs.add(totem);
+
+        // ---------------- Totem-Warnung
+        List<Setting> warn = new ArrayList<>();
+        warn.add(new Setting.Header("Totem-Warnung"));
+        warn.add(new Setting.Toggle("Totem-Warnung", "Warnung, wenn kein Totem in der Offhand", () -> c().warnEnabled, v -> c().warnEnabled = v));
+        warn.add(new Setting.TextInput("Text", "Farben mit &, z.B. &lKEIN TOTEM", "KEIN TOTEM!", () -> c().warnText, v -> c().warnText = v));
+        warn.add(new Setting.Colors("Farbe", "Farbe von Text und Rand", COLORS, () -> c().warnColor, v -> c().warnColor = v));
+        warn.add(new Setting.Slider("Größe", "Textgröße", 100, 400, () -> c().warnSize, v -> c().warnSize = v / 25 * 25, v -> v + " %"));
+        warn.add(new Setting.Slider("Höhe", "Position von oben", 5, 90, () -> c().warnHeight, v -> c().warnHeight = v, v -> v + " %"));
+        warn.add(new Setting.Toggle("Blinken", "Text und Rand pulsieren", () -> c().warnBlink, v -> c().warnBlink = v));
+        warn.add(new Setting.Toggle("Roter Rand", "Bildschirmrand einfärben", () -> c().warnVignette, v -> c().warnVignette = v));
+        warn.add(new Setting.Toggle("Totems im Inventar", "Zeigt, wie viele du noch hast", () -> c().warnShowCount, v -> c().warnShowCount = v));
+        warn.add(new Setting.Toggle("Haupthand zählt", "Totem in der Hand = keine Warnung", () -> c().warnMainHand, v -> c().warnMainHand = v));
+        warn.add(new Setting.Toggle("Ton", "Ton, wenn das Totem weg ist", () -> c().warnSound, v -> c().warnSound = v));
+        warn.add(new Setting.Cycle("Ton-Art", "Welcher Ton", dev.pvputils.warn.TotemWarning.SOUNDS, () -> c().warnSoundType, v -> {
+            c().warnSoundType = v;
+            dev.pvputils.warn.TotemWarning.playSound(c());
+        }));
+        warn.add(new Setting.Slider("Lautstärke", "Lautstärke vom Warnton", 0, 100, () -> c().warnSoundVolume, v -> c().warnSoundVolume = v, v -> v + " %"));
+        warn.add(new Setting.Slider("Ton wiederholen", "Alle X Sekunden, solange es fehlt", 0, 10, () -> c().warnRepeat, v -> c().warnRepeat = v,
+                v -> v == 0 ? "nur 1x" : v + " s"));
+        warn.add(new Setting.Toggle("Nur bei Gegnern", "Nur wenn Spieler in der Nähe sind", () -> c().warnOnlyEnemies, v -> c().warnOnlyEnemies = v));
+        warn.add(new Setting.Slider("Gegner-Reichweite", "Blöcke", 5, 64, () -> c().warnEnemyRange, v -> c().warnEnemyRange = v, v -> v + " m"));
+        warn.add(new Setting.Toggle("Erst nach 1. Totem", "Nicht warnen, bevor du je eins hattest", () -> c().warnOnlyAfterHeld, v -> c().warnOnlyAfterHeld = v));
+        warn.add(new Setting.Button("Ton testen", "Warnton abspielen", "Abspielen", false, () -> dev.pvputils.warn.TotemWarning.playSound(c())));
+
+        warn.add(new Setting.Header("Rüstungs-Warnung"));
+        warn.add(new Setting.Toggle("Rüstungs-Warnung", "Warnung, wenn Rüstung fast kaputt ist", () -> c().armorWarnEnabled, v -> c().armorWarnEnabled = v));
+        warn.add(new Setting.Slider("Warnen ab", "Haltbarkeit eines Teils", 1, 50, () -> c().armorWarnPercent, v -> c().armorWarnPercent = v, v -> "≤ " + v + " %"));
+        warn.add(new Setting.Toggle("Elytra zählt", "Auch Elytra überwachen", () -> c().armorWarnElytra, v -> c().armorWarnElytra = v));
+        warn.add(new Setting.TextInput("Text", "Farben mit &", "RÜSTUNG FAST KAPUTT!", () -> c().armorWarnText, v -> c().armorWarnText = v));
+        warn.add(new Setting.Colors("Farbe", "Farbe von Text und Rand", COLORS, () -> c().armorWarnColor, v -> c().armorWarnColor = v));
+        warn.add(new Setting.Slider("Größe", "Textgröße", 100, 400, () -> c().armorWarnSize, v -> c().armorWarnSize = v / 25 * 25, v -> v + " %"));
+        warn.add(new Setting.Slider("Höhe", "Position von oben", 5, 90, () -> c().armorWarnHeight, v -> c().armorWarnHeight = v, v -> v + " %"));
+        warn.add(new Setting.Toggle("Blinken", "Text pulsiert", () -> c().armorWarnBlink, v -> c().armorWarnBlink = v));
+        warn.add(new Setting.Toggle("Farbiger Rand", "Bildschirmrand einfärben", () -> c().armorWarnVignette, v -> c().armorWarnVignette = v));
+        warn.add(new Setting.Toggle("Ton", "Ton, wenn ein Teil unter die Grenze fällt", () -> c().armorWarnSound, v -> c().armorWarnSound = v));
+        warn.add(new Setting.Cycle("Ton-Art", "Welcher Ton", dev.pvputils.warn.TotemWarning.SOUNDS, () -> c().armorWarnSoundType, v -> {
+            c().armorWarnSoundType = v;
+            dev.pvputils.warn.TotemWarning.playSound(v, c().armorWarnVolume);
+        }));
+        warn.add(new Setting.Slider("Lautstärke", "Lautstärke vom Warnton", 0, 100, () -> c().armorWarnVolume, v -> c().armorWarnVolume = v, v -> v + " %"));
+        warn.add(new Setting.Slider("Ton wiederholen", "Alle X Sekunden, solange es so bleibt", 0, 10, () -> c().armorWarnRepeat, v -> c().armorWarnRepeat = v,
+                v -> v == 0 ? "nur 1x" : v + " s"));
+        tabs.add(warn);
+
+        // ---------------- Gegner-Effekte
+        List<Setting> eff = new ArrayList<>();
+        eff.add(new Setting.Header("Gegner-Effekte"));
+        eff.add(new Setting.Toggle("Effekte erkennen", "Effekte von Gegnern anzeigen", () -> c().effEnabled, v -> c().effEnabled = v));
+        eff.add(new Setting.Toggle("Über dem Kopf", "Symbole hinter dem Namen, z.B. ⚔⚡", () -> c().effNametag, v -> c().effNametag = v));
+        eff.add(new Setting.Toggle("HUD-Liste", "Spieler in der Nähe mit Effekt-Icons", () -> c().effHud, v -> c().effHud = v));
+        eff.add(new Setting.Cycle("Effekte", "Welche Effekte angezeigt werden", new String[]{"Wichtige", "Alle"},
+                () -> c().effShowAll ? 1 : 0, v -> c().effShowAll = v == 1));
+        eff.add(new Setting.Slider("Reichweite", "Spieler bis zu so weit weg", 8, 64, () -> c().effRange, v -> c().effRange = v, v -> v + " m"));
+        eff.add(new Setting.Slider("Max. Spieler", "Einträge in der Liste", 1, 10, () -> c().effHudMax, v -> c().effHudMax = v, String::valueOf));
+        eff.add(new Setting.Button("Position", "Liste im HUD-Editor verschieben", "HUD-Editor", true, () -> client.setScreen(new HudEditorScreen(this))));
+
+        eff.add(new Setting.Header("E-Gap Tracker"));
+        eff.add(new Setting.Toggle("E-Gaps zählen", "Zählt gegessene verzauberte Goldäpfel", () -> c().egapEnabled, v -> c().egapEnabled = v));
+        eff.add(new Setting.TextInput("E-Gap-Item", "Leer = verzauberter Goldapfel", "E-Gap", () -> c().egapItemId, v -> c().egapItemId = v));
+        eff.add(new Setting.Button("Aus Hand übernehmen", "Server-E-Gap in die Hand nehmen", "Übernehmen", true, () -> {
+            if (client.player == null) return;
+            ItemStack st = client.player.getMainHandStack();
+            c().egapItemId = st.isEmpty() ? "" : Registries.ITEM.getId(st.getItem()).toString();
+        }));
+        eff.add(new Setting.Toggle("Goldäpfel auch", "Normale Goldäpfel extra zählen (G)", () -> c().egapCountGapples, v -> c().egapCountGapples = v));
+        eff.add(new Setting.Toggle("Über dem Kopf", "z.B. „E3 1:48“ hinter dem Namen", () -> c().egapNametag, v -> c().egapNametag = v));
+        eff.add(new Setting.Toggle("Absorptions-Timer", "Restzeit der Absorption, nach Totem-Pop „Pop“", () -> c().egapShowTimer, v -> c().egapShowTimer = v));
+        eff.add(new Setting.Toggle("HUD-Liste", "Liste „E-GAPS“ am Bildschirmrand", () -> c().egapHud, v -> c().egapHud = v));
+        eff.add(new Setting.Slider("Max. Einträge", "Spieler in der Liste", 1, 10, () -> c().egapHudMax, v -> c().egapHudMax = v, String::valueOf));
+        eff.add(new Setting.Toggle("Chat-Nachricht", "Nachricht, wenn jemand einen E-Gap isst", () -> c().egapChat, v -> c().egapChat = v));
+        eff.add(new Setting.TextInput("Nachricht", "{name} {count}, Farben mit &", "", () -> c().egapChatFormat, v -> c().egapChatFormat = v));
+        eff.add(new Setting.Toggle("Ton", "Rülps-Ton bei einem E-Gap", () -> c().egapSound, v -> c().egapSound = v));
+        eff.add(new Setting.Slider("Lautstärke", "Lautstärke vom Ton", 0, 100, () -> c().egapSoundVolume, v -> c().egapSoundVolume = v, v -> v + " %"));
+        eff.add(new Setting.Toggle("Eigene zählen", "Deine eigenen E-Gaps auch zählen", () -> c().egapSelf, v -> c().egapSelf = v));
+        eff.add(new Setting.Toggle("Reset bei Tod", "Zähler zurücksetzen, wenn jemand stirbt", () -> c().egapResetOnDeath, v -> c().egapResetOnDeath = v));
+        eff.add(new Setting.Slider("Reset nach Zeit", "Ohne E-Gap so lange → löschen", 0, 600, () -> c().egapResetSeconds, v -> c().egapResetSeconds = v / 10 * 10,
+                v -> v == 0 ? "aus" : v + " s"));
+        eff.add(new Setting.Button("Liste leeren", "Alle E-Gap-Zähler auf 0", "Leeren", false, dev.pvputils.egap.EGapTracker::clear));
+        tabs.add(eff);
+
+        // ---------------- InvSee
+        List<Setting> inv = new ArrayList<>();
+        inv.add(new Setting.Toggle("Übersicht", "Bei /invsee anzeigen", () -> c().invseeSummary, v -> c().invseeSummary = v));
+        inv.add(new Setting.Button("Gezählte Items", "Welche Items gezählt werden", "Items wählen…", true,
+                () -> client.setScreen(new InvseeItemsScreen(this))));
+        inv.add(new Setting.Toggle("Item-Namen", "Namen neben dem Icon", () -> c().invseeItemNames, v -> c().invseeItemNames = v));
+        inv.add(new Setting.Cycle("Anzeige", "Eine Liste oder jedes Item einzeln", new String[]{"Liste", "Einzeln"},
+                () -> c().invseeSeparate ? 1 : 0, v -> c().invseeSeparate = v == 1));
+        inv.add(new Setting.Slider("Hintergrund", "Deckkraft vom Hintergrund", 0, 100, () -> c().invseeBackground, v -> c().invseeBackground = v, v -> v + " %"));
+        inv.add(new Setting.Toggle("Items mit 0 ausblenden", "Nicht vorhandene verstecken", () -> c().invseeHideZero, v -> c().invseeHideZero = v));
+        inv.add(new Setting.Toggle("Blast-Rüstung zeigen", "Teile mit Explosionsschutz zählen", () -> c().invseeShowBlast, v -> c().invseeShowBlast = v));
+        inv.add(new Setting.Toggle("Bei jeder Kiste", "Auch ohne /invsee anzeigen", () -> c().invseeEveryChest, v -> c().invseeEveryChest = v));
+        inv.add(new Setting.TextInput("InvSee-Befehle", "Mit Komma getrennt", "invsee", () -> c().invseeCommands, v -> c().invseeCommands = v));
+        inv.add(new Setting.Button("Positionen", "Übersicht zurück an den Standardplatz", "Zurücksetzen", false, InvseeOverlay::resetPositions));
+        tabs.add(inv);
+
+        // ---------------- Item Lock
+        List<Setting> lock = new ArrayList<>();
+        lock.add(new Setting.Toggle("Modul aktiv", "Gesperrte Items können nicht gedroppt werden", () -> c().lockEnabled, v -> c().lockEnabled = v));
+        lock.add(new Setting.Button("Gesperrte Items", "Liste bearbeiten (Typ, z.B. alle Elytren)", "Items wählen…", true,
+                () -> client.setScreen(new InvseeItemsScreen(this, true))));
+        lock.add(new Setting.Button("Item in der Hand", "Sperren/entsperren (auch mit Taste K)", "Umschalten", false, () -> {
+            if (client.player == null) return;
+            ItemStack s = client.player.getMainHandStack();
+            dev.pvputils.lock.ItemLock.toggle(s.isEmpty() ? client.player.getOffHandStack() : s);
+        }));
+        lock.add(new Setting.Toggle("Schloss-Symbol", "Kleines Schloss auf gesperrten Items", () -> c().lockShowIcon, v -> c().lockShowIcon = v));
+        lock.add(new Setting.Toggle("Meldung", "Hinweis, wenn ein Drop verhindert wurde", () -> c().lockMessage, v -> c().lockMessage = v));
+        lock.add(new Setting.Button("Sperr-Taste", "Standard: K – im Inventar über ein Item halten", "Steuerung…", false,
+                () -> client.setScreen(new KeybindsScreen(this, client.options))));
+        lock.add(new Setting.Button("Alle entsperren", "Liste komplett leeren", "Leeren", false, () -> { c().lockedItems.clear(); ModConfig.save(); }));
+        tabs.add(lock);
+
+        // ---------------- HUD
+        List<Setting> hud = new ArrayList<>();
+        hud.add(new Setting.Button("HUD-Editor", "Pop-Liste mit der Maus verschieben", "Öffnen", true, () -> client.setScreen(new HudEditorScreen(this))));
+        hud.add(new Setting.Toggle("Textschatten", "Schatten hinter dem HUD-Text", () -> c().hudTextShadow, v -> c().hudTextShadow = v));
+        hud.add(new Setting.Slider("HUD-Hintergrund", "Deckkraft der HUD-Boxen", 0, 100, () -> c().hudBackground, v -> c().hudBackground = v, v -> v + " %"));
+        hud.add(new Setting.Colors("Akzentfarbe", "Farbe für Menü und Titel", ACCENTS, () -> c().accentColor, v -> c().accentColor = v));
+        tabs.add(hud);
+
+        // ---------------- Allgemein
+        List<Setting> gen = new ArrayList<>();
+        gen.add(new Setting.Header("Updates"));
+        gen.add(new Setting.Toggle("Nach Updates suchen", "Beim Start auf GitHub nachschauen", () -> c().updateCheck, v -> c().updateCheck = v));
+        gen.add(new Setting.Toggle("Automatisch installieren", "Neue Version laden, aktiv nach Neustart", () -> c().updateAuto, v -> c().updateAuto = v));
+        gen.add(new Setting.Button("Jetzt prüfen", "Sofort nach einer neuen Version suchen", "Prüfen", true, () -> dev.pvputils.update.Updater.check(true)));
+        gen.add(new Setting.Header("Sonstiges"));
+        gen.add(new Setting.Button("Menü-Taste", "Standard: Rechte Shift-Taste", "Steuerung…", false,
+                () -> client.setScreen(new KeybindsScreen(this, client.options))));
+        gen.add(new Setting.Button("Konfig neu laden", "config/pvputils.json neu einlesen", "Laden", false, ModConfig::load));
+        gen.add(new Setting.Button("Alles zurücksetzen", "Alle Module auf Standard", "Zurücksetzen", false, () -> {
+            if (!confirmReset) { confirmReset = true; return; }
+            confirmReset = false;
+            ModConfig.reset();
+        }));
+        tabs.add(gen);
+    }
+
+    @Override
+    protected void init() {
+        ww = Math.min(width - 16, 540);
+        wh = Math.min(height - 16, 330);
+        wx = (width - ww) / 2;
+        wy = (height - wh) / 2;
+        int prevW = Math.max(130, Math.min(170, ww / 3));
+        prevX = wx + ww - prevW;
+        listX = wx + 14;
+        listY = wy + 32;
+        listW = prevX - listX - 12;
+        listH = wh - 32 - 6;
+    }
+
+    private List<Setting> current() { return tabs.get(tab); }
+
+    /** Für den automatischen Test. */
+    public void testSelectTab(int i) { tab = i; lastTab = i; scroll = 0; }
+
+    private int contentHeight() { return current().size() * Setting.H + 18; }
+
+    @Override
+    public void render(DrawContext ctx, int mx, int my, float delta) {
+        super.render(ctx, mx, my, delta);
+        // Fenster
+        Ui.box(ctx, wx, wy, ww, wh, 0xF5131418, Ui.BORDER);
+        // Kopfzeile
+        ctx.drawText(textRenderer, "PvP Utils", wx + 12, wy + 10, Ui.TEXT, false);
+        int tx = wx + 12 + textRenderer.getWidth("PvP Utils") + 16;
+        for (int i = 0; i < TABS.length; i++) {
+            int tw = textRenderer.getWidth(TABS[i]);
+            boolean sel = i == tab, hover = Ui.in(mx, my, tx - 4, wy, tw + 8, 27);
+            ctx.drawText(textRenderer, TABS[i], tx, wy + 10, sel ? Ui.TEXT : (hover ? 0xFFD4D4D8 : Ui.MUTED), false);
+            if (sel) ctx.fill(tx - 2, wy + 25, tx + tw + 2, wy + 27, Ui.accent());
+            tx += tw + 11;
+        }
+        ctx.fill(wx + 1, wy + 27, wx + ww - 1, wy + 28, Ui.BORDER);
+
+        // Vorschau-Spalte
+        ctx.fill(prevX, wy + 28, wx + ww - 1, wy + wh - 1, Ui.BG_DARK);
+        ctx.fill(prevX, wy + 28, prevX + 1, wy + wh - 1, Ui.BORDER);
+        renderPreview(ctx, prevX + 10, wy + 36, wx + ww - prevX - 20, mx, my);
+
+        // Einstellungen (scrollbar)
+        double maxScroll = Math.max(0, contentHeight() - listH);
+        scroll = Math.max(0, Math.min(maxScroll, scroll));
+        ctx.enableScissor(listX - 2, listY, listX + listW + 2, listY + listH);
+        int y = listY + 4 - (int) scroll;
+        ctx.drawText(textRenderer, TABS[tab].toUpperCase(), listX, y, Ui.MUTED, false);
+        y += 14;
+        for (Setting s : current()) {
+            if (y + Setting.H > listY && y < listY + listH) s.render(ctx, listX, y, listW, mx, my);
+            y += Setting.H;
+        }
+        ctx.disableScissor();
+        if (maxScroll > 0) {
+            int barH = Math.max(20, (int) (listH * listH / (double) contentHeight()));
+            int barY = listY + (int) ((listH - barH) * (scroll / maxScroll));
+            ctx.fill(listX + listW + 5, barY, listX + listW + 7, barY + barH, 0xFF3A3D45);
+        }
+        if (TABS[tab].equals("Allgemein") && confirmReset) {
+            ctx.drawText(textRenderer, "Nochmal klicken zum Bestätigen!", listX, wy + wh - 16, Ui.RED, false);
+        }
+    }
+
+    // ------------------------------------------------------------ Vorschau
+
+    private void renderPreview(DrawContext ctx, int x, int y, int w, int mx, int my) {
+        ctx.drawText(textRenderer, "LIVE-VORSCHAU", x, y, Ui.MUTED, false);
+        y += 14;
+        ModConfig cfg = c();
+        switch (TABS[tab]) {
+            case "Blast" -> {
+                Ui.box(ctx, x, y, w, 96, Ui.CARD, Ui.BORDER);
+                ItemStack[] armor = previewArmor();
+                ctx.getMatrices().pushMatrix();
+                ctx.getMatrices().translate(x + w / 2f - 10, y + 6);
+                ctx.getMatrices().scale(1.3f, 1.3f);
+                for (int i = 0; i < 4; i++) ctx.drawItem(armor[i], 0, i * 16);
+                ctx.getMatrices().popMatrix();
+                y += 102;
+                ctx.drawText(textRenderer, "Gefärbt = Explosionsschutz", x, y, 0xFFD4D4D8, false);
+                ctx.drawText(textRenderer, "Hose hat normalen Schutz", x, y + 11, Ui.MUTED, false);
+            }
+            case "Totem Pops" -> {
+                List<TotemPopTracker.Entry> demo = TotemPopTracker.entries();
+                if (demo.isEmpty()) demo = demoEntries();
+                PvpHud.drawPopList(ctx, textRenderer, x, y, demo, cfg);
+                y += PvpHud.popListHeight(Math.min(demo.size(), cfg.totemHudMax)) + 8;
+                String msg = TotemPopTracker.format(cfg.totemChatFormat, "Steve123", 3);
+                var wrapped = textRenderer.wrapLines(Text.literal(msg), w - 6);
+                ctx.fill(x, y, x + w, y + 4 + wrapped.size() * 10, 0x99000000);
+                for (int i = 0; i < wrapped.size(); i++) ctx.drawText(textRenderer, wrapped.get(i), x + 3, y + 3 + i * 10, 0xFFFFFFFF, true);
+            }
+            case "Warnungen" -> {
+                int ph = 120;
+                Ui.box(ctx, x, y, w, ph, 0xFF2A3A24, Ui.BORDER);
+                float a = dev.pvputils.warn.TotemWarning.pulse(cfg);
+                if (cfg.warnEnabled && cfg.warnVignette) dev.pvputils.warn.TotemWarning.drawVignette(ctx, x + 1, y + 1, w - 2, ph - 2, cfg.warnColor, a);
+                else if (cfg.armorWarnEnabled && cfg.armorWarnVignette) dev.pvputils.warn.TotemWarning.drawVignette(ctx, x + 1, y + 1, w - 2, ph - 2, cfg.armorWarnColor, a);
+                ctx.enableScissor(x, y, x + w, y + ph);
+                int tb = -1;
+                if (cfg.warnEnabled) {
+                    int ty = y + 4 + (ph - 24) * cfg.warnHeight / 100;
+                    tb = dev.pvputils.warn.TotemWarning.drawBig(ctx, textRenderer, x + w / 2, ty, cfg.warnText.isBlank() ? "KEIN TOTEM!" : cfg.warnText,
+                            cfg.warnColor, Math.max(100, cfg.warnSize / 2), a);
+                }
+                if (cfg.armorWarnEnabled) {
+                    ModConfig small = new ModConfig();
+                    small.armorWarnText = cfg.armorWarnText; small.armorWarnColor = cfg.armorWarnColor;
+                    small.armorWarnSize = Math.max(100, cfg.armorWarnSize / 2);
+                    int ay = y + 4 + (ph - 34) * cfg.armorWarnHeight / 100;
+                    if (tb >= 0 && ay < tb + 4) ay = tb + 4;
+                    dev.pvputils.warn.ArmorWarning.draw(ctx, textRenderer, x + w / 2, ay, small, previewArmorPieces(),
+                            dev.pvputils.warn.TotemWarning.pulse(cfg.armorWarnBlink));
+                }
+                ctx.disableScissor();
+                y += ph + 8;
+                boolean tw = dev.pvputils.warn.TotemWarning.isActive(), aw = dev.pvputils.warn.ArmorWarning.isActive();
+                ctx.drawText(textRenderer, tw ? "Totem: FEHLT" : "Totem: ok", x, y, tw ? Ui.RED : 0xFF4ADE80, false);
+                ctx.drawText(textRenderer, aw ? "Rüstung: unter " + cfg.armorWarnPercent + " %" : "Rüstung: ok", x, y + 11, aw ? 0xFFFB923C : 0xFF4ADE80, false);
+            }
+            case "Gegner" -> {
+                List<dev.pvputils.effects.EnemyEffects.Row> rows = dev.pvputils.effects.EnemyEffects.nearby();
+                if (rows.isEmpty()) rows = dev.pvputils.effects.EnemyEffects.demo();
+                dev.pvputils.effects.EnemyEffects.draw(ctx, textRenderer, x, y, rows, cfg);
+                y += dev.pvputils.effects.EnemyEffects.height(rows.size()) + 10;
+                // Namensschild-Vorschau
+                Text tag = Text.literal("xyzoom");
+                if (cfg.effNametag) {
+                    var t = tag.copy().append(" ");
+                    for (var e : List.of(net.minecraft.entity.effect.StatusEffects.STRENGTH, net.minecraft.entity.effect.StatusEffects.SPEED,
+                            net.minecraft.entity.effect.StatusEffects.FIRE_RESISTANCE)) {
+                        t.append(Text.literal(dev.pvputils.effects.EnemyEffects.symbol(e)).withColor(dev.pvputils.effects.EnemyEffects.displayColor(e) & 0xFFFFFF));
+                    }
+                    tag = t.append(Text.literal(" E3").withColor(0xFF55FF)).append(Text.literal(" 1:48").withColor(0xFFDD55));
+                }
+                int tw2 = textRenderer.getWidth(tag);
+                ctx.fill(x + w / 2 - tw2 / 2 - 2, y, x + w / 2 + tw2 / 2 + 2, y + 11, 0x66000000);
+                ctx.drawText(textRenderer, tag, x + w / 2 - tw2 / 2, y + 2, 0xFFFFFFFF, false);
+                y += 18;
+                var eg = dev.pvputils.egap.EGapTracker.entries();
+                if (eg.isEmpty()) eg = dev.pvputils.egap.EGapTracker.demo();
+                if (eg.size() > 3) eg = eg.subList(0, 3);
+                dev.pvputils.egap.EGapTracker.draw(ctx, textRenderer, x, y, eg, cfg);
+                y += dev.pvputils.egap.EGapTracker.height(eg.size()) + 8;
+                var info = textRenderer.wrapLines(Text.literal("Effekte: über Trank-Partikel (ohne Stufe/Dauer). E-Gaps: Essen + Stack wird kleiner."), w);
+                for (int i = 0; i < info.size(); i++) ctx.drawText(textRenderer, info.get(i), x, y + i * 10, Ui.MUTED, false);
+            }
+            case "InvSee" -> {
+                List<InvseeOverlay.Line> lines = new ArrayList<>();
+                int[] demo = {11, 12, 16, 96, 20, 16, 5, 3, 64, 32, 8, 1};
+                for (int i = 0; i < cfg.invseeItems.size(); i++) {
+                    String id = cfg.invseeItems.get(i);
+                    ItemStack icon = InvseeOverlay.iconFor(id);
+                    lines.add(new InvseeOverlay.Line(id, icon, icon.getName(), demo[i % demo.length]));
+                }
+                int lw = w;
+                int h = 20 + lines.size() * 18 + 4 + (cfg.invseeShowBlast ? 14 : 0);
+                int bg = Ui.withAlpha(0x131418, Math.round(cfg.invseeBackground * 2.55f));
+                ctx.enableScissor(x, y, x + w, wy + wh - 4);
+                InvseeOverlay.drawList(ctx, textRenderer, x, y, lw, h, lines, 3, bg, Ui.withAlpha(0x34373E, 200), cfg);
+                ctx.disableScissor();
+                if (lines.isEmpty()) ctx.drawText(textRenderer, "Keine Items gewählt", x + 6, y + 24, Ui.MUTED, false);
+            }
+            case "Item Lock" -> {
+                List<String> locked = cfg.lockedItems;
+                int rows = Math.max(1, (locked.size() + 5) / 6);
+                Ui.box(ctx, x, y, w, 8 + Math.min(rows, 6) * 20, Ui.CARD, Ui.BORDER);
+                for (int i = 0; i < Math.min(locked.size(), 36); i++) {
+                    int ix = x + 6 + (i % 6) * 20, iy = y + 6 + (i / 6) * 20;
+                    ItemStack st = InvseeOverlay.iconFor(locked.get(i));
+                    ctx.drawItem(st, ix, iy);
+                    dev.pvputils.lock.ItemLock.drawIcon(ctx, st, ix, iy);
+                }
+                if (locked.isEmpty()) ctx.drawText(textRenderer, "Noch nichts gesperrt", x + 6, y + 8, Ui.MUTED, false);
+                int ty = y + 14 + Math.min(rows, 6) * 20;
+                ctx.drawText(textRenderer, "Gesperrt: kein Droppen,", x, ty, 0xFFD4D4D8, false);
+                ctx.drawText(textRenderer, "egal welche Taste.", x, ty + 11, 0xFFD4D4D8, false);
+                ctx.drawText(textRenderer, "Verschieben geht.", x, ty + 22, 0xFFD4D4D8, false);
+            }
+            case "HUD" -> {
+                Ui.box(ctx, x, y, w, 80, 0xFF24331F, Ui.BORDER);
+                int px = x + 4 + (int) ((w - 50) * Math.min(1, cfg.totemHudX / (double) Math.max(1, width - 60)));
+                int py = y + 4 + (int) (50 * Math.min(1, cfg.totemHudY / (double) Math.max(1, height - 40)));
+                Ui.round(ctx, px, py, 44, 22, Ui.withAlpha(0x0C0D10, 220));
+                ctx.fill(px + 4, py + 4, px + 30, py + 6, Ui.accent());
+                ctx.fill(px + 4, py + 10, px + 36, py + 11, Ui.MUTED);
+                ctx.fill(px + 4, py + 15, px + 32, py + 16, Ui.MUTED);
+                ctx.drawText(textRenderer, "Position der Pop-Liste", x, y + 88, Ui.MUTED, false);
+            }
+            default -> {
+                ctx.drawText(textRenderer, "Gespeichert in:", x, y, 0xFFD4D4D8, false);
+                ctx.drawText(textRenderer, "config/pvputils.json", x, y + 12, Ui.TEXT, false);
+                ctx.drawText(textRenderer, "Menü: Rechte Shift-Taste", x, y + 32, Ui.MUTED, false);
+                int ly = y + 50;
+                ctx.drawText(textRenderer, "UPDATES", x, ly, Ui.MUTED, false);
+                for (String line : dev.pvputils.update.Updater.statusLines()) {
+                    ly += 12;
+                    for (var part : textRenderer.wrapLines(Text.literal(line), w)) { ctx.drawText(textRenderer, part, x, ly, Ui.TEXT, false); ly += 10; }
+                    ly -= 10;
+                }
+            }
+        }
+        // Fertig-Knopf
+        int bw = 60, bx = wx + ww - bw - 10, by = wy + wh - 26;
+        Ui.button(ctx, textRenderer, bx, by, bw, 18, "Fertig", Ui.in(mx, my, bx, by, bw, 18), true);
+    }
+
+    private ItemStack[] cachedArmor;
+    private int cachedLevel = -1;
+
+    private ItemStack[] previewArmor() {
+        int lvl = c().blastMinLevel;
+        if (cachedArmor != null && cachedLevel == lvl) return cachedArmor;
+        Item[] items = {Items.NETHERITE_HELMET, Items.NETHERITE_CHESTPLATE, Items.NETHERITE_LEGGINGS, Items.NETHERITE_BOOTS};
+        ItemStack[] out = new ItemStack[4];
+        for (int i = 0; i < 4; i++) {
+            out[i] = new ItemStack(items[i]);
+            RegistryKey<Enchantment> key = i == 2 ? Enchantments.PROTECTION : Enchantments.BLAST_PROTECTION;
+            if (client != null && client.world != null) {
+                RegistryEntry<Enchantment> e = client.world.getRegistryManager().getOrThrow(RegistryKeys.ENCHANTMENT).getOrThrow(key);
+                out[i].addEnchantment(e, 4);
+            }
+        }
+        cachedArmor = out;
+        cachedLevel = lvl;
+        return out;
+    }
+
+    private List<dev.pvputils.warn.ArmorWarning.Piece> previewArmorPieces() {
+        ItemStack helm = new ItemStack(Items.DIAMOND_HELMET), boots = new ItemStack(Items.NETHERITE_BOOTS);
+        helm.setDamage(helm.getMaxDamage() * 88 / 100);
+        boots.setDamage(boots.getMaxDamage() * 95 / 100);
+        return List.of(new dev.pvputils.warn.ArmorWarning.Piece(helm, 12), new dev.pvputils.warn.ArmorWarning.Piece(boots, 5));
+    }
+
+    private static List<TotemPopTracker.Entry> demoEntries() {
+        return List.of(demo("Steve123", 3), demo("xXAlexXx", 5), demo("Du", 1));
+    }
+
+    private static TotemPopTracker.Entry demo(String name, int pops) {
+        TotemPopTracker.Entry e = new TotemPopTracker.Entry(UUID.randomUUID(), name);
+        e.pops = pops;
+        return e;
+    }
+
+    // ------------------------------------------------------------ Eingabe
+
+    @Override
+    public boolean mouseClicked(Click click, boolean doubled) {
+        double mx = click.x(), my = click.y();
+        if (click.button() != 0) return super.mouseClicked(click, doubled);
+        // Tabs
+        int tx = wx + 12 + textRenderer.getWidth("PvP Utils") + 16;
+        for (int i = 0; i < TABS.length; i++) {
+            int tw = textRenderer.getWidth(TABS[i]);
+            if (Ui.in(mx, my, tx - 4, wy, tw + 8, 27)) {
+                if (tab != i) { tab = i; lastTab = i; scroll = 0; unfocusAll(); confirmReset = false; }
+                return true;
+            }
+            tx += tw + 11;
+        }
+        // Fertig
+        int bw = 60, bx = wx + ww - bw - 10, by = wy + wh - 26;
+        if (Ui.in(mx, my, bx, by, bw, 18)) { close(); return true; }
+        // Einstellungen
+        unfocusAll();
+        if (Ui.in(mx, my, listX, listY, listW, listH)) {
+            int y = listY + 18 - (int) scroll;
+            for (Setting s : current()) {
+                if (my >= y && my < y + Setting.H) {
+                    if (!(s instanceof Setting.Button && s.label.equals("Alles zurücksetzen"))) confirmReset = false;
+                    if (s.click(mx, my, listX, y, listW)) { active = s; ModConfig.save(); }
+                    return true;
+                }
+                y += Setting.H;
+            }
+        }
+        return super.mouseClicked(click, doubled);
+    }
+
+    @Override
+    public boolean mouseDragged(Click click, double dx, double dy) {
+        if (active != null) { active.drag(click.x(), listX, listW); return true; }
+        return super.mouseDragged(click, dx, dy);
+    }
+
+    @Override
+    public boolean mouseReleased(Click click) {
+        if (active != null) { active.release(); ModConfig.save(); }
+        return super.mouseReleased(click);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mx, double my, double h, double v) {
+        scroll -= v * 16;
+        return true;
+    }
+
+    @Override
+    public boolean keyPressed(KeyInput input) {
+        for (Setting s : current()) {
+            if (s.key(input.key(), input.hasCtrlOrCmd())) { ModConfig.save(); return true; }
+        }
+        return super.keyPressed(input);
+    }
+
+    @Override
+    public boolean charTyped(CharInput input) {
+        String s = Character.toString(input.codepoint());
+        for (Setting st : current()) if (st.chr(s)) { ModConfig.save(); return true; }
+        return super.charTyped(input);
+    }
+
+    private void unfocusAll() { for (List<Setting> l : tabs) for (Setting s : l) s.unfocus(); }
+
+    @Override
+    public void close() {
+        ModConfig.save();
+        client.setScreen(parent);
+    }
+
+    @Override
+    public boolean shouldPause() { return false; }
+}
