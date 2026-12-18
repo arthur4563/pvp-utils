@@ -41,9 +41,10 @@ public final class TotemCounter {
     /** cx = Bildschirmmitte, top = Höhe der Herzen-Zeile. Auch für die Vorschau im Menü. */
     public static void draw(DrawContext ctx, int cx, int top, ItemStack icon, int count, boolean offhand, ModConfig c) {
         MinecraftClient mc = MinecraftClient.getInstance();
-        float s = c.totemCounterScale / 100f;
+        float s = c.totemCounterSize / 100f;
         float size = 16 * s;
-        float ix = cx - size / 2f, iy = top + 4.5f - size / 2f;
+        // Unterkante knapp über der XP-Level-Zahl von Minecraft (die steht bei top + 4), damit sich nichts überdeckt
+        float ix = cx - size / 2f, iy = top + 3f - size;
         ctx.getMatrices().pushMatrix();
         ctx.getMatrices().translate(ix, iy);
         ctx.getMatrices().scale(s, s);

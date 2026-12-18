@@ -507,7 +507,7 @@ public class AutoTest implements ClientModInitializer {
                 wait = 25;
             }
             case 83 -> { shot(mc, "31_totem_hotbar"); cmd(mc, "give @s minecraft:totem_of_undying 5"); wait = 15; }
-            case 84 -> { shot(mc, "32_totem_hotbar_12"); ModConfig.get().totemCounterScale = 100; wait = 15; }
+            case 84 -> { shot(mc, "32_totem_hotbar_12"); cmd(mc, "experience add @s 30 levels"); wait = 15; }
             case 85 -> { shot(mc, "33_totem_hotbar_gross"); mc.options.getGuiScale().setValue(0); mc.onResolutionChanged(); wait = 5; }
             case 86 -> { System.out.println("[AUTOTEST] FERTIG"); mc.scheduleStop(); }
             default -> { if (step > 900) mc.scheduleStop(); }

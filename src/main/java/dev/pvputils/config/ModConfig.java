@@ -178,7 +178,8 @@ public final class ModConfig {
 
     // ---------- Totem-Anzeige über der Hotbar ----------
     public boolean totemCounter = true;
-    public int totemCounterScale = 70;
+    /** Größe in Prozent (neuer Name, damit alte 70 % aus 1.4.6 nicht übernommen werden). */
+    public int totemCounterSize = 100;
     public boolean totemCounterHideZero = false;
     /** Rote Zahl, wenn kein Totem in der Offhand ist. */
     public boolean totemCounterWarn = true;
@@ -256,7 +257,7 @@ public final class ModConfig {
         if (invseeCommands == null) invseeCommands = "invsee";
         if (roundWords == null) roundWords = "";
         totemHudScale = Math.max(50, Math.min(250, totemHudScale));
-        totemCounterScale = Math.max(40, Math.min(120, totemCounterScale));
+        totemCounterSize = Math.max(40, Math.min(120, totemCounterSize));
         effHudScale = Math.max(50, Math.min(250, effHudScale));
         egapHudScale = Math.max(50, Math.min(250, egapHudScale));
         roundTeleportDist = Math.max(20, Math.min(1000, roundTeleportDist));

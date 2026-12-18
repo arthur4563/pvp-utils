@@ -104,7 +104,7 @@ public class MainMenuScreen extends Screen {
         }));
         totem.add(new Setting.Toggle("Hand-Erkennung", "Zählt auch, wenn das Totem aus der Hand verschwindet", () -> c().totemItemFallback, v -> c().totemItemFallback = v));
         totem.add(new Setting.Toggle("Totem über der Hotbar", "Zwischen Herzen und Essen, grüne Zahl = deine Totems", () -> c().totemCounter, v -> c().totemCounter = v));
-        totem.add(new Setting.Slider("Größe", "Größe vom Totem über der Hotbar", 40, 120, () -> c().totemCounterScale, v -> c().totemCounterScale = v / 5 * 5, v -> v + " %"));
+        totem.add(new Setting.Slider("Größe", "Größe vom Totem über der Hotbar", 40, 120, () -> c().totemCounterSize, v -> c().totemCounterSize = v / 5 * 5, v -> v + " %"));
         totem.add(new Setting.Toggle("Bei 0 ausblenden", "Nicht zeigen, wenn du keine Totems hast", () -> c().totemCounterHideZero, v -> c().totemCounterHideZero = v));
         totem.add(new Setting.Toggle("Chat-Nachricht", "Nachricht bei jedem Pop", () -> c().totemChat, v -> c().totemChat = v));
         totem.add(new Setting.TextInput("Nachricht", "{name} {pops} {s}, Farben mit &", "", () -> c().totemChatFormat, v -> c().totemChatFormat = v));
