@@ -42,10 +42,10 @@ public class MainMenuScreen extends Screen {
             Items.ENDER_EYE, Items.TRIPWIRE_HOOK, Items.FILLED_MAP, Items.COMPARATOR};
     /** Welche Konfig-Felder "Zurücksetzen" pro Modul auf Standard setzt (Feldname beginnt mit …). */
     private static final String[][] RESET_PREFIX = {{"blast"}, {"totem"}, {"warn", "armorWarn"}, {"eff", "egap"}, {"invsee"}, {"lock"},
-            {"hud", "totemHud", "effHud", "egapHud"}, {"update", "accentColor", "round"}};
+            {"hud", "totemHud", "effHud", "egapHud"}, {"update", "accentColor", "round", "menu", "moduleColors", "smoothFont"}};
     private static final int NAV_H = 18;
-    /** Eigene Farbe pro Modul: Blast, Totem, Warnungen, Gegner, InvSee, Item Lock, HUD, Allgemein. */
-    private static final int[] MODULE_COLORS = {0xF87171, 0xFBBF24, 0xFB923C, 0xC084FC, 0x34D399, 0x60A5FA, 0x22D3EE, 0xA1A1AA};
+    /** Eigene Farbe pro Modul (einstellbar unter Allgemein → Farben). */
+    private int moduleColor(int i) { return c().moduleColors.get(i) & 0xFFFFFF; }
     /** Breite der Seitenleiste: 118 normal, 30 kompakt (nur Icons) bei wenig Platz. */
     private int side = 118, navY = 58;
     private boolean compact() { return side < 60; }
@@ -283,6 +283,24 @@ public class MainMenuScreen extends Screen {
         gen.add(new Setting.Toggle("Glatte Schrift", "Normale Schrift statt Minecraft-Pixelschrift", () -> c().smoothFont, v -> c().smoothFont = v));
         gen.add(new Setting.Toggle("Zoom-Animation", "Menü zoomt beim Öffnen auf und beim Schließen zu", () -> c().menuAnimation, v -> c().menuAnimation = v));
 
+        gen.add(new Setting.Header("Farben"));
+        String[] names = {"Blast", "Totem Pops", "Warnungen", "Gegner", "InvSee", "Item Lock", "HUD", "Allgemein"};
+        for (int i = 0; i < 8; i++) {
+            final int idx = i;
+            gen.add(new Setting.ColorPick("Farbe " + names[i], "Menü-Farbe für " + names[i], () -> c().moduleColors.get(idx), v -> c().moduleColors.set(idx, v)));
+        }
+        gen.add(new Setting.Colors("Fenster-Farbe", "Grundfarbe vom Menü-Fenster",
+                new int[]{0x0E1016, 0x000000, 0x101828, 0x1A1030, 0x0F1F17, 0x24120F, 0x1F1F23}, () -> c().menuTint, v -> c().menuTint = v & 0xFFFFFF));
+        gen.add(new Setting.Slider("Fenster-Deckkraft", "Wie durchsichtig das Menü ist", 30, 100, () -> c().menuOpacity, v -> c().menuOpacity = v, v -> v + " %"));
+        gen.add(new Setting.Slider("Spiel abdunkeln", "Wie dunkel das Spiel dahinter wird", 0, 90, () -> c().menuDim, v -> c().menuDim = v, v -> v + " %"));
+        gen.add(new Setting.Colors("Textfarbe", "Farbe der Schrift im Menü",
+                new int[]{0xF4F4F5, 0xFFFFFF, 0xE5E7EB, 0xFDE68A, 0xBFDBFE, 0xD9F99D}, () -> c().menuTextColor, v -> c().menuTextColor = v & 0xFFFFFF));
+        gen.add(new Setting.Button("Farben zurücksetzen", "Alle Menü-Farben auf Standard", "Zurücksetzen", false, () -> {
+            c().moduleColors = new java.util.ArrayList<>(ModConfig.DEFAULT_MODULE_COLORS);
+            c().menuTint = 0x0E1016; c().menuOpacity = 85; c().menuDim = 22; c().menuTextColor = 0xF4F4F5;
+            ModConfig.save();
+        }));
+
         gen.add(new Setting.Header("Sonstiges"));
         gen.add(new Setting.Button("Menü-Taste", "Standard: Rechte Shift-Taste", "Steuerung…", false,
                 () -> client.setScreen(new KeybindsScreen(this, client.options))));
@@ -370,7 +388,7 @@ public class MainMenuScreen extends Screen {
     /** Spiel bleibt sichtbar: nur leicht abdunkeln, keine Unschärfe (Glas-Stil). */
     @Override
     public void renderBackground(DrawContext ctx, int mx, int my, float delta) {
-        if (client != null && client.world != null) ctx.fill(0, 0, width, height, 0x38000000);
+        if (client != null && client.world != null) ctx.fill(0, 0, width, height, Ui.withAlpha(0, Math.round(c().menuDim * 2.55f)));
         else super.renderBackground(ctx, mx, my, delta);
     }
 
@@ -396,13 +414,14 @@ public class MainMenuScreen extends Screen {
         ctx.getMatrices().translate(cx, cy);
         ctx.getMatrices().scale(s, s);
         ctx.getMatrices().translate(-cx, -cy);
-        Ui.accentOverride = search.isBlank() ? MODULE_COLORS[tab] : 0;
+        Ui.accentOverride = search.isBlank() ? moduleColor(tab) : 0;
         Ui.smoothActive = c().smoothFont;
-        try { renderMenu(ctx, mx, my, delta); } finally { Ui.accentOverride = 0; Ui.smoothActive = false; ctx.getMatrices().popMatrix(); }
+        Ui.TEXT = 0xFF000000 | c().menuTextColor;
+        try { renderMenu(ctx, mx, my, delta); } finally { Ui.accentOverride = 0; Ui.smoothActive = false; Ui.TEXT = Ui.TEXT_DEFAULT; ctx.getMatrices().popMatrix(); }
     }
 
     private void renderMenu(DrawContext ctx, int mx, int my, float delta) {
-        Ui.box(ctx, wx, wy, ww, wh, 0xD80E1016, 0x30FFFFFF);
+        Ui.box(ctx, wx, wy, ww, wh, Ui.withAlpha(c().menuTint, Math.round(c().menuOpacity * 2.55f)), 0x30FFFFFF);
 
         // ---------- Seitenleiste
         ctx.fill(wx + 1, wy + 1, wx + side, wy + wh - 1, 0x40000000);
@@ -422,7 +441,7 @@ public class MainMenuScreen extends Screen {
         for (int i = 0; i < TABS.length; i++) {
             int ny = wy + navY + i * NAV_H;
             boolean sel = i == tab && search.isBlank(), hover = Ui.in(mx, my, wx + 6, ny, side - 12, NAV_H - 2);
-            int mc = MODULE_COLORS[i];
+            int mc = moduleColor(i);
             if (sel) Ui.round(ctx, wx + 6, ny, side - 12, NAV_H - 2, Ui.withAlpha(mc, 0x30));
             else if (hover) Ui.round(ctx, wx + 6, ny, side - 12, NAV_H - 2, 0x14FFFFFF);
             // Icon auf einem kleinen Feld in der Modul-Farbe
@@ -444,7 +463,7 @@ public class MainMenuScreen extends Screen {
         ctx.getMatrices().pushMatrix();
         ctx.getMatrices().translate(listX - 2, wy + 12);
         ctx.getMatrices().scale(1.5f, 1.5f);
-        ctx.drawText(textRenderer, title, 0, 0, searching ? Ui.TEXT : (0xFF000000 | MODULE_COLORS[tab]), false);
+        ctx.drawText(textRenderer, title, 0, 0, searching ? Ui.TEXT : (0xFF000000 | moduleColor(tab)), false);
         ctx.getMatrices().popMatrix();
         ctx.drawText(textRenderer, Setting.fit(desc, listW - 34), listX - 2, wy + 29, 0xFF8B8F99, false);
         if (!searching && hasMaster(tab)) Ui.toggle(ctx, listX + listW - 18, wy + 16, masterGet.get(tab).get());

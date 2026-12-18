@@ -17,6 +17,8 @@ import java.util.Map;
 public final class ModConfig {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("pvputils.json");
+    /** Muss vor "instance" stehen, sonst ist sie beim Anlegen der Standard-Konfig noch null. */
+    public static final List<Integer> DEFAULT_MODULE_COLORS = List.of(0xF87171, 0xFBBF24, 0xFB923C, 0xC084FC, 0x34D399, 0x60A5FA, 0x22D3EE, 0xA1A1AA);
     private static ModConfig instance = new ModConfig();
 
     // ---------- Allgemein ----------
@@ -192,6 +194,12 @@ public final class ModConfig {
     // ---------- Menü ----------
     public boolean smoothFont = true;
     public boolean menuAnimation = true;
+    /** Farbe pro Modul: Blast, Totem, Warnungen, Gegner, InvSee, Item Lock, HUD, Allgemein. */
+    public List<Integer> moduleColors = new ArrayList<>(DEFAULT_MODULE_COLORS);
+    public int menuTint = 0x0E1016;
+    public int menuOpacity = 85;
+    public int menuDim = 22;
+    public int menuTextColor = 0xF4F4F5;
 
     // ---------- HUD ----------
     public boolean hudTextShadow = true;
@@ -260,6 +268,9 @@ public final class ModConfig {
         warnHeight = Math.max(5, Math.min(90, warnHeight));
         if (invseeCommands == null) invseeCommands = "invsee";
         if (roundWords == null) roundWords = "";
+        if (moduleColors == null || moduleColors.size() != 8) moduleColors = new ArrayList<>(DEFAULT_MODULE_COLORS);
+        menuOpacity = Math.max(30, Math.min(100, menuOpacity));
+        menuDim = Math.max(0, Math.min(90, menuDim));
         totemHudScale = Math.max(50, Math.min(250, totemHudScale));
         totemCounterSize = Math.max(40, Math.min(120, totemCounterSize));
         effHudScale = Math.max(50, Math.min(250, effHudScale));

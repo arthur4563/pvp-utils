@@ -12,6 +12,6 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 public abstract class TextRendererMixin {
     @ModifyVariable(method = "getGlyphs", at = @At("HEAD"), argsOnly = true)
     private StyleSpriteSource pvputils$smoothFont(StyleSpriteSource source) {
-        return Ui.smoothActive && StyleSpriteSource.DEFAULT.equals(source) ? Ui.SMOOTH_FONT : source;
+        return Ui.smoothActive && StyleSpriteSource.DEFAULT.equals(source) ? Ui.smoothFont() : source;
     }
 }

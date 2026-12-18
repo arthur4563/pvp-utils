@@ -551,7 +551,7 @@ public class AutoTest implements ClientModInitializer {
             }
             case 89 -> {
                 mc.setScreen(null);
-                mc.options.getGuiScale().setValue(2);
+                mc.options.getGuiScale().setValue(3);
                 mc.onResolutionChanged();
                 MainMenuScreen m = new MainMenuScreen(null);
                 mc.setScreen(m);
@@ -560,10 +560,11 @@ public class AutoTest implements ClientModInitializer {
             }
             case 90 -> { shot(mc, "36_glas_totem"); ((MainMenuScreen) mc.currentScreen).testSelectTab(3); wait = 8; }
             case 91 -> { shot(mc, "37_glas_gegner"); ((MainMenuScreen) mc.currentScreen).testSelectTab(4); wait = 8; }
-            case 92 -> { shot(mc, "38_glas_invsee"); mc.currentScreen.close(); wait = 1; }
-            case 93 -> { log("Kurz nach Schließen noch offen (Animation)? " + (mc.currentScreen != null) + " (erwartet true)"); wait = 10; }
-            case 94 -> { log("Nach Animation geschlossen? " + (mc.currentScreen == null) + " (erwartet true)"); mc.options.getGuiScale().setValue(0); mc.onResolutionChanged(); wait = 5; }
-            case 95 -> { System.out.println("[AUTOTEST] FERTIG"); mc.scheduleStop(); }
+            case 92 -> { shot(mc, "38_glas_invsee"); ((MainMenuScreen) mc.currentScreen).testSearch("farbe"); ModConfig.get().moduleColors.set(1, 0xFF6BD8); wait = 8; }
+            case 93 -> { shot(mc, "39_farben"); mc.currentScreen.close(); wait = 1; }
+            case 94 -> { log("Kurz nach Schließen noch offen (Animation)? " + (mc.currentScreen != null) + " (erwartet true)"); wait = 10; }
+            case 95 -> { log("Nach Animation geschlossen? " + (mc.currentScreen == null) + " (erwartet true)"); mc.options.getGuiScale().setValue(0); mc.onResolutionChanged(); wait = 5; }
+            case 96 -> { System.out.println("[AUTOTEST] FERTIG"); mc.scheduleStop(); }
             default -> { if (step > 900) mc.scheduleStop(); }
         }
     }

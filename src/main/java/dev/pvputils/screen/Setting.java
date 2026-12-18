@@ -122,8 +122,8 @@ public abstract class Setting {
             int sx = startX(x, w), cur = get.getAsInt() | 0xFF000000;
             for (int i = 0; i < presets.length; i++) {
                 int px = sx + i * 14;
-                if ((presets[i] | 0xFF000000) == cur) Ui.round(c, px - 2, y + 5, 14, 14, 0xFFFFFFFF);
-                Ui.round(c, px - 1, y + 6, 12, 12, presets[i] | 0xFF000000);
+                if ((presets[i] | 0xFF000000) == cur) Ui.roundHi(c, px - 2, y + 5, 14, 14, 7, 0xFFFFFFFF);
+                Ui.roundHi(c, px - 1, y + 6, 12, 12, 6, presets[i] | 0xFF000000);
             }
         }
         @Override public boolean click(double mx, double my, int x, int y, int w) {
@@ -133,6 +133,50 @@ public abstract class Setting {
             }
             return false;
         }
+    }
+
+    /** Farbwähler: ein paar feste Farben und ein Regenbogen-Balken für jede beliebige Farbe. */
+    public static class ColorPick extends Setting {
+        private static final int[] PRESETS = {0xF87171, 0xFBBF24, 0x34D399, 0x22D3EE, 0x60A5FA, 0xC084FC, 0xF4F4F5};
+        private static final int BAR = 60;
+        private final IntSupplier get; private final Consumer<Integer> set;
+        private boolean dragging;
+        public ColorPick(String l, String d, IntSupplier get, Consumer<Integer> set) { super(l, d); this.get = get; this.set = set; }
+        private int barX(int x, int w) { return x + w - BAR; }
+        private int sw(int x, int w) { return barX(x, w) - 6 - PRESETS.length * 13; }
+        @Override protected int controlWidth(int w) { return PRESETS.length * 13 + 6 + BAR; }
+        static int hue(float h) { return java.awt.Color.HSBtoRGB(h, 0.62f, 1f) & 0xFFFFFF; }
+        @Override protected void renderControl(DrawContext c, int x, int y, int w, int mx, int my) {
+            int cur = get.getAsInt() & 0xFFFFFF, sx = sw(x, w);
+            for (int i = 0; i < PRESETS.length; i++) {
+                int px = sx + i * 13;
+                if (PRESETS[i] == cur) Ui.roundHi(c, px - 1, y + 6, 12, 12, 6, 0xFFFFFFFF);
+                Ui.roundHi(c, px, y + 7, 10, 10, 5, 0xFF000000 | PRESETS[i]);
+            }
+            int bx = barX(x, w);
+            for (int i = 0; i < BAR; i++) c.fill(bx + i, y + 8, bx + i + 1, y + 16, 0xFF000000 | hue(i / (float) BAR));
+            float[] hsb = java.awt.Color.RGBtoHSB((cur >> 16) & 255, (cur >> 8) & 255, cur & 255, null);
+            boolean preset = false;
+            for (int p : PRESETS) if (p == cur) preset = true;
+            if (!preset) {
+                int kx = bx + Math.round(hsb[0] * (BAR - 1));
+                c.fill(kx - 1, y + 6, kx + 2, y + 18, 0xFFFFFFFF);
+                c.fill(kx, y + 7, kx + 1, y + 17, 0xFF000000 | cur);
+            }
+        }
+        @Override public boolean click(double mx, double my, int x, int y, int w) {
+            int sx = sw(x, w);
+            for (int i = 0; i < PRESETS.length; i++) if (Ui.in(mx, my, sx + i * 13 - 1, y + 4, 13, 16)) { set.accept(PRESETS[i]); return true; }
+            int bx = barX(x, w);
+            if (mx >= bx - 2 && mx <= bx + BAR + 2) { dragging = true; drag(mx, x, w); return true; }
+            return false;
+        }
+        @Override public void drag(double mx, int x, int w) {
+            if (!dragging) return;
+            float f = (float) ((mx - barX(x, w)) / (BAR - 1));
+            set.accept(hue(Math.max(0f, Math.min(0.999f, f))));
+        }
+        @Override public void release() { dragging = false; }
     }
 
     public static class Button extends Setting {

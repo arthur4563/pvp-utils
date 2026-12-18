@@ -13,7 +13,9 @@ public final class Ui {
     public static final int LINE = 0xFF1D1F24;
     public static final int FIELD = 0xFF0D0E11;
     public static final int FIELD_BORDER = 0xFF33363D;
-    public static final int TEXT = 0xFFF4F4F5;
+    /** Textfarbe (im Menü einstellbar, wird beim Zeichnen gesetzt). */
+    public static int TEXT = 0xFFF4F4F5;
+    public static final int TEXT_DEFAULT = 0xFFF4F4F5;
     public static final int MUTED = 0xFFA1A1AA;
     public static final int OFF = 0xFF3A3D45;
     public static final int GOLD = 0xFFFBBF24;
@@ -23,8 +25,15 @@ public final class Ui {
 
     /** Glatte Schrift (Inter) statt Pixelschrift, solange true. */
     public static boolean smoothActive = false;
-    public static final net.minecraft.text.StyleSpriteSource.Font SMOOTH_FONT =
-            new net.minecraft.text.StyleSpriteSource.Font(net.minecraft.util.Identifier.of("pvputils", "smooth"));
+    private static final net.minecraft.text.StyleSpriteSource.Font[] SMOOTH = new net.minecraft.text.StyleSpriteSource.Font[7];
+
+    /** Glatte Schrift in der Auflösung der aktuellen GUI-Größe (sonst wirkt sie bei GUI 3/4 pixelig). */
+    public static net.minecraft.text.StyleSpriteSource.Font smoothFont() {
+        int n = (int) Math.round(net.minecraft.client.MinecraftClient.getInstance().getWindow().getScaleFactor());
+        n = Math.max(1, Math.min(6, n));
+        if (SMOOTH[n] == null) SMOOTH[n] = new net.minecraft.text.StyleSpriteSource.Font(net.minecraft.util.Identifier.of("pvputils", "smooth" + n));
+        return SMOOTH[n];
+    }
 
     /** Farbe des gerade offenen Moduls im Menü (0 = normale Akzentfarbe). */
     public static int accentOverride = 0;
@@ -39,16 +48,30 @@ public final class Ui {
 
     public static int withAlpha(int rgb, int alpha0to255) { return (alpha0to255 << 24) | (rgb & 0xFFFFFF); }
 
-    /** Rechteck mit leicht abgerundeten Ecken (Radius 2). */
+    /**
+     * Abgerundetes Rechteck, gezeichnet in echter Bildschirm-Auflösung (nicht in groben GUI-Pixeln),
+     * damit Ecken bei großer GUI-Größe nicht treppig aussehen. Maße in GUI-Einheiten.
+     */
+    public static void roundHi(DrawContext c, float x, float y, float w, float h, float r, int color) {
+        float sf = (float) net.minecraft.client.MinecraftClient.getInstance().getWindow().getScaleFactor();
+        if (sf <= 0) sf = 1;
+        c.getMatrices().pushMatrix();
+        c.getMatrices().scale(1f / sf, 1f / sf);
+        int X = Math.round(x * sf), Y = Math.round(y * sf), W = Math.round(w * sf), H = Math.round(h * sf);
+        int R = Math.max(0, Math.min(Math.round(r * sf), Math.min(W, H) / 2));
+        for (int i = 0; i < R; i++) {
+            double dy = R - i - 0.5;
+            int inset = (int) Math.round(R - Math.sqrt(Math.max(0, R * (double) R - dy * dy)));
+            c.fill(X + inset, Y + i, X + W - inset, Y + i + 1, color);
+            c.fill(X + inset, Y + H - 1 - i, X + W - inset, Y + H - i, color);
+        }
+        if (H - 2 * R > 0) c.fill(X, Y + R, X + W, Y + H - R, color);
+        c.getMatrices().popMatrix();
+    }
+
+    /** Rechteck mit abgerundeten Ecken. */
     public static void round(DrawContext c, int x, int y, int w, int h, int color) {
-        if (w <= 4 || h <= 4) { c.fill(x, y, x + w, y + h, color); return; }
-        c.fill(x + 2, y, x + w - 2, y + h, color);
-        c.fill(x, y + 2, x + 2, y + h - 2, color);
-        c.fill(x + w - 2, y + 2, x + w, y + h - 2, color);
-        c.fill(x + 1, y + 1, x + 2, y + 2, color);
-        c.fill(x + w - 2, y + 1, x + w - 1, y + 2, color);
-        c.fill(x + 1, y + h - 2, x + 2, y + h - 1, color);
-        c.fill(x + w - 2, y + h - 2, x + w - 1, y + h - 1, color);
+        roundHi(c, x, y, w, h, Math.min(3, Math.min(w, h) / 2f), color);
     }
 
     /** Box mit 1px Rand. */
@@ -58,17 +81,17 @@ public final class Ui {
     }
 
     public static void toggle(DrawContext c, int x, int y, boolean on) {
-        round(c, x, y, 22, 12, on ? accent() : OFF);
-        int kx = on ? x + 12 : x + 2;
-        round(c, kx, y + 2, 8, 8, 0xFFFFFFFF);
+        roundHi(c, x, y, 22, 12, 6, on ? accent() : OFF);
+        float kx = on ? x + 12 : x + 2;
+        roundHi(c, kx, y + 2, 8, 8, 4, 0xFFFFFFFF);
     }
 
     public static void slider(DrawContext c, int x, int y, int w, float frac) {
         frac = Math.max(0, Math.min(1, frac));
-        c.fill(x, y + 3, x + w, y + 5, OFF);
-        int fx = x + Math.round(w * frac);
-        c.fill(x, y + 3, fx, y + 5, accent());
-        round(c, fx - 3, y, 7, 8, 0xFFFFFFFF);
+        roundHi(c, x, y + 3, w, 2, 1, OFF);
+        float fx = x + w * frac;
+        roundHi(c, x, y + 3, fx - x, 2, 1, accent());
+        roundHi(c, fx - 4, y, 8, 8, 4, 0xFFFFFFFF);
     }
 
     public static void button(DrawContext c, TextRenderer tr, int x, int y, int w, int h, String label, boolean hover, boolean primary) {
