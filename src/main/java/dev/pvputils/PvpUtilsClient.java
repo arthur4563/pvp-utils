@@ -69,6 +69,9 @@ public final class PvpUtilsClient implements ClientModInitializer {
             });
         });
         if (Boolean.getBoolean("pvputils.prodtest")) ProdTest.register();
-        DrawItemStackOverlayCallback.EVENT.register((ctx, tr, stack, x, y) -> ItemLock.drawIcon(ctx, stack, x, y));
+        DrawItemStackOverlayCallback.EVENT.register((ctx, tr, stack, x, y) -> {
+            if (dev.pvputils.blast.BlastArmor.shouldFrame(stack)) dev.pvputils.blast.BlastArmor.drawFrame(ctx, x, y);
+            ItemLock.drawIcon(ctx, stack, x, y);
+        });
     }
 }

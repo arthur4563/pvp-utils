@@ -52,7 +52,9 @@ public class AutoTest implements ClientModInitializer {
 
     private void tick(MinecraftClient mc) {
         if (!started) {
-            if (mc.currentScreen instanceof TitleScreen && mc.getOverlay() == null) {
+            boolean start = mc.currentScreen instanceof TitleScreen
+                    || (mc.currentScreen != null && mc.currentScreen.getClass().getSimpleName().contains("Onboarding"));
+            if (start && mc.getOverlay() == null) {
                 started = true;
                 try {
                     LevelInfo info = new LevelInfo("pvptest", GameMode.CREATIVE, false, Difficulty.PEACEFUL, true,
@@ -376,7 +378,28 @@ public class AutoTest implements ClientModInitializer {
                 shot(mc, "24_totem_automatisch");
                 wait = 5;
             }
-            case 65 -> { System.out.println("[AUTOTEST] FERTIG"); mc.scheduleStop(); }
+            case 65 -> {
+                MainMenuScreen m = new MainMenuScreen(null);
+                mc.setScreen(m);
+                m.testSearch("totem");
+                wait = 10;
+            }
+            case 66 -> {
+                shot(mc, "25_menu_suche");
+                mc.options.getGuiScale().setValue(2);
+                mc.onResolutionChanged();
+                MainMenuScreen m = new MainMenuScreen(null);
+                mc.setScreen(m);
+                m.testSelectTab(1);
+                wait = 10;
+            }
+            case 67 -> {
+                shot(mc, "26_menu_gui2");
+                mc.options.getGuiScale().setValue(0);
+                mc.onResolutionChanged();
+                wait = 5;
+            }
+            case 68 -> { System.out.println("[AUTOTEST] FERTIG"); mc.scheduleStop(); }
             default -> { if (step > 900) mc.scheduleStop(); }
         }
     }

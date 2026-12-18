@@ -25,6 +25,8 @@ public abstract class ItemRenderStateMixin implements BlastTintable {
     @Inject(method = "render", at = @At("HEAD"))
     private void pvputils$swapInTints(MatrixStack matrices, OrderedRenderCommandQueue queue, int light, int overlay, int i, CallbackInfo ci) {
         if (!pvputils$tinted) return;
+        BlastArmor.lastSwapMs = System.currentTimeMillis();
+        BlastArmor.fillTints();
         int n = this.layerCount;
         int[][] saved = new int[n][];
         for (int j = 0; j < n; j++) {

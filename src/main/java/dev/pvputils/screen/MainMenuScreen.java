@@ -28,10 +28,31 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-/** Hauptmenü im Stil "F Dunkel": Tabs oben, Einstellungen links, Live-Vorschau rechts. */
+/** Hauptmenü "Seitenleiste": Module links, Einstellungen in der Mitte, Live-Vorschau rechts. */
 public class MainMenuScreen extends Screen {
     private static int lastTab = 0;
     private static final String[] TABS = {"Blast", "Totem Pops", "Warnungen", "Gegner", "InvSee", "Item Lock", "HUD", "Allgemein"};
+    private static final String[] TITLES = {"Blast Checker", "Totem Pops", "Warnungen", "Gegner", "InvSee", "Item Lock", "HUD", "Allgemein"};
+    private static final String[] DESCS = {
+            "Färbt Rüstung mit Explosionsschutz ein", "Zählt Pops – auch mit dem Server-Totem",
+            "Kein Totem, Rüstung fast kaputt", "Effekte über dem Kopf und E-Gaps",
+            "Zeigt bei /invsee, was der Gegner hat", "Gesperrte Items kann man nicht droppen",
+            "Listen und Anzeigen verschieben", "Updates, Tasten und Konfig"};
+    private static final Item[] ICONS = {Items.NETHERITE_CHESTPLATE, Items.TOTEM_OF_UNDYING, Items.BELL, Items.SKELETON_SKULL,
+            Items.ENDER_EYE, Items.TRIPWIRE_HOOK, Items.FILLED_MAP, Items.COMPARATOR};
+    /** Welche Konfig-Felder "Zurücksetzen" pro Modul auf Standard setzt (Feldname beginnt mit …). */
+    private static final String[][] RESET_PREFIX = {{"blast"}, {"totem"}, {"warn", "armorWarn"}, {"eff", "egap"}, {"invsee"}, {"lock"},
+            {"hud", "totemHud", "effHud", "egapHud"}, {"update", "accentColor"}};
+    private static final int NAV_H = 18;
+    /** Breite der Seitenleiste: 118 normal, 30 kompakt (nur Icons) bei wenig Platz. */
+    private int side = 118, navY = 58;
+    private boolean compact() { return side < 60; }
+
+    private final List<java.util.function.Supplier<Boolean>> masterGet = new ArrayList<>();
+    private final List<java.util.function.Consumer<Boolean>> masterSet = new ArrayList<>();
+    private String search = "";
+    private boolean searchFocused;
+    private boolean confirmTabReset;
     private static final int[] COLORS = {0xFFFF0C0C, 0xFFF97316, 0xFFFACC15, 0xFF22C55E, 0xFF06B6D4, 0xFF3B82F6, 0xFFA855F7, 0xFFEC4899, 0xFFFFFFFF};
     private static final int[] ACCENTS = {0xFF3B82F6, 0xFF8B5CF6, 0xFFEF4444, 0xFF10B981, 0xFFF59E0B, 0xFFEC4899};
 
@@ -61,6 +82,7 @@ public class MainMenuScreen extends Screen {
         blast.add(new Setting.Colors("Farbe", "Farbe für Explosionsschutz", COLORS, () -> c().blastColor, v -> c().blastColor = v));
         blast.add(new Setting.Toggle("Getragene Rüstung", "Bei dir und allen Gegnern", () -> c().blastWorn, v -> c().blastWorn = v));
         blast.add(new Setting.Toggle("Rüstungs-Items", "Inventar, Hand, Boden, InvSee", () -> c().blastItems, v -> c().blastItems = v));
+        blast.add(new Setting.Toggle("Rahmen im Inventar", "Farbiger Rahmen (kommt bei Sodium & Co. automatisch)", () -> c().blastFrame, v -> c().blastFrame = v));
         blast.add(new Setting.Cycle("Mindest-Stufe", "Ab welcher Stufe markiert wird", new String[]{"Stufe I", "Stufe II", "Stufe III", "Stufe IV"},
                 () -> c().blastMinLevel - 1, v -> c().blastMinLevel = v + 1));
         tabs.add(blast);
@@ -232,77 +254,161 @@ public class MainMenuScreen extends Screen {
             ModConfig.reset();
         }));
         tabs.add(gen);
+
+        // Hauptschalter im Kopf (statt einer Zeile "Modul aktiv")
+        masterGet.clear(); masterSet.clear();
+        master(() -> c().blastEnabled, v -> c().blastEnabled = v);
+        master(() -> c().totemEnabled, v -> c().totemEnabled = v);
+        master(() -> c().warnEnabled || c().armorWarnEnabled, v -> { c().warnEnabled = v; c().armorWarnEnabled = v; });
+        master(() -> c().effEnabled || c().egapEnabled, v -> { c().effEnabled = v; c().egapEnabled = v; });
+        master(() -> c().invseeSummary, v -> c().invseeSummary = v);
+        master(() -> c().lockEnabled, v -> c().lockEnabled = v);
+        master(null, null);
+        master(null, null);
+        for (List<Setting> l : tabs) l.removeIf(st -> st.label.equals("Modul aktiv"));
+        tabs.get(4).removeIf(st -> st.label.equals("Übersicht"));
+    }
+
+    private void master(java.util.function.Supplier<Boolean> g, java.util.function.Consumer<Boolean> st) { masterGet.add(g); masterSet.add(st); }
+
+    private boolean hasMaster(int i) { return masterGet.get(i) != null; }
+
+    /** Setzt die Einstellungen des aktuellen Moduls auf Standard. */
+    private void resetTab(int i) {
+        ModConfig def = new ModConfig();
+        for (java.lang.reflect.Field f : ModConfig.class.getFields()) {
+            if (java.lang.reflect.Modifier.isStatic(f.getModifiers())) continue;
+            for (String pre : RESET_PREFIX[i]) {
+                if (f.getName().startsWith(pre)) {
+                    try {
+                        Object v = f.get(def);
+                        if (v instanceof List<?> l) v = new ArrayList<>(l);
+                        else if (v instanceof java.util.Map<?, ?> m) v = new java.util.HashMap<>(m);
+                        f.set(c(), v);
+                    } catch (Exception ignored) {}
+                    break;
+                }
+            }
+        }
+        ModConfig.save();
     }
 
     @Override
     protected void init() {
-        ww = Math.min(width - 16, 540);
-        wh = Math.min(height - 16, 330);
+        ww = Math.min(width - 16, 600);
+        wh = Math.min(height - 16, 340);
         wx = (width - ww) / 2;
         wy = (height - wh) / 2;
-        int prevW = Math.max(130, Math.min(170, ww / 3));
+        side = ww < 520 ? 30 : 118;
+        navY = compact() ? 36 : 58;
+        int prevW = Math.max(compact() ? 110 : 120, Math.min(160, ww / 4));
         prevX = wx + ww - prevW;
-        listX = wx + 14;
-        listY = wy + 32;
-        listW = prevX - listX - 12;
-        listH = wh - 32 - 6;
+        listX = wx + side + 18;
+        listY = wy + 50;
+        listW = prevX - listX - 18;
+        listH = wh - 50 - 10;
     }
 
-    private List<Setting> current() { return tabs.get(tab); }
+    private List<Setting> current() {
+        if (search.isBlank()) return tabs.get(tab);
+        String q = search.toLowerCase(java.util.Locale.ROOT).trim();
+        List<Setting> out = new ArrayList<>();
+        for (List<Setting> l : tabs) for (Setting st : l) {
+            if (st instanceof Setting.Header) continue;
+            if (st.label.toLowerCase(java.util.Locale.ROOT).contains(q) || st.desc.toLowerCase(java.util.Locale.ROOT).contains(q)) out.add(st);
+        }
+        return out;
+    }
 
     /** Für den automatischen Test. */
-    public void testSelectTab(int i) { tab = i; lastTab = i; scroll = 0; }
+    public void testSelectTab(int i) { tab = i; lastTab = i; scroll = 0; search = ""; }
 
-    private int contentHeight() { return current().size() * Setting.H + 18; }
+    /** Für den automatischen Test: Suchtext setzen. */
+    public void testSearch(String q) { search = q; scroll = 0; }
+
+    private int contentHeight() { return current().size() * Setting.H + 8; }
 
     @Override
     public void render(DrawContext ctx, int mx, int my, float delta) {
         super.render(ctx, mx, my, delta);
-        // Fenster
-        Ui.box(ctx, wx, wy, ww, wh, 0xF5131418, Ui.BORDER);
-        // Kopfzeile
-        ctx.drawText(textRenderer, "PvP Utils", wx + 12, wy + 10, Ui.TEXT, false);
-        int tx = wx + 12 + textRenderer.getWidth("PvP Utils") + 16;
-        for (int i = 0; i < TABS.length; i++) {
-            int tw = textRenderer.getWidth(TABS[i]);
-            boolean sel = i == tab, hover = Ui.in(mx, my, tx - 4, wy, tw + 8, 27);
-            ctx.drawText(textRenderer, TABS[i], tx, wy + 10, sel ? Ui.TEXT : (hover ? 0xFFD4D4D8 : Ui.MUTED), false);
-            if (sel) ctx.fill(tx - 2, wy + 25, tx + tw + 2, wy + 27, Ui.accent());
-            tx += tw + 11;
+        Ui.box(ctx, wx, wy, ww, wh, 0xF5111318, Ui.BORDER);
+
+        // ---------- Seitenleiste
+        ctx.fill(wx + 1, wy + 1, wx + side, wy + wh - 1, 0xFF0C0E12);
+        ctx.fill(wx + side, wy + 1, wx + side + 1, wy + wh - 1, 0xFF1D2027);
+        Ui.round(ctx, wx + 6 + (compact() ? 0 : 4), wy + 10, 18, 18, Ui.accent());
+        ctx.drawText(textRenderer, "PU", wx + 15 + (compact() ? 0 : 4) - textRenderer.getWidth("PU") / 2, wy + 15, 0xFFFFFFFF, false);
+        if (!compact()) {
+        ctx.drawText(textRenderer, "PvP Utils", wx + 34, wy + 10, Ui.TEXT, false);
+        ctx.drawText(textRenderer, "Version " + dev.pvputils.update.Updater.currentVersion(), wx + 34, wy + 20, 0xFF8B8F99, false);
+        // Suchfeld
+        int sx = wx + 8, sy = wy + 36, sw = side - 16;
+        Ui.box(ctx, sx, sy, sw, 16, 0xFF15181E, searchFocused ? Ui.accent() : 0xFF23262E);
+        String st = search.isEmpty() && !searchFocused ? "Suchen…" : search + (searchFocused && (System.currentTimeMillis() / 500) % 2 == 0 ? "_" : "");
+        ctx.drawText(textRenderer, Setting.fit(st, sw - 10), sx + 5, sy + 4, search.isEmpty() && !searchFocused ? 0xFF6B6F78 : Ui.TEXT, false);
         }
-        ctx.fill(wx + 1, wy + 27, wx + ww - 1, wy + 28, Ui.BORDER);
+        // Module
+        for (int i = 0; i < TABS.length; i++) {
+            int ny = wy + navY + i * NAV_H;
+            boolean sel = i == tab && search.isBlank(), hover = Ui.in(mx, my, wx + 6, ny, side - 12, NAV_H - 2);
+            if (sel) Ui.round(ctx, wx + 6, ny, side - 12, NAV_H - 2, Ui.withAlpha(Ui.accent() & 0xFFFFFF, 70));
+            else if (hover) Ui.round(ctx, wx + 6, ny, side - 12, NAV_H - 2, 0xFF171A20);
+            ctx.getMatrices().pushMatrix();
+            ctx.getMatrices().translate(wx + (compact() ? 9 : 10), ny + 2);
+            ctx.getMatrices().scale(0.75f, 0.75f);
+            ctx.drawItem(new ItemStack(ICONS[i]), 0, 0);
+            ctx.getMatrices().popMatrix();
+            if (!compact()) ctx.drawText(textRenderer, TABS[i], wx + 26, ny + 4, sel ? 0xFFFFFFFF : (hover ? 0xFFD4D4D8 : 0xFFA1A4AD), false);
+            if (hasMaster(i) && !compact()) ctx.fill(wx + side - 14, ny + 6, wx + side - 10, ny + 10, masterGet.get(i).get() ? 0xFF22C55E : 0xFF3A3D45);
+        }
+        if (!compact()) ctx.drawText(textRenderer, "Rechts-Shift = Menü", wx + 10, wy + wh - 14, 0xFF6B6F78, false);
 
-        // Vorschau-Spalte
-        ctx.fill(prevX, wy + 28, wx + ww - 1, wy + wh - 1, Ui.BG_DARK);
-        ctx.fill(prevX, wy + 28, prevX + 1, wy + wh - 1, Ui.BORDER);
-        renderPreview(ctx, prevX + 10, wy + 36, wx + ww - prevX - 20, mx, my);
+        // ---------- Kopf
+        boolean searching = !search.isBlank();
+        String title = searching ? "Suche" : TITLES[tab];
+        String desc = searching ? current().size() + " Treffer für „" + search.trim() + "“" : DESCS[tab];
+        ctx.getMatrices().pushMatrix();
+        ctx.getMatrices().translate(listX - 2, wy + 12);
+        ctx.getMatrices().scale(1.5f, 1.5f);
+        ctx.drawText(textRenderer, title, 0, 0, Ui.TEXT, false);
+        ctx.getMatrices().popMatrix();
+        ctx.drawText(textRenderer, Setting.fit(desc, listW - 34), listX - 2, wy + 29, 0xFF8B8F99, false);
+        if (!searching && hasMaster(tab)) Ui.toggle(ctx, listX + listW - 18, wy + 16, masterGet.get(tab).get());
 
-        // Einstellungen (scrollbar)
+        // ---------- Vorschau-Spalte
+        ctx.fill(prevX, wy + 1, wx + ww - 1, wy + wh - 1, 0xFF0C0E12);
+        ctx.fill(prevX, wy + 1, prevX + 1, wy + wh - 1, 0xFF1D2027);
+        ctx.enableScissor(prevX + 1, wy + 1, wx + ww - 1, wy + wh - 1);
+        renderPreview(ctx, prevX + 10, wy + 12, wx + ww - prevX - 20, mx, my);
+        ctx.disableScissor();
+
+        // ---------- Einstellungen (Karte, scrollbar)
         double maxScroll = Math.max(0, contentHeight() - listH);
         scroll = Math.max(0, Math.min(maxScroll, scroll));
-        ctx.enableScissor(listX - 2, listY, listX + listW + 2, listY + listH);
+        int cardH = Math.min(listH, contentHeight());
+        Ui.box(ctx, listX - 8, listY, listW + 16, cardH, 0xFF0D0F13, 0xFF1D2027);
+        ctx.enableScissor(listX - 7, listY + 1, listX + listW + 7, listY + listH - 1);
         int y = listY + 4 - (int) scroll;
-        ctx.drawText(textRenderer, TABS[tab].toUpperCase(), listX, y, Ui.MUTED, false);
-        y += 14;
         for (Setting s : current()) {
             if (y + Setting.H > listY && y < listY + listH) s.render(ctx, listX, y, listW, mx, my);
             y += Setting.H;
         }
         ctx.disableScissor();
+        if (searching && current().isEmpty()) ctx.drawText(textRenderer, "Nichts gefunden", listX, listY + 10, 0xFF8B8F99, false);
         if (maxScroll > 0) {
             int barH = Math.max(20, (int) (listH * listH / (double) contentHeight()));
             int barY = listY + (int) ((listH - barH) * (scroll / maxScroll));
-            ctx.fill(listX + listW + 5, barY, listX + listW + 7, barY + barH, 0xFF3A3D45);
+            ctx.fill(listX + listW + 10, barY, listX + listW + 12, barY + barH, 0xFF3A3D45);
         }
         if (TABS[tab].equals("Allgemein") && confirmReset) {
-            ctx.drawText(textRenderer, "Nochmal klicken zum Bestätigen!", listX, wy + wh - 16, Ui.RED, false);
+            ctx.drawText(textRenderer, "Nochmal klicken zum Bestätigen!", listX, wy + wh - 8, Ui.RED, false);
         }
     }
 
     // ------------------------------------------------------------ Vorschau
 
     private void renderPreview(DrawContext ctx, int x, int y, int w, int mx, int my) {
-        ctx.drawText(textRenderer, "LIVE-VORSCHAU", x, y, Ui.MUTED, false);
+        ctx.drawText(textRenderer, "Live-Vorschau", x, y, 0xFF6B6F78, false);
         y += 14;
         ModConfig cfg = c();
         switch (TABS[tab]) {
@@ -438,9 +544,17 @@ public class MainMenuScreen extends Screen {
                 }
             }
         }
-        // Fertig-Knopf
-        int bw = 60, bx = wx + ww - bw - 10, by = wy + wh - 26;
-        Ui.button(ctx, textRenderer, bx, by, bw, 18, "Fertig", Ui.in(mx, my, bx, by, bw, 18), true);
+        // Knöpfe unten
+        int[] b = buttons();
+        String rl = confirmTabReset ? "Sicher?" : (textRenderer.getWidth("Zurücksetzen") <= b[4] - 8 ? "Zurücksetzen" : "Reset");
+        Ui.button(ctx, textRenderer, b[0], b[2], b[4], 18, rl, Ui.in(mx, my, b[0], b[2], b[4], 18), false);
+        Ui.button(ctx, textRenderer, b[1], b[2], b[4], 18, "Fertig", Ui.in(mx, my, b[1], b[2], b[4], 18), true);
+    }
+
+    /** x Zurücksetzen, x Fertig, y, (frei), Breite */
+    private int[] buttons() {
+        int pw = wx + ww - prevX - 20, bw = (pw - 6) / 2, by = wy + wh - 28;
+        return new int[]{prevX + 10, prevX + 16 + bw, by, 0, bw};
     }
 
     private ItemStack[] cachedArmor;
@@ -487,23 +601,36 @@ public class MainMenuScreen extends Screen {
     public boolean mouseClicked(Click click, boolean doubled) {
         double mx = click.x(), my = click.y();
         if (click.button() != 0) return super.mouseClicked(click, doubled);
-        // Tabs
-        int tx = wx + 12 + textRenderer.getWidth("PvP Utils") + 16;
+        // Suchfeld
+        boolean wasSearch = searchFocused;
+        searchFocused = !compact() && Ui.in(mx, my, wx + 8, wy + 36, side - 16, 16);
+        if (searchFocused) { unfocusAll(); return true; }
+        // Module in der Seitenleiste
         for (int i = 0; i < TABS.length; i++) {
-            int tw = textRenderer.getWidth(TABS[i]);
-            if (Ui.in(mx, my, tx - 4, wy, tw + 8, 27)) {
-                if (tab != i) { tab = i; lastTab = i; scroll = 0; unfocusAll(); confirmReset = false; }
+            if (Ui.in(mx, my, wx + 6, wy + navY + i * NAV_H, side - 12, NAV_H - 2)) {
+                if (tab != i || !search.isBlank()) { tab = i; lastTab = i; scroll = 0; search = ""; unfocusAll(); confirmReset = false; confirmTabReset = false; }
                 return true;
             }
-            tx += tw + 11;
         }
-        // Fertig
-        int bw = 60, bx = wx + ww - bw - 10, by = wy + wh - 26;
-        if (Ui.in(mx, my, bx, by, bw, 18)) { close(); return true; }
+        // Hauptschalter
+        if (search.isBlank() && hasMaster(tab) && Ui.in(mx, my, listX + listW - 22, wy + 12, 30, 18)) {
+            masterSet.get(tab).accept(!masterGet.get(tab).get());
+            ModConfig.save();
+            return true;
+        }
+        // Zurücksetzen / Fertig
+        int[] b = buttons();
+        if (Ui.in(mx, my, b[0], b[2], b[4], 18)) {
+            if (!confirmTabReset) confirmTabReset = true;
+            else { resetTab(tab); confirmTabReset = false; }
+            return true;
+        }
+        if (Ui.in(mx, my, b[1], b[2], b[4], 18)) { close(); return true; }
+        confirmTabReset = false;
         // Einstellungen
         unfocusAll();
-        if (Ui.in(mx, my, listX, listY, listW, listH)) {
-            int y = listY + 18 - (int) scroll;
+        if (Ui.in(mx, my, listX - 8, listY, listW + 16, listH)) {
+            int y = listY + 4 - (int) scroll;
             for (Setting s : current()) {
                 if (my >= y && my < y + Setting.H) {
                     if (!(s instanceof Setting.Button && s.label.equals("Alles zurücksetzen"))) confirmReset = false;
@@ -536,6 +663,14 @@ public class MainMenuScreen extends Screen {
 
     @Override
     public boolean keyPressed(KeyInput input) {
+        if (searchFocused) {
+            int k = input.key();
+            if (k == 259) { if (!search.isEmpty()) { search = search.substring(0, search.length() - 1); scroll = 0; } return true; }
+            if (k == 256) { if (search.isEmpty()) searchFocused = false; else { search = ""; scroll = 0; } return true; }
+            if (k == 257 || k == 335) { searchFocused = false; return true; }
+            return true;
+        }
+        if (input.hasCtrlOrCmd() && input.key() == 70) { searchFocused = true; return true; } // Strg+F
         for (Setting s : current()) {
             if (s.key(input.key(), input.hasCtrlOrCmd())) { ModConfig.save(); return true; }
         }
@@ -545,6 +680,7 @@ public class MainMenuScreen extends Screen {
     @Override
     public boolean charTyped(CharInput input) {
         String s = Character.toString(input.codepoint());
+        if (searchFocused) { if (search.length() < 30) { search += s; scroll = 0; } return true; }
         for (Setting st : current()) if (st.chr(s)) { ModConfig.save(); return true; }
         return super.charTyped(input);
     }
