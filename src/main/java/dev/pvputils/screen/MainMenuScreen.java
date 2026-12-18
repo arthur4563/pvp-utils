@@ -465,11 +465,17 @@ public class MainMenuScreen extends Screen {
         boolean searching = !search.isBlank();
         String title = searching ? "Suche" : TITLES[tab];
         String desc = searching ? current().size() + " Treffer für „" + search.trim() + "“" : DESCS[tab];
-        ctx.getMatrices().pushMatrix();
-        ctx.getMatrices().translate(listX - 2, wy + 12);
-        ctx.getMatrices().scale(1.5f, 1.5f);
-        ctx.drawText(textRenderer, title, 0, 0, searching ? Ui.TEXT : (0xFF000000 | moduleColor(tab)), false);
-        ctx.getMatrices().popMatrix();
+        int titleColor = searching ? Ui.TEXT : (0xFF000000 | moduleColor(tab));
+        if (c().smoothFont) {
+            // eigene große Schrift statt Hochskalieren -> scharf
+            ctx.drawText(textRenderer, Text.literal(title).setStyle(net.minecraft.text.Style.EMPTY.withFont(Ui.bigFont())), listX - 2, wy + 12, titleColor, false);
+        } else {
+            ctx.getMatrices().pushMatrix();
+            ctx.getMatrices().translate(listX - 2, wy + 12);
+            ctx.getMatrices().scale(1.5f, 1.5f);
+            ctx.drawText(textRenderer, title, 0, 0, titleColor, false);
+            ctx.getMatrices().popMatrix();
+        }
         ctx.drawText(textRenderer, Setting.fit(desc, listW - 34), listX - 2, wy + 29, 0xFF8B8F99, false);
         if (!searching && hasMaster(tab)) Ui.toggle(ctx, listX + listW - 18, wy + 16, masterGet.get(tab).get());
 

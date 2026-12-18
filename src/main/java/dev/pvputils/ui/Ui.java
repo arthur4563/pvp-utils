@@ -27,6 +27,16 @@ public final class Ui {
     public static boolean smoothActive = false;
     private static final net.minecraft.text.StyleSpriteSource.Font[] SMOOTH = new net.minecraft.text.StyleSpriteSource.Font[7];
 
+    private static final net.minecraft.text.StyleSpriteSource.Font[] SMOOTH_BIG = new net.minecraft.text.StyleSpriteSource.Font[7];
+
+    /** Große glatte Schrift für Titel (in Titelgröße erzeugt statt hochskaliert, damit sie scharf bleibt). */
+    public static net.minecraft.text.StyleSpriteSource.Font bigFont() {
+        int n = (int) Math.round(net.minecraft.client.MinecraftClient.getInstance().getWindow().getScaleFactor());
+        n = Math.max(1, Math.min(6, n));
+        if (SMOOTH_BIG[n] == null) SMOOTH_BIG[n] = new net.minecraft.text.StyleSpriteSource.Font(net.minecraft.util.Identifier.of("pvputils", "smoothbig" + n));
+        return SMOOTH_BIG[n];
+    }
+
     /** Glatte Schrift in der Auflösung der aktuellen GUI-Größe (sonst wirkt sie bei GUI 3/4 pixelig). */
     public static net.minecraft.text.StyleSpriteSource.Font smoothFont() {
         int n = (int) Math.round(net.minecraft.client.MinecraftClient.getInstance().getWindow().getScaleFactor());
