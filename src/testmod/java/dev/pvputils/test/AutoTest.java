@@ -514,6 +514,12 @@ public class AutoTest implements ClientModInitializer {
                 InvseeItemsScreen pick = new InvseeItemsScreen(null);
                 mc.setScreen(pick);
                 log("Items in der Auswahl: " + pick.testAllCount() + " (vorher 1504, jetzt mit allen Trank-Sorten)");
+                pick.testSearch("turtle");
+                log("Suche 'turtle': " + pick.testFilteredCount() + " Treffer (Turtle Master: 4 Arten x 3 + Panzer/Ei)");
+                pick.testSearch("sharpness");
+                log("Suche 'sharpness': " + pick.testFilteredCount() + " Treffer (erwartet 5 Bücher)");
+                pick.testSearch("goat horn");
+                log("Suche 'goat horn': " + pick.testFilteredCount() + " Treffer (erwartet 1 + 8 Hörner)");
                 pick.testSearch("strength");
                 log("Suche 'strength': " + pick.testFilteredCount() + " Treffer");
                 wait = 15;
@@ -521,12 +527,15 @@ public class AutoTest implements ClientModInitializer {
             case 87 -> {
                 shot(mc, "34_invsee_traenke");
                 ModConfig.get().invseeItems = new java.util.ArrayList<>(java.util.List.of(
-                        "minecraft:splash_potion#minecraft:strong_strength", "minecraft:splash_potion", "minecraft:potion#minecraft:fire_resistance"));
+                        "minecraft:splash_potion#minecraft:strong_strength", "minecraft:splash_potion", "minecraft:potion#minecraft:fire_resistance",
+                        "minecraft:enchanted_book#ench=minecraft:sharpness@5"));
                 SimpleInventory inv = new SimpleInventory(54);
                 inv.setStack(0, potion(Items.SPLASH_POTION, "strong_strength", 3));
                 inv.setStack(1, potion(Items.SPLASH_POTION, "strength", 2));
                 inv.setStack(2, potion(Items.POTION, "fire_resistance", 1));
                 inv.setStack(3, potion(Items.POTION, "long_fire_resistance", 1));
+                inv.setStack(4, dev.pvputils.util.ItemKeys.stackFor("minecraft:enchanted_book#ench=minecraft:sharpness@5"));
+                inv.setStack(5, dev.pvputils.util.ItemKeys.stackFor("minecraft:enchanted_book#ench=minecraft:sharpness@4"));
                 GenericContainerScreenHandler h = GenericContainerScreenHandler.createGeneric9x6(1, mc.player.getInventory(), inv);
                 InvseeOverlay.onCommandSent("invsee xyzoom");
                 mc.setScreen(new GenericContainerScreen(h, mc.player.getInventory(), net.minecraft.text.Text.literal("Inventar von xyzoom")));
@@ -536,7 +545,7 @@ public class AutoTest implements ClientModInitializer {
                 var lines = InvseeOverlay.count((net.minecraft.client.gui.screen.ingame.HandledScreen<?>) mc.currentScreen, ModConfig.get());
                 StringBuilder sb = new StringBuilder();
                 for (var l : lines) sb.append(l.name().getString()).append("=").append(l.count()).append("; ");
-                log("InvSee Tränke: " + sb + "(erwartet Stärke II Wurf=3, alle Wurftränke=5, Feuerschutz=1)");
+                log("InvSee Tränke: " + sb + "(erwartet Stärke II Wurf=1, alle Wurftränke=2, Feuerschutz=1, Schärfe V=1)");
                 shot(mc, "35_invsee_traenke_overlay");
                 wait = 5;
             }
