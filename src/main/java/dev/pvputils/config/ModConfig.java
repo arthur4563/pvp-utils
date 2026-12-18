@@ -176,6 +176,13 @@ public final class ModConfig {
     public boolean roundEgaps = true;
     public boolean roundMessage = true;
 
+    // ---------- Totem-Anzeige über der Hotbar ----------
+    public boolean totemCounter = true;
+    public int totemCounterScale = 70;
+    public boolean totemCounterHideZero = false;
+    /** Rote Zahl, wenn kein Totem in der Offhand ist. */
+    public boolean totemCounterWarn = true;
+
     // ---------- HUD-Größen (Prozent) ----------
     public int totemHudScale = 100;
     public int effHudScale = 100;
@@ -249,6 +256,7 @@ public final class ModConfig {
         if (invseeCommands == null) invseeCommands = "invsee";
         if (roundWords == null) roundWords = "";
         totemHudScale = Math.max(50, Math.min(250, totemHudScale));
+        totemCounterScale = Math.max(40, Math.min(120, totemCounterScale));
         effHudScale = Math.max(50, Math.min(250, effHudScale));
         egapHudScale = Math.max(50, Math.min(250, egapHudScale));
         roundTeleportDist = Math.max(20, Math.min(1000, roundTeleportDist));

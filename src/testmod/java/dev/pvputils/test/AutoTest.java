@@ -491,7 +491,25 @@ public class AutoTest implements ClientModInitializer {
                 wait = 10;
             }
             case 81 -> { shot(mc, "30_hud_groesse_ingame"); mc.options.getGuiScale().setValue(0); mc.onResolutionChanged(); wait = 5; }
-            case 82 -> { System.out.println("[AUTOTEST] FERTIG"); mc.scheduleStop(); }
+            case 82 -> {
+                mc.setScreen(null);
+                ModConfig.get().totemItemId = "";
+                ModConfig.get().warnEnabled = false;
+                ModConfig.get().armorWarnEnabled = false;
+                mc.options.getGuiScale().setValue(2);
+                mc.onResolutionChanged();
+                cmd(mc, "clear @s");
+                cmd(mc, "gamemode survival");
+                cmd(mc, "item replace entity @s weapon.offhand with minecraft:totem_of_undying");
+                cmd(mc, "give @s minecraft:totem_of_undying 6");
+                cmd(mc, "item replace entity @s hotbar.1 with minecraft:netherite_sword");
+                cmd(mc, "item replace entity @s hotbar.2 with minecraft:end_crystal 64");
+                wait = 25;
+            }
+            case 83 -> { shot(mc, "31_totem_hotbar"); cmd(mc, "give @s minecraft:totem_of_undying 5"); wait = 15; }
+            case 84 -> { shot(mc, "32_totem_hotbar_12"); ModConfig.get().totemCounterScale = 100; wait = 15; }
+            case 85 -> { shot(mc, "33_totem_hotbar_gross"); mc.options.getGuiScale().setValue(0); mc.onResolutionChanged(); wait = 5; }
+            case 86 -> { System.out.println("[AUTOTEST] FERTIG"); mc.scheduleStop(); }
             default -> { if (step > 900) mc.scheduleStop(); }
         }
     }

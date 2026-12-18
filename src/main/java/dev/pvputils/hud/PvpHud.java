@@ -18,6 +18,7 @@ public final class PvpHud {
         MinecraftClient mc = MinecraftClient.getInstance();
         if (mc.options.hudHidden || mc.player == null) return;
         ModConfig c = ModConfig.get();
+        TotemCounter.render(ctx);
         dev.pvputils.warn.TotemWarning.render(ctx);
         dev.pvputils.warn.ArmorWarning.render(ctx);
         dev.pvputils.effects.EnemyEffects.render(ctx);
