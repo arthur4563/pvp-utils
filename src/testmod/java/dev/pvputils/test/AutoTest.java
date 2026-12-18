@@ -588,10 +588,21 @@ public class AutoTest implements ClientModInitializer {
                 m.testSelectTab(1);
                 wait = 10;
             }
-            case 98 -> { shot(mc, "40_menu_gui3_a2"); mc.options.getGuiScale().setValue(4); mc.onResolutionChanged(); MainMenuScreen m = new MainMenuScreen(null); mc.setScreen(m); m.testSelectTab(3); wait = 10; }
-            case 99 -> { shot(mc, "41_menu_gui4_a2"); mc.setScreen(new InvseeItemsScreen(null)); mc.options.getGuiScale().setValue(2); mc.onResolutionChanged(); wait = 10; }
-            case 100 -> { shot(mc, "42_invsee_42"); mc.options.getGuiScale().setValue(0); mc.onResolutionChanged(); wait = 5; }
-            case 101 -> { System.out.println("[AUTOTEST] FERTIG"); mc.scheduleStop(); }
+            case 98 -> {
+                // Standard-Farben fürs Vorzeigen
+                ModConfig.get().moduleColors = new java.util.ArrayList<>(ModConfig.DEFAULT_MODULE_COLORS);
+                mc.options.getGuiScale().setValue(2); mc.onResolutionChanged();
+                MainMenuScreen m = new MainMenuScreen(null); mc.setScreen(m); m.testSelectTab(0); wait = 10;
+            }
+            case 99 -> { shot(mc, "50_normal_blast"); ((MainMenuScreen) mc.currentScreen).testSelectTab(1); wait = 6; }
+            case 100 -> { shot(mc, "51_normal_totem"); ((MainMenuScreen) mc.currentScreen).testSelectTab(2); wait = 6; }
+            case 101 -> { shot(mc, "52_normal_warnungen"); ((MainMenuScreen) mc.currentScreen).testSelectTab(3); wait = 6; }
+            case 102 -> { shot(mc, "53_normal_gegner"); ((MainMenuScreen) mc.currentScreen).testSelectTab(4); wait = 6; }
+            case 103 -> { shot(mc, "54_normal_invsee"); ((MainMenuScreen) mc.currentScreen).testSelectTab(5); wait = 6; }
+            case 104 -> { shot(mc, "55_normal_itemlock"); ((MainMenuScreen) mc.currentScreen).testSelectTab(6); wait = 6; }
+            case 105 -> { shot(mc, "56_normal_hud"); ((MainMenuScreen) mc.currentScreen).testSelectTab(7); wait = 6; }
+            case 106 -> { shot(mc, "57_normal_allgemein"); mc.options.getGuiScale().setValue(0); mc.onResolutionChanged(); wait = 5; }
+            case 107 -> { System.out.println("[AUTOTEST] FERTIG"); mc.scheduleStop(); }
             default -> { if (step > 900) mc.scheduleStop(); }
         }
     }
