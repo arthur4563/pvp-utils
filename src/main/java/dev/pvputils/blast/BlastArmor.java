@@ -30,8 +30,27 @@ public final class BlastArmor {
      * (anderer Renderer). Dann zeichnen wir im Inventar einen farbigen Rahmen.
      */
     public static boolean fallbackActive() {
-        long now = System.currentTimeMillis();
-        return now - lastSwapMs < 3000 && now - lastHookMs > 3000;
+        // Seit 1.4.4 färben wir die Flächen selbst ein; ein Rahmen als Ersatz ist nicht mehr nötig.
+        return false;
+    }
+
+    /** Ist die Mod "Blast Checker" installiert? Dann färbt standardmäßig nur sie. */
+    public static final boolean OTHER_BLAST_CHECKER = net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("blastchecker");
+
+    private static final java.util.Map<net.minecraft.client.render.model.BakedQuad, net.minecraft.client.render.model.BakedQuad> TINTED =
+            java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+
+    /** Kopie der Flächen mit Tint-Index 0, damit jeder Renderer sie mit ITEM_TINTS einfärbt. */
+    public static java.util.List<net.minecraft.client.render.model.BakedQuad> tintable(java.util.List<net.minecraft.client.render.model.BakedQuad> quads) {
+        java.util.List<net.minecraft.client.render.model.BakedQuad> out = new java.util.ArrayList<>(quads.size());
+        for (net.minecraft.client.render.model.BakedQuad q : quads) {
+            if (q.tintIndex() == 0) { out.add(q); continue; }
+            out.add(TINTED.computeIfAbsent(q, x -> new net.minecraft.client.render.model.BakedQuad(
+                    x.position0(), x.position1(), x.position2(), x.position3(),
+                    x.packedUV0(), x.packedUV1(), x.packedUV2(), x.packedUV3(),
+                    0, x.face(), x.sprite(), x.shade(), x.lightEmission())));
+        }
+        return out;
     }
 
     /** Farbiger Rahmen + leichte Färbung über einem Item im Inventar. */
@@ -74,6 +93,7 @@ public final class BlastArmor {
 
     public static boolean shouldTintWorn(ItemStack stack) {
         ModConfig c = ModConfig.get();
+        if (OTHER_BLAST_CHECKER && !c.blastWithOther) return false;
         return c.blastEnabled && c.blastWorn && isBlastArmor(stack);
     }
 
@@ -87,6 +107,7 @@ public final class BlastArmor {
 
     public static boolean shouldTintItem(ItemStack stack) {
         ModConfig c = ModConfig.get();
+        if (OTHER_BLAST_CHECKER && !c.blastWithOther) return false;
         return c.blastEnabled && c.blastItems && isBlastArmor(stack);
     }
 }

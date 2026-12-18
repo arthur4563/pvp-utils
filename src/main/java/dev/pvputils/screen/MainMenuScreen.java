@@ -82,7 +82,10 @@ public class MainMenuScreen extends Screen {
         blast.add(new Setting.Colors("Farbe", "Farbe für Explosionsschutz", COLORS, () -> c().blastColor, v -> c().blastColor = v));
         blast.add(new Setting.Toggle("Getragene Rüstung", "Bei dir und allen Gegnern", () -> c().blastWorn, v -> c().blastWorn = v));
         blast.add(new Setting.Toggle("Rüstungs-Items", "Inventar, Hand, Boden, InvSee", () -> c().blastItems, v -> c().blastItems = v));
-        blast.add(new Setting.Toggle("Rahmen im Inventar", "Farbiger Rahmen (kommt bei Sodium & Co. automatisch)", () -> c().blastFrame, v -> c().blastFrame = v));
+        blast.add(new Setting.Toggle("Rahmen im Inventar", "Zusätzlich farbiger Rahmen um Blast-Items", () -> c().blastFrame, v -> c().blastFrame = v));
+        if (BlastArmor.OTHER_BLAST_CHECKER) {
+            blast.add(0, new Setting.Toggle("Zusammen mit Blast Checker", "Blast Checker ist installiert – an = PvP Utils färbt auch", () -> c().blastWithOther, v -> c().blastWithOther = v));
+        }
         blast.add(new Setting.Cycle("Mindest-Stufe", "Ab welcher Stufe markiert wird", new String[]{"Stufe I", "Stufe II", "Stufe III", "Stufe IV"},
                 () -> c().blastMinLevel - 1, v -> c().blastMinLevel = v + 1));
         tabs.add(blast);

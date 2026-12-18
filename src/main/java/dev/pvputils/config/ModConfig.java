@@ -32,6 +32,8 @@ public final class ModConfig {
     /** Ab welcher Stufe markiert wird (1-4). */
     /** Zusätzlich farbiger Rahmen um Blast-Items im Inventar (kommt automatisch, wenn Einfärben nicht geht). */
     public boolean blastFrame = false;
+    /** Auch einfärben, wenn die Mod "Blast Checker" installiert ist (sonst färbt nur sie). */
+    public boolean blastWithOther = false;
     public int blastMinLevel = 1;
 
     // ---------- Totem Pop Counter ----------

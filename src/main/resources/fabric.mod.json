@@ -8,9 +8,13 @@
   "license": "MIT",
   "environment": "client",
   "entrypoints": {
-    "client": ["dev.pvputils.PvpUtilsClient"]
+    "client": [
+      "dev.pvputils.PvpUtilsClient"
+    ]
   },
-  "mixins": ["pvputils.mixins.json"],
+  "mixins": [
+    "pvputils.mixins.json"
+  ],
   "depends": {
     "fabricloader": ">=0.18.1",
     "fabric-api-base": "*",
@@ -22,8 +26,5 @@
     "fabric-resource-loader-v0": "*",
     "minecraft": "~1.21.11",
     "java": ">=21"
-  },
-  "breaks": {
-    "blastchecker": "*"
   }
 }
