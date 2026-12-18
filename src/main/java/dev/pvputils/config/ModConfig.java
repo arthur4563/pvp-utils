@@ -56,6 +56,8 @@ public final class ModConfig {
     public boolean totemResetOnDeath = true;
     /** 0 = aus. */
     public int totemResetSeconds = 0;
+    /** Nur Pops von Spielern bis so viele Blöcke zählen, 0 = egal wie weit. */
+    public int totemRange = 0;
     public boolean totemNametag = true;
     public int totemHudX = 6;
     public int totemHudY = 6;
@@ -148,6 +150,8 @@ public final class ModConfig {
     public int egapHudMax = 5;
     public int egapHudX = -1;
     public int egapHudY = 130;
+    /** Nur E-Gaps von Spielern bis so viele Blöcke zählen, 0 = egal wie weit. */
+    public int egapRange = 0;
     public boolean egapSound = false;
     public int egapSoundVolume = 60;
     public boolean egapSelf = false;

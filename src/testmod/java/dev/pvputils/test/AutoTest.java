@@ -399,7 +399,30 @@ public class AutoTest implements ClientModInitializer {
                 mc.onResolutionChanged();
                 wait = 5;
             }
-            case 68 -> { System.out.println("[AUTOTEST] FERTIG"); mc.scheduleStop(); }
+            case 68 -> {
+                mc.setScreen(null);
+                dev.pvputils.totem.TotemPopTracker.clear();
+                ModConfig.get().totemRange = 10;
+                ModConfig.get().totemEnabled = true;
+                // Gegner steht 3,5 Blöcke vor uns -> zählt
+                mc.getNetworkHandler().onEntityStatus(new EntityStatusS2CPacket(fake, (byte) 35));
+                wait = 10;
+            }
+            case 69 -> {
+                log("Reichweite 10 m, Gegner 3,5 m weg -> Pops: " + dev.pvputils.totem.TotemPopTracker.popsOf(fake.getUuid()) + " (erwartet 1)");
+                fake.refreshPositionAndAngles(mc.player.getX() + 30, mc.player.getY(), mc.player.getZ(), 0, 0);
+                wait = 5;
+            }
+            case 70 -> {
+                mc.getNetworkHandler().onEntityStatus(new EntityStatusS2CPacket(fake, (byte) 35));
+                wait = 10;
+            }
+            case 71 -> {
+                log("Reichweite 10 m, Gegner 30 m weg -> Pops: " + dev.pvputils.totem.TotemPopTracker.popsOf(fake.getUuid()) + " (erwartet weiter 1)");
+                ModConfig.get().totemRange = 0;
+                wait = 3;
+            }
+            case 72 -> { System.out.println("[AUTOTEST] FERTIG"); mc.scheduleStop(); }
             default -> { if (step > 900) mc.scheduleStop(); }
         }
     }

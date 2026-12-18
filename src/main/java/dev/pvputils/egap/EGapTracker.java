@@ -63,7 +63,7 @@ public final class EGapTracker {
         return 0;
     }
 
-    public static void clear() { USING.clear(); ENTRIES.clear(); }
+    public static void clear() { USING.clear(); ENTRIES.clear(); stickyW = 0; }
 
     public static List<Entry> entries() {
         List<Entry> l = new ArrayList<>(ENTRIES.values());
@@ -96,6 +96,7 @@ public final class EGapTracker {
         Set<UUID> seen = new HashSet<>();
         for (PlayerEntity p : mc.world.getPlayers()) {
             if (p == mc.player && !c.egapSelf) continue;
+            if (p != mc.player && c.egapRange > 0 && p.distanceTo(mc.player) > c.egapRange) { USING.remove(p.getUuid()); continue; }
             UUID id = p.getUuid();
             seen.add(id);
             Use cur = USING.get(id);
@@ -226,13 +227,31 @@ public final class EGapTracker {
 
     public static int height(int rows) { return 18 + Math.max(1, rows) * 11 + 3; }
 
+    /**
+     * Y-Position: stehen Effekt- und E-Gap-Liste beide rechts, bekommt die E-Gap-Liste einen festen Platz
+     * unter dem Platz, den die Effekt-Liste maximal braucht. Hängt nur von den Einstellungen ab, nicht vom Inhalt.
+     */
+    public static int y() {
+        ModConfig c = ModConfig.get();
+        int y = c.egapHudY;
+        if (c.egapHudX < 0 && c.effHudX < 0 && c.effEnabled && c.effHud && c.egapHudY >= c.effHudY) {
+            y = Math.max(y, c.effHudY + dev.pvputils.effects.EnemyEffects.height(c.effHudMax) + 6);
+        }
+        return y;
+    }
+
     public static int x(int screenW, int w) {
         int x = ModConfig.get().egapHudX;
         return x < 0 ? screenW - w - 6 : Math.min(x, screenW - w);
     }
 
-    public static void draw(DrawContext ctx, TextRenderer tr, int x, int y, List<Entry> list, ModConfig c) {
-        int w = width(tr, list), h = height(list.size());
+    /** Breiteste Breite dieser Sitzung (Liste springt nicht hin und her). */
+    public static int stickyW;
+
+    public static void draw(DrawContext ctx, TextRenderer tr, int x, int y, List<Entry> list, ModConfig c) { draw(ctx, tr, x, y, list, c, 0); }
+
+    public static void draw(DrawContext ctx, TextRenderer tr, int x, int y, List<Entry> list, ModConfig c, int minW) {
+        int w = Math.max(width(tr, list), minW), h = height(list.size());
         int bg = Ui.withAlpha(0x131418, Math.round(c.hudBackground * 2.55f));
         Ui.box(ctx, x, y, w, h, bg, Ui.withAlpha(0x25272D, Math.max(40, Math.round(c.hudBackground * 2.55f))));
         ctx.drawItem(new ItemStack(Items.ENCHANTED_GOLDEN_APPLE), x + w - 18, y + 1);
@@ -257,8 +276,9 @@ public final class EGapTracker {
         List<Entry> list = entries();
         if (list.isEmpty()) return;
         if (list.size() > c.egapHudMax) list = list.subList(0, c.egapHudMax);
-        int w = width(mc.textRenderer, list);
-        draw(ctx, mc.textRenderer, x(ctx.getScaledWindowWidth(), w), c.egapHudY, list, c);
+        int w = Math.max(width(mc.textRenderer, list), stickyW);
+        stickyW = w;
+        draw(ctx, mc.textRenderer, x(ctx.getScaledWindowWidth(), w), y(), list, c, w);
     }
 
     public static List<Entry> demo() {

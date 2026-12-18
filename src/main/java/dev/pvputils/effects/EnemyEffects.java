@@ -107,6 +107,8 @@ public final class EnemyEffects {
     public static Text nametagSuffix(PlayerEntity p) {
         ModConfig c = ModConfig.get();
         if (!c.effEnabled || !c.effNametag) return null;
+        MinecraftClient mcl = MinecraftClient.getInstance();
+        if (mcl.player != null && p.distanceTo(mcl.player) > c.effRange) return null;
         List<RegistryEntry<StatusEffect>> list = of(p);
         if (list.isEmpty()) return null;
         MutableText t = Text.literal(" ");
@@ -151,8 +153,13 @@ public final class EnemyEffects {
         return x < 0 ? screenW - w - 6 : Math.min(x, screenW - w);
     }
 
-    public static void draw(DrawContext ctx, TextRenderer tr, int x, int y, List<Row> rows, ModConfig c) {
-        int w = width(tr, rows), h = height(rows.size());
+    /** Breiteste Breite dieser Sitzung: die Liste wird nie schmaler, damit sie nicht hin und her springt. */
+    public static int stickyW;
+
+    public static void draw(DrawContext ctx, TextRenderer tr, int x, int y, List<Row> rows, ModConfig c) { draw(ctx, tr, x, y, rows, c, 0); }
+
+    public static void draw(DrawContext ctx, TextRenderer tr, int x, int y, List<Row> rows, ModConfig c, int minW) {
+        int w = Math.max(width(tr, rows), minW), h = height(rows.size());
         int bg = Ui.withAlpha(0x131418, Math.round(c.hudBackground * 2.55f));
         Ui.box(ctx, x, y, w, h, bg, Ui.withAlpha(0x25272D, Math.max(40, Math.round(c.hudBackground * 2.55f))));
         ctx.drawText(tr, "GEGNER-EFFEKTE", x + 6, y + 6, Ui.accent(), c.hudTextShadow);
@@ -177,8 +184,9 @@ public final class EnemyEffects {
         if (!c.effEnabled || !c.effHud || mc.options.hudHidden) return;
         List<Row> rows = nearby();
         if (rows.isEmpty()) return;
-        int w = width(mc.textRenderer, rows);
-        draw(ctx, mc.textRenderer, x(ctx.getScaledWindowWidth(), w), c.effHudY, rows, c);
+        int w = Math.max(width(mc.textRenderer, rows), stickyW);
+        stickyW = w;
+        draw(ctx, mc.textRenderer, x(ctx.getScaledWindowWidth(), w), c.effHudY, rows, c, w);
     }
 
     public static List<Row> demo() {

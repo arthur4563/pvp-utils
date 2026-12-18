@@ -83,6 +83,7 @@ public final class TotemPopTracker {
         MinecraftClient mc = MinecraftClient.getInstance();
         boolean self = player == mc.player;
         if (self && !c.totemCountSelf) return;
+        if (!self && c.totemRange > 0 && mc.player != null && player.distanceTo(mc.player) > c.totemRange) return;
         Entry e = ENTRIES.computeIfAbsent(player.getUuid(), u -> new Entry(u, player.getName().getString()));
         e.name = player.getName().getString();
         e.pops++;

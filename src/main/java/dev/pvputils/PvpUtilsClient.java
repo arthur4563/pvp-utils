@@ -53,7 +53,10 @@ public final class PvpUtilsClient implements ClientModInitializer {
             }
         });
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> { TotemPopTracker.clear(); dev.pvputils.warn.TotemWarning.reset(); dev.pvputils.egap.EGapTracker.clear(); });
-        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> { TotemPopTracker.clear(); dev.pvputils.egap.EGapTracker.clear(); });
+        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
+            TotemPopTracker.clear(); dev.pvputils.egap.EGapTracker.clear();
+            dev.pvputils.effects.EnemyEffects.stickyW = 0; dev.pvputils.hud.PvpHud.popStickyW = 0;
+        });
         HudElementRegistry.addLast(Identifier.of(MOD_ID, "hud"), PvpHud::render);
         InvseeOverlay.register();
 

@@ -111,6 +111,8 @@ public class MainMenuScreen extends Screen {
         totem.add(new Setting.Slider("Lautstärke", "Lautstärke vom Pop-Sound", 0, 100, () -> c().totemSoundVolume, v -> c().totemSoundVolume = v, v -> v + " %"));
         totem.add(new Setting.Toggle("Eigene Pops zählen", "Deine Pops auch anzeigen", () -> c().totemCountSelf, v -> c().totemCountSelf = v));
         totem.add(new Setting.Toggle("Reset bei Tod", "Zähler zurücksetzen, wenn jemand stirbt", () -> c().totemResetOnDeath, v -> c().totemResetOnDeath = v));
+        totem.add(new Setting.Slider("Reichweite", "Nur Pops von Spielern bis so weit weg", 0, 128, () -> c().totemRange, v -> c().totemRange = v,
+                v -> v == 0 ? "egal" : v + " m"));
         totem.add(new Setting.Slider("Reset nach Zeit", "Ohne Pop so lange → löschen", 0, 600, () -> c().totemResetSeconds, v -> c().totemResetSeconds = v / 10 * 10,
                 v -> v == 0 ? "aus" : v + " s"));
         totem.add(new Setting.Button("Liste leeren", "Alle Zähler auf 0", "Leeren", false, TotemPopTracker::clear));
@@ -169,7 +171,7 @@ public class MainMenuScreen extends Screen {
         eff.add(new Setting.Toggle("HUD-Liste", "Spieler in der Nähe mit Effekt-Icons", () -> c().effHud, v -> c().effHud = v));
         eff.add(new Setting.Cycle("Effekte", "Welche Effekte angezeigt werden", new String[]{"Wichtige", "Alle"},
                 () -> c().effShowAll ? 1 : 0, v -> c().effShowAll = v == 1));
-        eff.add(new Setting.Slider("Reichweite", "Spieler bis zu so weit weg", 8, 64, () -> c().effRange, v -> c().effRange = v, v -> v + " m"));
+        eff.add(new Setting.Slider("Reichweite", "Effekte von Spielern bis so weit weg", 4, 128, () -> c().effRange, v -> c().effRange = v, v -> v + " m"));
         eff.add(new Setting.Slider("Max. Spieler", "Einträge in der Liste", 1, 10, () -> c().effHudMax, v -> c().effHudMax = v, String::valueOf));
         eff.add(new Setting.Button("Position", "Liste im HUD-Editor verschieben", "HUD-Editor", true, () -> client.setScreen(new HudEditorScreen(this))));
 
@@ -181,6 +183,8 @@ public class MainMenuScreen extends Screen {
             ItemStack st = client.player.getMainHandStack();
             c().egapItemId = st.isEmpty() ? "" : Registries.ITEM.getId(st.getItem()).toString();
         }));
+        eff.add(new Setting.Slider("E-Gap-Reichweite", "Nur E-Gaps von Spielern bis so weit weg", 0, 128, () -> c().egapRange, v -> c().egapRange = v,
+                v -> v == 0 ? "egal" : v + " m"));
         eff.add(new Setting.Toggle("Goldäpfel auch", "Normale Goldäpfel extra zählen (G)", () -> c().egapCountGapples, v -> c().egapCountGapples = v));
         eff.add(new Setting.Toggle("Über dem Kopf", "z.B. „E3 1:48“ hinter dem Namen", () -> c().egapNametag, v -> c().egapNametag = v));
         eff.add(new Setting.Toggle("Absorptions-Timer", "Restzeit der Absorption, nach Totem-Pop „Pop“", () -> c().egapShowTimer, v -> c().egapShowTimer = v));

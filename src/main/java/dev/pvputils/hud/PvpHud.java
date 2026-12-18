@@ -25,7 +25,11 @@ public final class PvpHud {
         if (!c.totemEnabled) return;
         if (c.totemHud) {
             List<TotemPopTracker.Entry> list = TotemPopTracker.entries();
-            if (!list.isEmpty()) drawPopList(ctx, mc.textRenderer, c.totemHudX, c.totemHudY, list, c);
+            if (!list.isEmpty()) {
+                int w = Math.max(popListWidth(mc.textRenderer, list.subList(0, Math.min(list.size(), Math.max(1, c.totemHudMax)))), popStickyW);
+                popStickyW = w;
+                drawPopList(ctx, mc.textRenderer, c.totemHudX, c.totemHudY, list, c, w);
+            } else popStickyW = 0;
         }
         if (c.totemToast && TotemPopTracker.toastText != null && System.currentTimeMillis() < TotemPopTracker.toastUntilMs) {
             drawToast(ctx, mc.textRenderer, ctx.getScaledWindowWidth(), TotemPopTracker.toastText, c);
@@ -40,9 +44,14 @@ public final class PvpHud {
 
     public static int popListHeight(int rows) { return 18 + rows * 11 + 3; }
 
-    public static void drawPopList(DrawContext ctx, TextRenderer tr, int x, int y, List<TotemPopTracker.Entry> all, ModConfig c) {
+    /** Breiteste Breite seit die Liste sichtbar ist (springt nicht hin und her). */
+    public static int popStickyW;
+
+    public static void drawPopList(DrawContext ctx, TextRenderer tr, int x, int y, List<TotemPopTracker.Entry> all, ModConfig c) { drawPopList(ctx, tr, x, y, all, c, 0); }
+
+    public static void drawPopList(DrawContext ctx, TextRenderer tr, int x, int y, List<TotemPopTracker.Entry> all, ModConfig c, int minW) {
         List<TotemPopTracker.Entry> list = new ArrayList<>(all.subList(0, Math.min(all.size(), Math.max(1, c.totemHudMax))));
-        int w = popListWidth(tr, list);
+        int w = Math.max(popListWidth(tr, list), minW);
         int h = popListHeight(list.size());
         int bg = Ui.withAlpha(0x131418, Math.round(c.hudBackground * 2.55f));
         Ui.box(ctx, x, y, w, h, bg, Ui.withAlpha(0x25272D, Math.max(40, Math.round(c.hudBackground * 2.55f))));

@@ -67,7 +67,7 @@ public class HudEditorScreen extends Screen {
             ctx.drawText(textRenderer, p2, ex, ey + effH() + 5, Ui.accent(), true);
         }
         if (c.egapEnabled && c.egapHud) {
-            int gx = egX(), gy = c.egapHudY;
+            int gx = egX(), gy = dev.pvputils.egap.EGapTracker.y();
             dev.pvputils.egap.EGapTracker.draw(ctx, textRenderer, gx, gy, egDemo, c);
             ctx.drawStrokedRectangle(gx - 2, gy - 2, egW() + 4, egH() + 4, Ui.accent());
             String p3 = c.egapHudX < 0 ? "rechts · Y " + gy : "X " + gx + " · Y " + gy;
@@ -97,8 +97,8 @@ public class HudEditorScreen extends Screen {
         int rx = tx + 8 + textRenderer.getWidth(title) + 8, dx = rx + rw + 6;
         if (Ui.in(mx, my, rx, ty + 4, rw, 18)) { c.totemHudX = 6; c.totemHudY = 6; c.effHudX = -1; c.effHudY = 60; c.egapHudX = -1; c.egapHudY = 130; ModConfig.save(); return true; }
         if (Ui.in(mx, my, dx, ty + 4, bw, 18)) { close(); return true; }
-        if (c.egapEnabled && c.egapHud && Ui.in(mx, my, egX(), c.egapHudY, egW(), egH())) {
-            dragging = true; target = 2; offX = mx - egX(); offY = my - c.egapHudY;
+        if (c.egapEnabled && c.egapHud && Ui.in(mx, my, egX(), dev.pvputils.egap.EGapTracker.y(), egW(), egH())) {
+            dragging = true; target = 2; offX = mx - egX(); offY = my - dev.pvputils.egap.EGapTracker.y();
             return true;
         }
         if (c.effEnabled && c.effHud && Ui.in(mx, my, effX(), c.effHudY, effW(), effH())) {
