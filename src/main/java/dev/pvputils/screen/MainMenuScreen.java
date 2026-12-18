@@ -239,7 +239,10 @@ public class MainMenuScreen extends Screen {
 
         // ---------------- HUD
         List<Setting> hud = new ArrayList<>();
-        hud.add(new Setting.Button("HUD-Editor", "Pop-Liste mit der Maus verschieben", "Öffnen", true, () -> client.setScreen(new HudEditorScreen(this))));
+        hud.add(new Setting.Button("HUD-Editor", "Listen verschieben und größer/kleiner machen", "Öffnen", true, () -> client.setScreen(new HudEditorScreen(this))));
+        hud.add(new Setting.Slider("Größe Pop-Liste", "Auch im HUD-Editor mit dem Mausrad", 50, 250, () -> c().totemHudScale, v -> c().totemHudScale = v / 5 * 5, v -> v + " %"));
+        hud.add(new Setting.Slider("Größe Effekt-Liste", "Liste der Gegner-Effekte", 50, 250, () -> c().effHudScale, v -> c().effHudScale = v / 5 * 5, v -> v + " %"));
+        hud.add(new Setting.Slider("Größe E-Gap-Liste", "Liste der E-Gaps", 50, 250, () -> c().egapHudScale, v -> c().egapHudScale = v / 5 * 5, v -> v + " %"));
         hud.add(new Setting.Toggle("Textschatten", "Schatten hinter dem HUD-Text", () -> c().hudTextShadow, v -> c().hudTextShadow = v));
         hud.add(new Setting.Slider("HUD-Hintergrund", "Deckkraft der HUD-Boxen", 0, 100, () -> c().hudBackground, v -> c().hudBackground = v, v -> v + " %"));
         hud.add(new Setting.Colors("Akzentfarbe", "Farbe für Menü und Titel", ACCENTS, () -> c().accentColor, v -> c().accentColor = v));

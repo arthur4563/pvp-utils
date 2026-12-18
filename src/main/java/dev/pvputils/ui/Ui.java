@@ -77,6 +77,15 @@ public final class Ui {
         return (a << 24) | (r << 16) | (g << 8) | b;
     }
 
+    /** Zeichnet etwas skaliert: (x, y) ist die linke obere Ecke, innen wird bei (0, 0) gezeichnet. */
+    public static void scaled(DrawContext c, int x, int y, float s, Runnable draw) {
+        c.getMatrices().pushMatrix();
+        c.getMatrices().translate(x, y);
+        c.getMatrices().scale(s, s);
+        draw.run();
+        c.getMatrices().popMatrix();
+    }
+
     public static boolean in(double mx, double my, int x, int y, int w, int h) {
         return mx >= x && my >= y && mx < x + w && my < y + h;
     }

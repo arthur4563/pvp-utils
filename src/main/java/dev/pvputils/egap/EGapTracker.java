@@ -235,7 +235,7 @@ public final class EGapTracker {
         ModConfig c = ModConfig.get();
         int y = c.egapHudY;
         if (c.egapHudX < 0 && c.effHudX < 0 && c.effEnabled && c.effHud && c.egapHudY >= c.effHudY) {
-            y = Math.max(y, c.effHudY + dev.pvputils.effects.EnemyEffects.height(c.effHudMax) + 6);
+            y = Math.max(y, c.effHudY + Math.round(dev.pvputils.effects.EnemyEffects.height(c.effHudMax) * c.effHudScale / 100f) + 6);
         }
         return y;
     }
@@ -278,7 +278,9 @@ public final class EGapTracker {
         if (list.size() > c.egapHudMax) list = list.subList(0, c.egapHudMax);
         int w = Math.max(width(mc.textRenderer, list), stickyW);
         stickyW = w;
-        draw(ctx, mc.textRenderer, x(ctx.getScaledWindowWidth(), w), y(), list, c, w);
+        float sc = c.egapHudScale / 100f;
+        List<Entry> shown = list;
+        Ui.scaled(ctx, x(ctx.getScaledWindowWidth(), Math.round(w * sc)), y(), sc, () -> draw(ctx, mc.textRenderer, 0, 0, shown, c, w));
     }
 
     public static List<Entry> demo() {

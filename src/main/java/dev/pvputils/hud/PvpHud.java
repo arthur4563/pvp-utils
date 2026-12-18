@@ -28,7 +28,8 @@ public final class PvpHud {
             if (!list.isEmpty()) {
                 int w = Math.max(popListWidth(mc.textRenderer, list.subList(0, Math.min(list.size(), Math.max(1, c.totemHudMax)))), popStickyW);
                 popStickyW = w;
-                drawPopList(ctx, mc.textRenderer, c.totemHudX, c.totemHudY, list, c, w);
+                float sc = c.totemHudScale / 100f;
+                Ui.scaled(ctx, c.totemHudX, c.totemHudY, sc, () -> drawPopList(ctx, mc.textRenderer, 0, 0, list, c, w));
             } else popStickyW = 0;
         }
         if (c.totemToast && TotemPopTracker.toastText != null && System.currentTimeMillis() < TotemPopTracker.toastUntilMs) {

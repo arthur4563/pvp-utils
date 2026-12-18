@@ -1,6 +1,8 @@
 package dev.pvputils.screen;
 
 import dev.pvputils.config.ModConfig;
+import dev.pvputils.effects.EnemyEffects;
+import dev.pvputils.egap.EGapTracker;
 import dev.pvputils.hud.PvpHud;
 import dev.pvputils.totem.TotemPopTracker;
 import dev.pvputils.ui.Ui;
@@ -12,15 +14,23 @@ import net.minecraft.text.Text;
 import java.util.List;
 import java.util.UUID;
 
-/** HUD-Editor: Pop-Liste und Effekt-Liste mit der Maus verschieben. */
+/**
+ * HUD-Editor: Listen mit der Maus verschieben und größer/kleiner machen.
+ * Mausrad über einer Liste = Größe ändern, unten "−" / "+" für die ausgewählte Liste.
+ */
 public class HudEditorScreen extends Screen {
+    private static final String[] NAMES = {"Pop-Liste", "Gegner-Effekte", "E-Gaps"};
+    private static final int MIN = 50, MAX = 250, STEP = 10;
+
     private final Screen parent;
     private boolean dragging;
     /** 0 = Pop-Liste, 1 = Gegner-Effekte, 2 = E-Gaps */
     private int target;
-    private final List<dev.pvputils.effects.EnemyEffects.Row> effDemo = dev.pvputils.effects.EnemyEffects.demo();
+    private int selected;
     private double offX, offY;
     private final List<TotemPopTracker.Entry> demo;
+    private final List<EnemyEffects.Row> effDemo = EnemyEffects.demo();
+    private final List<EGapTracker.Entry> egDemo = EGapTracker.demo();
 
     public HudEditorScreen(Screen parent) {
         super(Text.literal("HUD-Editor"));
@@ -31,15 +41,96 @@ public class HudEditorScreen extends Screen {
         demo = List.of(a, b, c);
     }
 
-    private int listW() { return PvpHud.popListWidth(textRenderer, demo); }
-    private int listH() { return PvpHud.popListHeight(Math.min(demo.size(), Math.max(1, ModConfig.get().totemHudMax))); }
-    private int effW() { return dev.pvputils.effects.EnemyEffects.width(textRenderer, effDemo); }
-    private int effH() { return dev.pvputils.effects.EnemyEffects.height(effDemo.size()); }
-    private int effX() { return dev.pvputils.effects.EnemyEffects.x(width, effW()); }
-    private final List<dev.pvputils.egap.EGapTracker.Entry> egDemo = dev.pvputils.egap.EGapTracker.demo();
-    private int egW() { return dev.pvputils.egap.EGapTracker.width(textRenderer, egDemo); }
-    private int egH() { return dev.pvputils.egap.EGapTracker.height(egDemo.size()); }
-    private int egX() { return dev.pvputils.egap.EGapTracker.x(width, egW()); }
+    private ModConfig c() { return ModConfig.get(); }
+
+    // ------------------------------------------------------------ Elemente
+
+    private boolean enabled(int i) {
+        ModConfig c = c();
+        return switch (i) {
+            case 0 -> c.totemEnabled && c.totemHud;
+            case 1 -> c.effEnabled && c.effHud;
+            default -> c.egapEnabled && c.egapHud;
+        };
+    }
+
+    private int scalePct(int i) {
+        return switch (i) { case 0 -> c().totemHudScale; case 1 -> c().effHudScale; default -> c().egapHudScale; };
+    }
+
+    private void setScalePct(int i, int v) {
+        v = Math.max(MIN, Math.min(MAX, v));
+        switch (i) { case 0 -> c().totemHudScale = v; case 1 -> c().effHudScale = v; default -> c().egapHudScale = v; }
+    }
+
+    private float scale(int i) { return scalePct(i) / 100f; }
+
+    /** Größe ohne Skalierung. */
+    private int rawW(int i) {
+        return switch (i) {
+            case 0 -> PvpHud.popListWidth(textRenderer, demo);
+            case 1 -> EnemyEffects.width(textRenderer, effDemo);
+            default -> EGapTracker.width(textRenderer, egDemo);
+        };
+    }
+
+    private int rawH(int i) {
+        return switch (i) {
+            case 0 -> PvpHud.popListHeight(Math.min(demo.size(), Math.max(1, c().totemHudMax)));
+            case 1 -> EnemyEffects.height(effDemo.size());
+            default -> EGapTracker.height(egDemo.size());
+        };
+    }
+
+    /** Größe auf dem Bildschirm. */
+    private int w(int i) { return Math.round(rawW(i) * scale(i)); }
+    private int h(int i) { return Math.round(rawH(i) * scale(i)); }
+
+    private int x(int i) {
+        return switch (i) {
+            case 0 -> c().totemHudX;
+            case 1 -> EnemyEffects.x(width, w(1));
+            default -> EGapTracker.x(width, w(2));
+        };
+    }
+
+    private int y(int i) {
+        return switch (i) { case 0 -> c().totemHudY; case 1 -> c().effHudY; default -> EGapTracker.y(); };
+    }
+
+    private void drawElement(DrawContext ctx, int i) {
+        ModConfig c = c();
+        Ui.scaled(ctx, x(i), y(i), scale(i), () -> {
+            switch (i) {
+                case 0 -> PvpHud.drawPopList(ctx, textRenderer, 0, 0, demo, c);
+                case 1 -> EnemyEffects.draw(ctx, textRenderer, 0, 0, effDemo, c);
+                default -> EGapTracker.draw(ctx, textRenderer, 0, 0, egDemo, c);
+            }
+        });
+    }
+
+    /** Oberstes Element unter der Maus, -1 = keins. */
+    private int hit(double mx, double my) {
+        for (int i = 2; i >= 0; i--) if (enabled(i) && Ui.in(mx, my, x(i), y(i), w(i), h(i))) return i;
+        return -1;
+    }
+
+    // ------------------------------------------------------------ Werkzeugleiste
+
+    /** Positionen der Leiste: [x, y, breite, minusX, plusX, resetX, fertigX] */
+    private int[] bar() {
+        boolean small = width < 440;
+        int titleW = small ? -10 : textRenderer.getWidth("HUD-Editor");
+        int nameW = small ? 70 : 100, sb = 18, pctW = 36, rw = small ? 50 : 80, bw = small ? 40 : 50;
+        int total = 8 + titleW + 10 + nameW + 4 + sb + 2 + pctW + 2 + sb + 10 + rw + 6 + bw + 8;
+        int tx = (width - total) / 2, ty = height - 34;
+        int nx = tx + 8 + titleW + 10;
+        int minus = nx + nameW + 4;
+        int plus = minus + sb + 2 + pctW + 2;
+        int reset = plus + sb + 10;
+        int done = reset + rw + 6;
+        return new int[]{tx, ty, total, minus, plus, reset, done, nx, pctW, rw, bw};
+    }
 
     @Override
     public void renderBackground(DrawContext ctx, int mx, int my, float delta) {
@@ -53,74 +144,89 @@ public class HudEditorScreen extends Screen {
     @Override
     public void render(DrawContext ctx, int mx, int my, float delta) {
         super.render(ctx, mx, my, delta);
-        ModConfig c = ModConfig.get();
-        int x = c.totemHudX, y = c.totemHudY;
-        PvpHud.drawPopList(ctx, textRenderer, x, y, demo, c);
-        ctx.drawStrokedRectangle(x - 2, y - 2, listW() + 4, listH() + 4, Ui.accent());
-        String pos = "X " + x + " · Y " + y;
-        ctx.drawText(textRenderer, pos, x, y + listH() + 5, Ui.accent(), true);
-        if (c.effEnabled && c.effHud) {
-            int ex = effX(), ey = c.effHudY;
-            dev.pvputils.effects.EnemyEffects.draw(ctx, textRenderer, ex, ey, effDemo, c);
-            ctx.drawStrokedRectangle(ex - 2, ey - 2, effW() + 4, effH() + 4, Ui.accent());
-            String p2 = c.effHudX < 0 ? "rechts · Y " + ey : "X " + ex + " · Y " + ey;
-            ctx.drawText(textRenderer, p2, ex, ey + effH() + 5, Ui.accent(), true);
-        }
-        if (c.egapEnabled && c.egapHud) {
-            int gx = egX(), gy = dev.pvputils.egap.EGapTracker.y();
-            dev.pvputils.egap.EGapTracker.draw(ctx, textRenderer, gx, gy, egDemo, c);
-            ctx.drawStrokedRectangle(gx - 2, gy - 2, egW() + 4, egH() + 4, Ui.accent());
-            String p3 = c.egapHudX < 0 ? "rechts · Y " + gy : "X " + gx + " · Y " + gy;
-            ctx.drawText(textRenderer, p3, gx, gy + egH() + 5, Ui.accent(), true);
+        int hover = hit(mx, my);
+        for (int i = 0; i < 3; i++) {
+            if (!enabled(i)) continue;
+            drawElement(ctx, i);
+            int x = x(i), y = y(i);
+            boolean sel = i == selected;
+            int col = sel ? Ui.accent() : (i == hover ? Ui.withAlpha(Ui.accent() & 0xFFFFFF, 200) : Ui.withAlpha(Ui.accent() & 0xFFFFFF, 110));
+            ctx.drawStrokedRectangle(x - 2, y - 2, w(i) + 4, h(i) + 4, col);
+            if (sel) {
+                // Ecken als "Griffe"
+                ctx.fill(x - 3, y - 3, x + 1, y + 1, 0xFFFFFFFF);
+                ctx.fill(x + w(i) - 1, y - 3, x + w(i) + 3, y + 1, 0xFFFFFFFF);
+                ctx.fill(x - 3, y + h(i) - 1, x + 1, y + h(i) + 3, 0xFFFFFFFF);
+                ctx.fill(x + w(i) - 1, y + h(i) - 1, x + w(i) + 3, y + h(i) + 3, 0xFFFFFFFF);
+            }
+            String pos = (i > 0 && (i == 1 ? c().effHudX : c().egapHudX) < 0 ? "rechts" : "X " + x) + " · Y " + y + " · " + scalePct(i) + " %";
+            int ly = y + h(i) + 5;
+            if (ly + 9 > height - 50) ly = y - 13;
+            int lx = Math.min(x, width - textRenderer.getWidth(pos) - 3);
+            ctx.drawText(textRenderer, pos, Math.max(2, lx), ly, col, true);
         }
 
         // Werkzeugleiste
-        String title = "HUD-Editor";
-        int bw = 50, rw = 80, total = textRenderer.getWidth(title) + 16 + rw + 6 + bw + 16;
-        int tx = (width - total) / 2, ty = height - 34;
-        Ui.box(ctx, tx, ty, total, 26, 0xF0131418, Ui.BORDER);
-        ctx.drawText(textRenderer, title, tx + 8, ty + 9, Ui.TEXT, false);
-        int rx = tx + 8 + textRenderer.getWidth(title) + 8;
-        Ui.button(ctx, textRenderer, rx, ty + 4, rw, 18, "Zurücksetzen", Ui.in(mx, my, rx, ty + 4, rw, 18), false);
-        int dx = rx + rw + 6;
-        Ui.button(ctx, textRenderer, dx, ty + 4, bw, 18, "Fertig", Ui.in(mx, my, dx, ty + 4, bw, 18), true);
-        ctx.drawCenteredTextWithShadow(textRenderer, "Listen mit der Maus ziehen", width / 2, ty - 12, 0xFFD4D4D8);
+        int[] b = bar();
+        int ty = b[1];
+        Ui.box(ctx, b[0], ty, b[2], 26, 0xF0131418, Ui.BORDER);
+        if (width >= 440) ctx.drawText(textRenderer, "HUD-Editor", b[0] + 8, ty + 9, Ui.TEXT, false);
+        ctx.drawText(textRenderer, Setting.fit(NAMES[selected], width >= 440 ? 96 : 66), b[7], ty + 9, Ui.accent(), false);
+        Ui.button(ctx, textRenderer, b[3], ty + 4, 18, 18, "−", Ui.in(mx, my, b[3], ty + 4, 18, 18), false);
+        String pct = scalePct(selected) + " %";
+        ctx.drawText(textRenderer, pct, b[3] + 20 + (b[8] - textRenderer.getWidth(pct)) / 2, ty + 9, Ui.TEXT, false);
+        Ui.button(ctx, textRenderer, b[4], ty + 4, 18, 18, "+", Ui.in(mx, my, b[4], ty + 4, 18, 18), false);
+        Ui.button(ctx, textRenderer, b[5], ty + 4, b[9], 18, width >= 440 ? "Zurücksetzen" : "Reset", Ui.in(mx, my, b[5], ty + 4, b[9], 18), false);
+        Ui.button(ctx, textRenderer, b[6], ty + 4, b[10], 18, "Fertig", Ui.in(mx, my, b[6], ty + 4, b[10], 18), true);
+        ctx.drawCenteredTextWithShadow(textRenderer, width >= 440 ? "Ziehen = verschieben · Mausrad = größer/kleiner · Klick = auswählen" : "Ziehen · Mausrad = Größe", width / 2, ty - 12, 0xFFD4D4D8);
     }
+
+    // ------------------------------------------------------------ Eingabe
 
     @Override
     public boolean mouseClicked(Click click, boolean doubled) {
         double mx = click.x(), my = click.y();
-        ModConfig c = ModConfig.get();
-        String title = "HUD-Editor";
-        int bw = 50, rw = 80, total = textRenderer.getWidth(title) + 16 + rw + 6 + bw + 16;
-        int tx = (width - total) / 2, ty = height - 34;
-        int rx = tx + 8 + textRenderer.getWidth(title) + 8, dx = rx + rw + 6;
-        if (Ui.in(mx, my, rx, ty + 4, rw, 18)) { c.totemHudX = 6; c.totemHudY = 6; c.effHudX = -1; c.effHudY = 60; c.egapHudX = -1; c.egapHudY = 130; ModConfig.save(); return true; }
-        if (Ui.in(mx, my, dx, ty + 4, bw, 18)) { close(); return true; }
-        if (c.egapEnabled && c.egapHud && Ui.in(mx, my, egX(), dev.pvputils.egap.EGapTracker.y(), egW(), egH())) {
-            dragging = true; target = 2; offX = mx - egX(); offY = my - dev.pvputils.egap.EGapTracker.y();
+        ModConfig c = c();
+        int[] b = bar();
+        int ty = b[1];
+        if (Ui.in(mx, my, b[3], ty + 4, 18, 18)) { setScalePct(selected, scalePct(selected) - STEP); ModConfig.save(); return true; }
+        if (Ui.in(mx, my, b[4], ty + 4, 18, 18)) { setScalePct(selected, scalePct(selected) + STEP); ModConfig.save(); return true; }
+        if (Ui.in(mx, my, b[5], ty + 4, b[9], 18)) {
+            c.totemHudX = 6; c.totemHudY = 6; c.effHudX = -1; c.effHudY = 60; c.egapHudX = -1; c.egapHudY = 130;
+            c.totemHudScale = 100; c.effHudScale = 100; c.egapHudScale = 100;
+            ModConfig.save();
             return true;
         }
-        if (c.effEnabled && c.effHud && Ui.in(mx, my, effX(), c.effHudY, effW(), effH())) {
-            dragging = true; target = 1; offX = mx - effX(); offY = my - c.effHudY;
-            return true;
-        }
-        if (Ui.in(mx, my, c.totemHudX, c.totemHudY, listW(), listH())) {
-            dragging = true; target = 0; offX = mx - c.totemHudX; offY = my - c.totemHudY;
+        if (Ui.in(mx, my, b[6], ty + 4, b[10], 18)) { close(); return true; }
+        int i = hit(mx, my);
+        if (i >= 0) {
+            selected = i; target = i; dragging = true;
+            offX = mx - x(i); offY = my - y(i);
             return true;
         }
         return super.mouseClicked(click, doubled);
     }
 
     @Override
+    public boolean mouseScrolled(double mx, double my, double h, double v) {
+        int i = hit(mx, my);
+        if (i < 0) i = selected;
+        if (v == 0) return false;
+        selected = i;
+        // Größe ändern, die linke obere Ecke bleibt stehen
+        setScalePct(i, scalePct(i) + (v > 0 ? STEP : -STEP));
+        ModConfig.save();
+        return true;
+    }
+
+    @Override
     public boolean mouseDragged(Click click, double ddx, double ddy) {
         if (!dragging) return super.mouseDragged(click, ddx, ddy);
-        ModConfig c = ModConfig.get();
+        ModConfig c = c();
         int x = (int) Math.round(click.x() - offX), y = (int) Math.round(click.y() - offY);
         // am 4er-Raster und an der Mitte einrasten
         x = Math.round(x / 4f) * 4; y = Math.round(y / 4f) * 4;
-        int w = target == 0 ? listW() : target == 1 ? effW() : egW();
-        int h = target == 0 ? listH() : target == 1 ? effH() : egH();
+        int w = w(target), h = h(target);
         int cx = width / 2 - w / 2;
         if (Math.abs(x - cx) < 6) x = cx;
         x = Math.max(0, Math.min(width - w, x));
@@ -135,6 +241,12 @@ public class HudEditorScreen extends Screen {
     public boolean mouseReleased(Click click) {
         if (dragging) { dragging = false; ModConfig.save(); }
         return super.mouseReleased(click);
+    }
+
+    /** Für den automatischen Test. */
+    public void testScroll(int element, int clicks) {
+        double mx = x(element) + 5, my = y(element) + 5;
+        for (int k = 0; k < Math.abs(clicks); k++) mouseScrolled(mx, my, 0, Math.signum(clicks));
     }
 
     @Override

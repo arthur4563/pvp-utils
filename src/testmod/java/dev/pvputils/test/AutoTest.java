@@ -56,6 +56,7 @@ public class AutoTest implements ClientModInitializer {
                     || (mc.currentScreen != null && mc.currentScreen.getClass().getSimpleName().contains("Onboarding"));
             if (start && mc.getOverlay() == null) {
                 started = true;
+                ModConfig.reset(); // jeder Testlauf startet mit Standard-Einstellungen
                 try {
                     LevelInfo info = new LevelInfo("pvptest", GameMode.CREATIVE, false, Difficulty.PEACEFUL, true,
                             new GameRules(DataConfiguration.SAFE_MODE.enabledFeatures()), DataConfiguration.SAFE_MODE);
@@ -467,7 +468,30 @@ public class AutoTest implements ClientModInitializer {
                 wait = 15;
             }
             case 77 -> { shot(mc, "28_menu_allgemein"); wait = 5; }
-            case 78 -> { System.out.println("[AUTOTEST] FERTIG"); mc.scheduleStop(); }
+            case 78 -> {
+                ModConfig.get().totemHudScale = 100; ModConfig.get().effHudScale = 100; ModConfig.get().egapHudScale = 100;
+                mc.options.getGuiScale().setValue(2);
+                mc.onResolutionChanged();
+                HudEditorScreen ed = new HudEditorScreen(null);
+                mc.setScreen(ed);
+                wait = 5;
+            }
+            case 79 -> {
+                HudEditorScreen ed = (HudEditorScreen) mc.currentScreen;
+                ed.testScroll(0, 5);   // Pop-Liste +50 %
+                ed.testScroll(2, -3);  // E-Gaps -30 %
+                log("Nach Mausrad: Pop-Liste " + ModConfig.get().totemHudScale + " %, E-Gaps " + ModConfig.get().egapHudScale + " % (erwartet 150 / 70)");
+                wait = 10;
+            }
+            case 80 -> {
+                shot(mc, "29_hud_editor_groesse");
+                mc.setScreen(null);
+                dev.pvputils.totem.TotemPopTracker.clear();
+                mc.getNetworkHandler().onEntityStatus(new EntityStatusS2CPacket(fake, (byte) 35));
+                wait = 10;
+            }
+            case 81 -> { shot(mc, "30_hud_groesse_ingame"); mc.options.getGuiScale().setValue(0); mc.onResolutionChanged(); wait = 5; }
+            case 82 -> { System.out.println("[AUTOTEST] FERTIG"); mc.scheduleStop(); }
             default -> { if (step > 900) mc.scheduleStop(); }
         }
     }

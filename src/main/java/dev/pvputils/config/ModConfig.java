@@ -176,6 +176,11 @@ public final class ModConfig {
     public boolean roundEgaps = true;
     public boolean roundMessage = true;
 
+    // ---------- HUD-Größen (Prozent) ----------
+    public int totemHudScale = 100;
+    public int effHudScale = 100;
+    public int egapHudScale = 100;
+
     // ---------- HUD ----------
     public boolean hudTextShadow = true;
     public int hudBackground = 85;
@@ -243,6 +248,9 @@ public final class ModConfig {
         warnHeight = Math.max(5, Math.min(90, warnHeight));
         if (invseeCommands == null) invseeCommands = "invsee";
         if (roundWords == null) roundWords = "";
+        totemHudScale = Math.max(50, Math.min(250, totemHudScale));
+        effHudScale = Math.max(50, Math.min(250, effHudScale));
+        egapHudScale = Math.max(50, Math.min(250, egapHudScale));
         roundTeleportDist = Math.max(20, Math.min(1000, roundTeleportDist));
         if (totemChatFormat == null) totemChatFormat = new ModConfig().totemChatFormat;
         if (totemDeathFormat == null) totemDeathFormat = new ModConfig().totemDeathFormat;
