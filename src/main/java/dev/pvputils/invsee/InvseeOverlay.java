@@ -105,13 +105,10 @@ public final class InvseeOverlay {
     public static boolean matches(String id, ItemStack stack) {
         if (stack.isEmpty()) return false;
         if (isTotemEntry(id)) return isAnyTotem(stack);
-        return Registries.ITEM.getId(stack.getItem()).toString().equals(id);
+        return dev.pvputils.util.ItemKeys.matches(id, stack);
     }
 
-    public static ItemStack iconFor(String id) {
-        Item item = Registries.ITEM.get(Identifier.tryParse(id));
-        return new ItemStack(item == null ? Items.BARRIER : item);
-    }
+    public static ItemStack iconFor(String id) { return dev.pvputils.util.ItemKeys.stackFor(id); }
 
     public static List<Line> count(HandledScreen<?> screen, ModConfig c) {
         List<ItemStack> stacks = new ArrayList<>();
@@ -131,7 +128,7 @@ public final class InvseeOverlay {
             for (ItemStack s : stacks) if (matches(id, s)) n += s.getCount();
             if (n == 0 && c.invseeHideZero) continue;
             ItemStack icon = isTotemEntry(id) ? new ItemStack(Items.TOTEM_OF_UNDYING) : iconFor(id);
-            lines.add(new Line(id, icon, icon.getName(), n));
+            lines.add(new Line(id, icon, dev.pvputils.util.ItemKeys.name(icon), n));
         }
         return lines;
     }

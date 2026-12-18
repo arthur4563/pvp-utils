@@ -525,7 +525,7 @@ public class MainMenuScreen extends Screen {
                 for (int i = 0; i < cfg.invseeItems.size(); i++) {
                     String id = cfg.invseeItems.get(i);
                     ItemStack icon = InvseeOverlay.iconFor(id);
-                    lines.add(new InvseeOverlay.Line(id, icon, icon.getName(), demo[i % demo.length]));
+                    lines.add(new InvseeOverlay.Line(id, icon, dev.pvputils.util.ItemKeys.name(icon), demo[i % demo.length]));
                 }
                 int lw = w;
                 int h = 20 + lines.size() * 18 + 4 + (cfg.invseeShowBlast ? 14 : 0);

@@ -18,11 +18,14 @@ public final class ItemLock {
 
     private ItemLock() {}
 
-    public static String id(ItemStack stack) { return Registries.ITEM.getId(stack.getItem()).toString(); }
+    /** Schlüssel des Items (Tränke mit Sorte). */
+    public static String id(ItemStack stack) { return dev.pvputils.util.ItemKeys.key(stack); }
 
     public static boolean isLocked(ItemStack stack) {
         ModConfig c = ModConfig.get();
-        return c.lockEnabled && stack != null && !stack.isEmpty() && c.lockedItems.contains(id(stack));
+        if (!c.lockEnabled || stack == null || stack.isEmpty()) return false;
+        for (String e : c.lockedItems) if (dev.pvputils.util.ItemKeys.matches(e, stack)) return true;
+        return false;
     }
 
     /** Sperrt/entsperrt den Typ dieses Items. */

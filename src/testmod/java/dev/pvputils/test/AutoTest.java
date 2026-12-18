@@ -509,7 +509,38 @@ public class AutoTest implements ClientModInitializer {
             case 83 -> { shot(mc, "31_totem_hotbar"); cmd(mc, "give @s minecraft:totem_of_undying 5"); wait = 15; }
             case 84 -> { shot(mc, "32_totem_hotbar_12"); cmd(mc, "experience add @s 30 levels"); wait = 15; }
             case 85 -> { shot(mc, "33_totem_hotbar_gross"); mc.options.getGuiScale().setValue(0); mc.onResolutionChanged(); wait = 5; }
-            case 86 -> { System.out.println("[AUTOTEST] FERTIG"); mc.scheduleStop(); }
+            case 86 -> {
+                ModConfig.get().totemCounterSize = 100;
+                InvseeItemsScreen pick = new InvseeItemsScreen(null);
+                mc.setScreen(pick);
+                log("Items in der Auswahl: " + pick.testAllCount() + " (vorher 1504, jetzt mit allen Trank-Sorten)");
+                pick.testSearch("strength");
+                log("Suche 'strength': " + pick.testFilteredCount() + " Treffer");
+                wait = 15;
+            }
+            case 87 -> {
+                shot(mc, "34_invsee_traenke");
+                ModConfig.get().invseeItems = new java.util.ArrayList<>(java.util.List.of(
+                        "minecraft:splash_potion#minecraft:strong_strength", "minecraft:splash_potion", "minecraft:potion#minecraft:fire_resistance"));
+                SimpleInventory inv = new SimpleInventory(54);
+                inv.setStack(0, potion(Items.SPLASH_POTION, "strong_strength", 3));
+                inv.setStack(1, potion(Items.SPLASH_POTION, "strength", 2));
+                inv.setStack(2, potion(Items.POTION, "fire_resistance", 1));
+                inv.setStack(3, potion(Items.POTION, "long_fire_resistance", 1));
+                GenericContainerScreenHandler h = GenericContainerScreenHandler.createGeneric9x6(1, mc.player.getInventory(), inv);
+                InvseeOverlay.onCommandSent("invsee xyzoom");
+                mc.setScreen(new GenericContainerScreen(h, mc.player.getInventory(), net.minecraft.text.Text.literal("Inventar von xyzoom")));
+                wait = 20;
+            }
+            case 88 -> {
+                var lines = InvseeOverlay.count((net.minecraft.client.gui.screen.ingame.HandledScreen<?>) mc.currentScreen, ModConfig.get());
+                StringBuilder sb = new StringBuilder();
+                for (var l : lines) sb.append(l.name().getString()).append("=").append(l.count()).append("; ");
+                log("InvSee Tränke: " + sb + "(erwartet Stärke II Wurf=3, alle Wurftränke=5, Feuerschutz=1)");
+                shot(mc, "35_invsee_traenke_overlay");
+                wait = 5;
+            }
+            case 89 -> { System.out.println("[AUTOTEST] FERTIG"); mc.scheduleStop(); }
             default -> { if (step > 900) mc.scheduleStop(); }
         }
     }
@@ -523,6 +554,13 @@ public class AutoTest implements ClientModInitializer {
     private int egaps() {
         var e = dev.pvputils.egap.EGapTracker.get(fake.getUuid());
         return e == null ? 0 : e.egaps;
+    }
+
+    private ItemStack potion(Item item, String potionPath, int count) {
+        ItemStack st = new ItemStack(item, count);
+        net.minecraft.registry.Registries.POTION.getEntry(net.minecraft.util.Identifier.ofVanilla(potionPath))
+                .ifPresent(e -> st.set(net.minecraft.component.DataComponentTypes.POTION_CONTENTS, new net.minecraft.component.type.PotionContentsComponent(e)));
+        return st;
     }
 
     private void select(MinecraftClient mc, int slot) {

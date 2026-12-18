@@ -44,7 +44,7 @@ public class InvseeItemsScreen extends Screen {
         super(Text.literal(lock ? "Item Lock" : "InvSee-Übersicht"));
         this.parent = parent;
         this.lock = lock;
-        for (Item item : Registries.ITEM) if (item != Items.AIR) all.add(new ItemStack(item));
+        all.addAll(dev.pvputils.util.ItemKeys.allStacks());
         filter();
     }
 
@@ -60,8 +60,7 @@ public class InvseeItemsScreen extends Screen {
         String q = search.toLowerCase(Locale.ROOT).trim();
         filtered = new ArrayList<>();
         for (ItemStack s : all) {
-            if (q.isEmpty() || s.getName().getString().toLowerCase(Locale.ROOT).contains(q)
-                    || Registries.ITEM.getId(s.getItem()).getPath().contains(q.replace(' ', '_'))) filtered.add(s);
+            if (q.isEmpty() || dev.pvputils.util.ItemKeys.searchText(s).contains(q)) filtered.add(s);
         }
         page = Math.min(page, pages() - 1);
         if (page < 0) page = 0;
@@ -170,7 +169,7 @@ public class InvseeItemsScreen extends Screen {
         for (int i = 0; i < COLS * ROWS && start + i < filtered.size(); i++) {
             ItemStack s = filtered.get(start + i);
             int gx = x + (i % COLS) * CELL, gy = yGrid() + (i / COLS) * CELL;
-            boolean counted = lst.contains(Registries.ITEM.getId(s.getItem()).toString());
+            boolean counted = lst.contains(dev.pvputils.util.ItemKeys.key(s));
             boolean hover = Ui.in(mx, my, gx, gy, CELL - 1, CELL - 1);
             Ui.box(ctx, gx, gy, CELL - 1, CELL - 1, hover ? 0xFF2A2D34 : 0xFF1B1D22, counted ? Ui.accent() : Ui.BORDER);
             ctx.drawItem(s, gx + 1, gy + 1);
@@ -178,7 +177,7 @@ public class InvseeItemsScreen extends Screen {
         }
         if (lst.size() >= max()) ctx.drawText(textRenderer, "Maximal " + max() + " Items", x, py + ph - 10, Ui.RED, false);
         ctx.getMatrices().popMatrix();
-        if (hovered != null) ctx.drawTooltip(textRenderer, hovered.getName(), rmx, rmy);
+        if (hovered != null) ctx.drawTooltip(textRenderer, dev.pvputils.util.ItemKeys.name(hovered), rmx, rmy);
     }
 
     private void section(DrawContext ctx, String title, int x, int y, int w, String right) {
@@ -240,7 +239,7 @@ public class InvseeItemsScreen extends Screen {
         for (int i = 0; i < COLS * ROWS && start + i < filtered.size(); i++) {
             int gx = x + (i % COLS) * CELL, gy = yGrid() + (i / COLS) * CELL;
             if (Ui.in(mx, my, gx, gy, CELL - 1, CELL - 1)) {
-                String id = Registries.ITEM.getId(filtered.get(start + i).getItem()).toString();
+                String id = dev.pvputils.util.ItemKeys.key(filtered.get(start + i));
                 if (lst.contains(id)) lst.remove(id);
                 else if (lst.size() < max()) lst.add(id);
                 return save();
@@ -248,6 +247,12 @@ public class InvseeItemsScreen extends Screen {
         }
         return super.mouseClicked(click, doubled);
     }
+
+    /** Für den automatischen Test: Suchtext setzen. */
+    public void testSearch(String q) { search = q; page = 0; filter(); }
+
+    public int testAllCount() { return all.size(); }
+    public int testFilteredCount() { return filtered.size(); }
 
     /** Für den automatischen Test: Item von Platz "from" auf Platz "to" ziehen (über die echten Maus-Funktionen). */
     public void testDrag(int from, int to) {
