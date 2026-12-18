@@ -44,6 +44,8 @@ public class MainMenuScreen extends Screen {
     private static final String[][] RESET_PREFIX = {{"blast"}, {"totem"}, {"warn", "armorWarn"}, {"eff", "egap"}, {"invsee"}, {"lock"},
             {"hud", "totemHud", "effHud", "egapHud"}, {"update", "accentColor", "round"}};
     private static final int NAV_H = 18;
+    /** Eigene Farbe pro Modul: Blast, Totem, Warnungen, Gegner, InvSee, Item Lock, HUD, Allgemein. */
+    private static final int[] MODULE_COLORS = {0xF87171, 0xFBBF24, 0xFB923C, 0xC084FC, 0x34D399, 0x60A5FA, 0x22D3EE, 0xA1A1AA};
     /** Breite der Seitenleiste: 118 normal, 30 kompakt (nur Icons) bei wenig Platz. */
     private int side = 118, navY = 58;
     private boolean compact() { return side < 60; }
@@ -358,22 +360,34 @@ public class MainMenuScreen extends Screen {
 
     private int contentHeight() { return current().size() * Setting.H + 8; }
 
+    /** Spiel bleibt sichtbar: nur leicht abdunkeln, keine Unschärfe (Glas-Stil). */
+    @Override
+    public void renderBackground(DrawContext ctx, int mx, int my, float delta) {
+        if (client != null && client.world != null) ctx.fill(0, 0, width, height, 0x38000000);
+        else super.renderBackground(ctx, mx, my, delta);
+    }
+
     @Override
     public void render(DrawContext ctx, int mx, int my, float delta) {
+        Ui.accentOverride = search.isBlank() ? MODULE_COLORS[tab] : 0;
+        try { renderMenu(ctx, mx, my, delta); } finally { Ui.accentOverride = 0; }
+    }
+
+    private void renderMenu(DrawContext ctx, int mx, int my, float delta) {
         super.render(ctx, mx, my, delta);
-        Ui.box(ctx, wx, wy, ww, wh, 0xF5111318, Ui.BORDER);
+        Ui.box(ctx, wx, wy, ww, wh, 0xD80E1016, 0x30FFFFFF);
 
         // ---------- Seitenleiste
-        ctx.fill(wx + 1, wy + 1, wx + side, wy + wh - 1, 0xFF0C0E12);
-        ctx.fill(wx + side, wy + 1, wx + side + 1, wy + wh - 1, 0xFF1D2027);
+        ctx.fill(wx + 1, wy + 1, wx + side, wy + wh - 1, 0x40000000);
+        ctx.fill(wx + side, wy + 1, wx + side + 1, wy + wh - 1, 0x18FFFFFF);
         Ui.round(ctx, wx + 6 + (compact() ? 0 : 4), wy + 10, 18, 18, Ui.accent());
-        ctx.drawText(textRenderer, "PU", wx + 15 + (compact() ? 0 : 4) - textRenderer.getWidth("PU") / 2, wy + 15, 0xFFFFFFFF, false);
+        ctx.drawText(textRenderer, "PU", wx + 15 + (compact() ? 0 : 4) - textRenderer.getWidth("PU") / 2, wy + 15, Ui.textOn(Ui.accent()), false);
         if (!compact()) {
         ctx.drawText(textRenderer, "PvP Utils", wx + 34, wy + 10, Ui.TEXT, false);
         ctx.drawText(textRenderer, "Version " + dev.pvputils.update.Updater.currentVersion(), wx + 34, wy + 20, 0xFF8B8F99, false);
         // Suchfeld
         int sx = wx + 8, sy = wy + 36, sw = side - 16;
-        Ui.box(ctx, sx, sy, sw, 16, 0xFF15181E, searchFocused ? Ui.accent() : 0xFF23262E);
+        Ui.box(ctx, sx, sy, sw, 16, 0x14FFFFFF, searchFocused ? Ui.accent() : 0x22FFFFFF);
         String st = search.isEmpty() && !searchFocused ? "Suchen…" : search + (searchFocused && (System.currentTimeMillis() / 500) % 2 == 0 ? "_" : "");
         ctx.drawText(textRenderer, Setting.fit(st, sw - 10), sx + 5, sy + 4, search.isEmpty() && !searchFocused ? 0xFF6B6F78 : Ui.TEXT, false);
         }
@@ -381,8 +395,11 @@ public class MainMenuScreen extends Screen {
         for (int i = 0; i < TABS.length; i++) {
             int ny = wy + navY + i * NAV_H;
             boolean sel = i == tab && search.isBlank(), hover = Ui.in(mx, my, wx + 6, ny, side - 12, NAV_H - 2);
-            if (sel) Ui.round(ctx, wx + 6, ny, side - 12, NAV_H - 2, Ui.withAlpha(Ui.accent() & 0xFFFFFF, 70));
-            else if (hover) Ui.round(ctx, wx + 6, ny, side - 12, NAV_H - 2, 0xFF171A20);
+            int mc = MODULE_COLORS[i];
+            if (sel) Ui.round(ctx, wx + 6, ny, side - 12, NAV_H - 2, Ui.withAlpha(mc, 0x30));
+            else if (hover) Ui.round(ctx, wx + 6, ny, side - 12, NAV_H - 2, 0x14FFFFFF);
+            // Icon auf einem kleinen Feld in der Modul-Farbe
+            Ui.round(ctx, wx + (compact() ? 7 : 8), ny + 1, 15, 15, Ui.withAlpha(mc, sel ? 0x55 : 0x26));
             ctx.getMatrices().pushMatrix();
             ctx.getMatrices().translate(wx + (compact() ? 9 : 10), ny + 2);
             ctx.getMatrices().scale(0.75f, 0.75f);
@@ -400,14 +417,14 @@ public class MainMenuScreen extends Screen {
         ctx.getMatrices().pushMatrix();
         ctx.getMatrices().translate(listX - 2, wy + 12);
         ctx.getMatrices().scale(1.5f, 1.5f);
-        ctx.drawText(textRenderer, title, 0, 0, Ui.TEXT, false);
+        ctx.drawText(textRenderer, title, 0, 0, searching ? Ui.TEXT : (0xFF000000 | MODULE_COLORS[tab]), false);
         ctx.getMatrices().popMatrix();
         ctx.drawText(textRenderer, Setting.fit(desc, listW - 34), listX - 2, wy + 29, 0xFF8B8F99, false);
         if (!searching && hasMaster(tab)) Ui.toggle(ctx, listX + listW - 18, wy + 16, masterGet.get(tab).get());
 
         // ---------- Vorschau-Spalte
-        ctx.fill(prevX, wy + 1, wx + ww - 1, wy + wh - 1, 0xFF0C0E12);
-        ctx.fill(prevX, wy + 1, prevX + 1, wy + wh - 1, 0xFF1D2027);
+        ctx.fill(prevX, wy + 1, wx + ww - 1, wy + wh - 1, 0x40000000);
+        ctx.fill(prevX, wy + 1, prevX + 1, wy + wh - 1, 0x18FFFFFF);
         ctx.enableScissor(prevX + 1, wy + 1, wx + ww - 1, wy + wh - 1);
         renderPreview(ctx, prevX + 10, wy + 12, wx + ww - prevX - 20, mx, my);
         ctx.disableScissor();
@@ -416,7 +433,7 @@ public class MainMenuScreen extends Screen {
         double maxScroll = Math.max(0, contentHeight() - listH);
         scroll = Math.max(0, Math.min(maxScroll, scroll));
         int cardH = Math.min(listH, contentHeight());
-        Ui.box(ctx, listX - 8, listY, listW + 16, cardH, 0xFF0D0F13, 0xFF1D2027);
+        Ui.box(ctx, listX - 8, listY, listW + 16, cardH, 0x10FFFFFF, 0x1CFFFFFF);
         ctx.enableScissor(listX - 7, listY + 1, listX + listW + 7, listY + listH - 1);
         int y = listY + 4 - (int) scroll;
         for (Setting s : current()) {

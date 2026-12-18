@@ -21,7 +21,16 @@ public final class Ui {
 
     private Ui() {}
 
-    public static int accent() { return ModConfig.get().accentColor | 0xFF000000; }
+    /** Farbe des gerade offenen Moduls im Menü (0 = normale Akzentfarbe). */
+    public static int accentOverride = 0;
+
+    public static int accent() { return accentOverride != 0 ? accentOverride | 0xFF000000 : ModConfig.get().accentColor | 0xFF000000; }
+
+    /** Dunkle Schrift auf hellen Farben (z.B. Gold), sonst weiß. */
+    public static int textOn(int bg) {
+        int r = (bg >> 16) & 255, g = (bg >> 8) & 255, b = bg & 255;
+        return (0.299 * r + 0.587 * g + 0.114 * b) > 160 ? 0xFF1A1405 : 0xFFFFFFFF;
+    }
 
     public static int withAlpha(int rgb, int alpha0to255) { return (alpha0to255 << 24) | (rgb & 0xFFFFFF); }
 
@@ -61,7 +70,7 @@ public final class Ui {
         int bg = primary ? accent() : (hover ? 0xFF2A2D34 : 0xFF1D1F24);
         if (primary && hover) bg = brighten(bg);
         if (primary) round(c, x, y, w, h, bg); else box(c, x, y, w, h, bg, FIELD_BORDER);
-        c.drawText(tr, label, x + (w - tr.getWidth(label)) / 2, y + (h - 8) / 2, primary ? 0xFFFFFFFF : TEXT, false);
+        c.drawText(tr, label, x + (w - tr.getWidth(label)) / 2, y + (h - 8) / 2, primary ? textOn(bg) : TEXT, false);
     }
 
     public static int brighten(int argb) {

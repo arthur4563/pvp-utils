@@ -33,7 +33,7 @@ public abstract class Setting {
         int avail = w - controlWidth(w) - 8;
         c.drawText(tr(), fit(label, avail), x, y + 4, Ui.TEXT, false);
         c.drawText(tr(), fit(desc, avail), x, y + 14, Ui.MUTED, false);
-        c.fill(x, y + H - 1, x + w, y + H, Ui.LINE);
+        c.fill(x, y + H - 1, x + w, y + H, 0x14FFFFFF);
         renderControl(c, x, y, w, mx, my);
     }
 
@@ -55,7 +55,7 @@ public abstract class Setting {
         @Override public void render(DrawContext c, int x, int y, int w, int mx, int my) {
             c.drawText(tr(), label.toUpperCase(), x, y + 13, Ui.accent(), false);
             int lx = x + tr().getWidth(label.toUpperCase()) + 8;
-            c.fill(lx, y + 17, x + w, y + 18, Ui.LINE);
+            c.fill(lx, y + 17, x + w, y + 18, 0x14FFFFFF);
         }
         @Override protected void renderControl(DrawContext c, int x, int y, int w, int mx, int my) {}
     }

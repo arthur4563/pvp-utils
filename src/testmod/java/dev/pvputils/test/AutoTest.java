@@ -549,7 +549,19 @@ public class AutoTest implements ClientModInitializer {
                 shot(mc, "35_invsee_traenke_overlay");
                 wait = 5;
             }
-            case 89 -> { System.out.println("[AUTOTEST] FERTIG"); mc.scheduleStop(); }
+            case 89 -> {
+                mc.setScreen(null);
+                mc.options.getGuiScale().setValue(2);
+                mc.onResolutionChanged();
+                MainMenuScreen m = new MainMenuScreen(null);
+                mc.setScreen(m);
+                m.testSelectTab(1);
+                wait = 10;
+            }
+            case 90 -> { shot(mc, "36_glas_totem"); ((MainMenuScreen) mc.currentScreen).testSelectTab(3); wait = 8; }
+            case 91 -> { shot(mc, "37_glas_gegner"); ((MainMenuScreen) mc.currentScreen).testSelectTab(4); wait = 8; }
+            case 92 -> { shot(mc, "38_glas_invsee"); mc.options.getGuiScale().setValue(0); mc.onResolutionChanged(); wait = 5; }
+            case 93 -> { System.out.println("[AUTOTEST] FERTIG"); mc.scheduleStop(); }
             default -> { if (step > 900) mc.scheduleStop(); }
         }
     }
