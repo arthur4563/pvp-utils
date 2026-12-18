@@ -21,6 +21,11 @@ public final class Ui {
 
     private Ui() {}
 
+    /** Glatte Schrift (Inter) statt Pixelschrift, solange true. */
+    public static boolean smoothActive = false;
+    public static final net.minecraft.text.StyleSpriteSource.Font SMOOTH_FONT =
+            new net.minecraft.text.StyleSpriteSource.Font(net.minecraft.util.Identifier.of("pvputils", "smooth"));
+
     /** Farbe des gerade offenen Moduls im Menü (0 = normale Akzentfarbe). */
     public static int accentOverride = 0;
 

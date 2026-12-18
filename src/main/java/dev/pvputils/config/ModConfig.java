@@ -189,6 +189,10 @@ public final class ModConfig {
     public int effHudScale = 100;
     public int egapHudScale = 100;
 
+    // ---------- Menü ----------
+    public boolean smoothFont = true;
+    public boolean menuAnimation = true;
+
     // ---------- HUD ----------
     public boolean hudTextShadow = true;
     public int hudBackground = 85;

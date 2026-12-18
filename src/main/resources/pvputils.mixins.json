@@ -16,7 +16,8 @@
     "ItemRenderStateMixin",
     "ItemRendererMixin",
     "LayerRenderStateAccessor",
-    "LivingEntityAccessor"
+    "LivingEntityAccessor",
+    "TextRendererMixin"
   ],
   "injectors": {
     "defaultRequire": 1

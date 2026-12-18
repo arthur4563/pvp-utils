@@ -59,6 +59,9 @@ public class MainMenuScreen extends Screen {
     private static final int[] ACCENTS = {0xFF3B82F6, 0xFF8B5CF6, 0xFFEF4444, 0xFF10B981, 0xFFF59E0B, 0xFFEC4899};
 
     private final Screen parent;
+    private final long openMs = System.currentTimeMillis();
+    private boolean closing;
+    private long closeMs;
     private int tab = lastTab;
     private final List<List<Setting>> tabs = new ArrayList<>();
     private double scroll;
@@ -276,6 +279,10 @@ public class MainMenuScreen extends Screen {
         gen.add(new Setting.Button("Code einfügen", "Code von einem Freund übernehmen", "Einfügen", false, dev.pvputils.share.ShareCode::pasteFromClipboard));
         gen.add(new Setting.Button("Rückgängig", "Einstellungen vor dem Einfügen zurückholen", "Zurück", false, dev.pvputils.share.ShareCode::undo));
 
+        gen.add(new Setting.Header("Menü"));
+        gen.add(new Setting.Toggle("Glatte Schrift", "Normale Schrift statt Minecraft-Pixelschrift", () -> c().smoothFont, v -> c().smoothFont = v));
+        gen.add(new Setting.Toggle("Zoom-Animation", "Menü zoomt beim Öffnen auf und beim Schließen zu", () -> c().menuAnimation, v -> c().menuAnimation = v));
+
         gen.add(new Setting.Header("Sonstiges"));
         gen.add(new Setting.Button("Menü-Taste", "Standard: Rechte Shift-Taste", "Steuerung…", false,
                 () -> client.setScreen(new KeybindsScreen(this, client.options))));
@@ -367,14 +374,34 @@ public class MainMenuScreen extends Screen {
         else super.renderBackground(ctx, mx, my, delta);
     }
 
+    /** 0 = zu, 1 = ganz offen (Zoom beim Öffnen/Schließen). */
+    private float openAmount() {
+        if (!c().menuAnimation) return closing ? 0f : 1f;
+        long now = System.currentTimeMillis();
+        if (closing) return 1f - Math.min(1f, (now - closeMs) / 140f);
+        return Math.min(1f, (now - openMs) / 180f);
+    }
+
+    private boolean animating() { return closing || openAmount() < 1f; }
+
     @Override
     public void render(DrawContext ctx, int mx, int my, float delta) {
+        float t = openAmount();
+        if (closing && t <= 0f) { client.setScreen(parent); return; }
+        super.render(ctx, mx, my, delta);
+        float e = 1f - (1f - t) * (1f - t) * (1f - t); // schnell starten, weich enden
+        float s = 0.7f + 0.3f * e;
+        float cx = wx + ww / 2f, cy = wy + wh / 2f;
+        ctx.getMatrices().pushMatrix();
+        ctx.getMatrices().translate(cx, cy);
+        ctx.getMatrices().scale(s, s);
+        ctx.getMatrices().translate(-cx, -cy);
         Ui.accentOverride = search.isBlank() ? MODULE_COLORS[tab] : 0;
-        try { renderMenu(ctx, mx, my, delta); } finally { Ui.accentOverride = 0; }
+        Ui.smoothActive = c().smoothFont;
+        try { renderMenu(ctx, mx, my, delta); } finally { Ui.accentOverride = 0; Ui.smoothActive = false; ctx.getMatrices().popMatrix(); }
     }
 
     private void renderMenu(DrawContext ctx, int mx, int my, float delta) {
-        super.render(ctx, mx, my, delta);
         Ui.box(ctx, wx, wy, ww, wh, 0xD80E1016, 0x30FFFFFF);
 
         // ---------- Seitenleiste
@@ -646,6 +673,12 @@ public class MainMenuScreen extends Screen {
 
     @Override
     public boolean mouseClicked(Click click, boolean doubled) {
+        if (animating()) return true;
+        Ui.smoothActive = c().smoothFont;
+        try { return clicked(click, doubled); } finally { Ui.smoothActive = false; }
+    }
+
+    private boolean clicked(Click click, boolean doubled) {
         double mx = click.x(), my = click.y();
         if (click.button() != 0) return super.mouseClicked(click, doubled);
         // Suchfeld
@@ -737,7 +770,8 @@ public class MainMenuScreen extends Screen {
     @Override
     public void close() {
         ModConfig.save();
-        client.setScreen(parent);
+        if (!c().menuAnimation) { client.setScreen(parent); return; }
+        if (!closing) { closing = true; closeMs = System.currentTimeMillis(); }
     }
 
     @Override

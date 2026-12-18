@@ -102,6 +102,11 @@ public class InvseeItemsScreen extends Screen {
 
     @Override
     public void render(DrawContext ctx, int rmx, int rmy, float delta) {
+        Ui.smoothActive = ModConfig.get().smoothFont;
+        try { renderInner(ctx, rmx, rmy, delta); } finally { Ui.smoothActive = false; }
+    }
+
+    private void renderInner(DrawContext ctx, int rmx, int rmy, float delta) {
         super.render(ctx, rmx, rmy, delta);
         int mx = Math.round(rmx / scale), my = Math.round(rmy / scale);
         ctx.getMatrices().pushMatrix();
