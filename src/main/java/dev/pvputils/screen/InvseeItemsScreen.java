@@ -50,8 +50,8 @@ public class InvseeItemsScreen extends Screen {
 
     private ModConfig c() { return ModConfig.get(); }
     private List<String> list() { return lock ? c().lockedItems : c().invseeItems; }
-    private int max() { return lock ? 42 : 12; }
-    private int countedRows() { return lock ? 3 : 1; }
+    private int max() { return 42; }
+    private int countedRows() { return 3; }
     /** Verschiebung nach oben, weil der Anzeige-Bereich im Lock-Modus fehlt. */
     private int off() { return lock ? -80 : 0; }
     private int extra() { return (countedRows() - 1) * (CELL + 2); }

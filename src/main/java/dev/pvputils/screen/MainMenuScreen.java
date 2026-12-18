@@ -43,7 +43,10 @@ public class MainMenuScreen extends Screen {
     /** Welche Konfig-Felder "Zurücksetzen" pro Modul auf Standard setzt (Feldname beginnt mit …). */
     private static final String[][] RESET_PREFIX = {{"blast"}, {"totem"}, {"warn", "armorWarn"}, {"eff", "egap"}, {"invsee"}, {"lock"},
             {"hud", "totemHud", "effHud", "egapHud"}, {"update", "accentColor", "round", "menu", "moduleColors", "smoothFont"}};
-    private static final int NAV_H = 18;
+    /** Höhe einer Zeile in der Seitenleiste (bei wenig Höhe etwas kleiner). */
+    private int NAV_H = 18;
+    /** Vorschau-Spalte rechts; fällt bei wenig Platz weg, die Seitenleiste bleibt dann voll (A2). */
+    private boolean showPreview = true;
     /** Eigene Farbe pro Modul (einstellbar unter Allgemein → Farben). */
     private int moduleColor(int i) { return c().moduleColors.get(i) & 0xFFFFFF; }
     /** Breite der Seitenleiste: 118 normal, 30 kompakt (nur Icons) bei wenig Platz. */
@@ -356,9 +359,11 @@ public class MainMenuScreen extends Screen {
         wh = Math.min(height - 16, 340);
         wx = (width - ww) / 2;
         wy = (height - wh) / 2;
-        side = ww < 520 ? 30 : 118;
+        side = ww < 360 ? 30 : 118;
         navY = compact() ? 36 : 58;
-        int prevW = Math.max(compact() ? 110 : 120, Math.min(160, ww / 4));
+        showPreview = ww >= 520;
+        NAV_H = wh < 260 ? 16 : 18;
+        int prevW = showPreview ? Math.max(120, Math.min(160, ww / 4)) : 0;
         prevX = wx + ww - prevW;
         listX = wx + side + 18;
         listY = wy + 50;
@@ -454,7 +459,7 @@ public class MainMenuScreen extends Screen {
             if (!compact()) ctx.drawText(textRenderer, TABS[i], wx + 26, ny + 4, sel ? 0xFFFFFFFF : (hover ? 0xFFD4D4D8 : 0xFFA1A4AD), false);
             if (hasMaster(i) && !compact()) ctx.fill(wx + side - 14, ny + 6, wx + side - 10, ny + 10, masterGet.get(i).get() ? 0xFF22C55E : 0xFF3A3D45);
         }
-        if (!compact()) ctx.drawText(textRenderer, "Rechts-Shift = Menü", wx + 10, wy + wh - 14, 0xFF6B6F78, false);
+        if (!compact() && showPreview) ctx.drawText(textRenderer, "Rechts-Shift = Menü", wx + 10, wy + wh - 14, 0xFF6B6F78, false);
 
         // ---------- Kopf
         boolean searching = !search.isBlank();
@@ -469,11 +474,18 @@ public class MainMenuScreen extends Screen {
         if (!searching && hasMaster(tab)) Ui.toggle(ctx, listX + listW - 18, wy + 16, masterGet.get(tab).get());
 
         // ---------- Vorschau-Spalte
+        if (showPreview) {
         ctx.fill(prevX, wy + 1, wx + ww - 1, wy + wh - 1, 0x40000000);
         ctx.fill(prevX, wy + 1, prevX + 1, wy + wh - 1, 0x18FFFFFF);
         ctx.enableScissor(prevX + 1, wy + 1, wx + ww - 1, wy + wh - 1);
         renderPreview(ctx, prevX + 10, wy + 12, wx + ww - prevX - 20, mx, my);
         ctx.disableScissor();
+        }
+        // Knöpfe (in der Vorschau-Spalte oder unten in der Seitenleiste)
+        int[] bb = buttons();
+        String rl = confirmTabReset ? "Sicher?" : (textRenderer.getWidth("Zurücksetzen") <= bb[4] - 8 ? "Zurücksetzen" : "Reset");
+        Ui.button(ctx, textRenderer, bb[0], bb[2], bb[4], 18, rl, Ui.in(mx, my, bb[0], bb[2], bb[4], 18), false);
+        Ui.button(ctx, textRenderer, bb[1], bb[2], bb[4], 18, "Fertig", Ui.in(mx, my, bb[1], bb[2], bb[4], 18), true);
 
         // ---------- Einstellungen (Karte, scrollbar)
         double maxScroll = Math.max(0, contentHeight() - listH);
@@ -637,15 +649,14 @@ public class MainMenuScreen extends Screen {
                 }
             }
         }
-        // Knöpfe unten
-        int[] b = buttons();
-        String rl = confirmTabReset ? "Sicher?" : (textRenderer.getWidth("Zurücksetzen") <= b[4] - 8 ? "Zurücksetzen" : "Reset");
-        Ui.button(ctx, textRenderer, b[0], b[2], b[4], 18, rl, Ui.in(mx, my, b[0], b[2], b[4], 18), false);
-        Ui.button(ctx, textRenderer, b[1], b[2], b[4], 18, "Fertig", Ui.in(mx, my, b[1], b[2], b[4], 18), true);
     }
 
     /** x Zurücksetzen, x Fertig, y, (frei), Breite */
     private int[] buttons() {
+        if (!showPreview) {
+            int bw = (side - 16 - 4) / 2, by = wy + wh - 26;
+            return new int[]{wx + 8, wx + 12 + bw, by, 0, bw};
+        }
         int pw = wx + ww - prevX - 20, bw = (pw - 6) / 2, by = wy + wh - 28;
         return new int[]{prevX + 10, prevX + 16 + bw, by, 0, bw};
     }

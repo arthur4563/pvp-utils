@@ -21,6 +21,9 @@ public final class ModConfig {
     public static final List<Integer> DEFAULT_MODULE_COLORS = List.of(0xF87171, 0xFBBF24, 0xFB923C, 0xC084FC, 0x34D399, 0x60A5FA, 0x22D3EE, 0xA1A1AA);
     private static ModConfig instance = new ModConfig();
 
+    /** Version der Konfig, für einmalige Umstellungen. */
+    public int configVersion = 0;
+
     // ---------- Allgemein ----------
     public int accentColor = 0xFF3B82F6;
 
@@ -73,7 +76,7 @@ public final class ModConfig {
     public boolean invseeSeparate = false;
     /** Hintergrund-Deckkraft 0-100. */
     public int invseeBackground = 85;
-    public boolean invseeHideZero = false;
+    public boolean invseeHideZero = true;
     public boolean invseeShowBlast = true;
     /** Befehle, die als InvSee zählen (ohne /). */
     public String invseeCommands = "invsee,inv,openinv,see";
@@ -279,6 +282,8 @@ public final class ModConfig {
         if (totemChatFormat == null) totemChatFormat = new ModConfig().totemChatFormat;
         if (totemDeathFormat == null) totemDeathFormat = new ModConfig().totemDeathFormat;
         blastMinLevel = Math.max(1, Math.min(4, blastMinLevel));
-        while (invseeItems.size() > 12) invseeItems.remove(invseeItems.size() - 1);
+        while (invseeItems.size() > 42) invseeItems.remove(invseeItems.size() - 1);
+        // Einmalig (Version 2): Items mit Anzahl 0 in der InvSee-Übersicht standardmäßig ausblenden
+        if (configVersion < 2) { invseeHideZero = true; configVersion = 2; }
     }
 }

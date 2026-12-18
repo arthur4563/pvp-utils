@@ -564,7 +564,34 @@ public class AutoTest implements ClientModInitializer {
             case 93 -> { shot(mc, "39_farben"); mc.currentScreen.close(); wait = 1; }
             case 94 -> { log("Kurz nach Schließen noch offen (Animation)? " + (mc.currentScreen != null) + " (erwartet true)"); wait = 10; }
             case 95 -> { log("Nach Animation geschlossen? " + (mc.currentScreen == null) + " (erwartet true)"); mc.options.getGuiScale().setValue(0); mc.onResolutionChanged(); wait = 5; }
-            case 96 -> { System.out.println("[AUTOTEST] FERTIG"); mc.scheduleStop(); }
+            case 96 -> {
+                // Leeres InvSee: nur Items mit Anzahl > 0 sollen erscheinen
+                ModConfig.get().invseeHideZero = true;
+                ModConfig.get().invseeItems = new java.util.ArrayList<>(java.util.List.of("minecraft:totem_of_undying", "minecraft:end_crystal", "minecraft:ender_pearl"));
+                SimpleInventory inv = new SimpleInventory(54);
+                inv.setStack(0, new ItemStack(Items.END_CRYSTAL, 20));
+                GenericContainerScreenHandler h = GenericContainerScreenHandler.createGeneric9x6(1, mc.player.getInventory(), inv);
+                InvseeOverlay.onCommandSent("invsee xyzoom");
+                mc.setScreen(new GenericContainerScreen(h, mc.player.getInventory(), net.minecraft.text.Text.literal("Inventar von xyzoom")));
+                wait = 15;
+            }
+            case 97 -> {
+                var lines = InvseeOverlay.count((net.minecraft.client.gui.screen.ingame.HandledScreen<?>) mc.currentScreen, ModConfig.get());
+                StringBuilder sb = new StringBuilder();
+                for (var l : lines) sb.append(l.id()).append("=").append(l.count()).append(" ");
+                log("Nur vorhandene Items: " + sb + "(erwartet nur end_crystal=20)");
+                mc.setScreen(null);
+                mc.options.getGuiScale().setValue(3);
+                mc.onResolutionChanged();
+                MainMenuScreen m = new MainMenuScreen(null);
+                mc.setScreen(m);
+                m.testSelectTab(1);
+                wait = 10;
+            }
+            case 98 -> { shot(mc, "40_menu_gui3_a2"); mc.options.getGuiScale().setValue(4); mc.onResolutionChanged(); MainMenuScreen m = new MainMenuScreen(null); mc.setScreen(m); m.testSelectTab(3); wait = 10; }
+            case 99 -> { shot(mc, "41_menu_gui4_a2"); mc.setScreen(new InvseeItemsScreen(null)); mc.options.getGuiScale().setValue(2); mc.onResolutionChanged(); wait = 10; }
+            case 100 -> { shot(mc, "42_invsee_42"); mc.options.getGuiScale().setValue(0); mc.onResolutionChanged(); wait = 5; }
+            case 101 -> { System.out.println("[AUTOTEST] FERTIG"); mc.scheduleStop(); }
             default -> { if (step > 900) mc.scheduleStop(); }
         }
     }

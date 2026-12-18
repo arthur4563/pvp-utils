@@ -185,6 +185,8 @@ public final class InvseeOverlay {
         if (!c.invseeSummary) return;
         TextRenderer tr = MinecraftClient.getInstance().textRenderer;
         List<Line> lines = count(screen, c);
+        // Nichts von den gewählten Items da (und keine Blast-Rüstung): Übersicht ganz weglassen
+        if (lines.isEmpty() && (!c.invseeShowBlast || blastPieces(screen) == 0)) return;
         int bg = Ui.withAlpha(0x131418, Math.round(c.invseeBackground * 2.55f));
         int border = Ui.withAlpha(0x34373E, Math.max(60, Math.round(c.invseeBackground * 2.55f)));
 
