@@ -26,6 +26,7 @@ public final class PvpUtilsClient implements ClientModInitializer {
     public static final String MOD_ID = "pvputils";
     public static KeyBinding menuKey;
     public static KeyBinding lockKey;
+    public static KeyBinding resetKey;
 
     @Override
     public void onInitializeClient() {
@@ -34,6 +35,8 @@ public final class PvpUtilsClient implements ClientModInitializer {
         KeyBinding.Category category = KeyBinding.Category.create(Identifier.of(MOD_ID, "main"));
         menuKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.pvputils.menu", InputUtil.Type.KEYSYM, InputUtil.GLFW_KEY_RIGHT_SHIFT, category));
 
+        resetKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.pvputils.reset", InputUtil.Type.KEYSYM, InputUtil.UNKNOWN_KEY.getCode(), category));
+        dev.pvputils.round.RoundReset.register();
         lockKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.pvputils.lock", InputUtil.Type.KEYSYM, InputUtil.GLFW_KEY_K, category));
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
@@ -42,6 +45,8 @@ public final class PvpUtilsClient implements ClientModInitializer {
             dev.pvputils.warn.TotemWarning.tick(client);
             dev.pvputils.warn.ArmorWarning.tick(client);
             dev.pvputils.egap.EGapTracker.tick(client);
+            dev.pvputils.round.RoundReset.tick(client);
+            while (resetKey.wasPressed()) dev.pvputils.round.RoundReset.reset("Taste");
             while (lockKey.wasPressed()) {
                 if (client.player != null && client.currentScreen == null) {
                     ItemStack s = client.player.getMainHandStack();

@@ -162,6 +162,18 @@ public final class ModConfig {
     public boolean updateCheck = true;
     public boolean updateAuto = true;
 
+    // ---------- Runden-Reset ----------
+    public boolean roundReset = true;
+    public boolean roundOnWorld = true;
+    public boolean roundOnTeleport = true;
+    public int roundTeleportDist = 100;
+    public boolean roundOnDeath = false;
+    /** Wörter im Chat, die eine neue Runde anzeigen (mit Komma getrennt). */
+    public String roundWords = "";
+    public boolean roundPops = true;
+    public boolean roundEgaps = true;
+    public boolean roundMessage = true;
+
     // ---------- HUD ----------
     public boolean hudTextShadow = true;
     public int hudBackground = 85;
@@ -190,6 +202,23 @@ public final class ModConfig {
         }
     }
 
+    /** Einstellungen als JSON (kompakt) zum Teilen. */
+    public static String exportJson() { return new Gson().toJson(instance); }
+
+    /** Einstellungen aus geteiltem JSON übernehmen. false = ungültig, nichts geändert. */
+    public static boolean importJson(String json) {
+        try {
+            ModConfig c = GSON.fromJson(json, ModConfig.class);
+            if (c == null) return false;
+            c.sanitize();
+            instance = c;
+            save();
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     public static void reset() {
         instance = new ModConfig();
         save();
@@ -211,6 +240,8 @@ public final class ModConfig {
         warnSize = Math.max(100, Math.min(400, warnSize));
         warnHeight = Math.max(5, Math.min(90, warnHeight));
         if (invseeCommands == null) invseeCommands = "invsee";
+        if (roundWords == null) roundWords = "";
+        roundTeleportDist = Math.max(20, Math.min(1000, roundTeleportDist));
         if (totemChatFormat == null) totemChatFormat = new ModConfig().totemChatFormat;
         if (totemDeathFormat == null) totemDeathFormat = new ModConfig().totemDeathFormat;
         blastMinLevel = Math.max(1, Math.min(4, blastMinLevel));

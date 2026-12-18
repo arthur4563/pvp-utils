@@ -422,7 +422,52 @@ public class AutoTest implements ClientModInitializer {
                 ModConfig.get().totemRange = 0;
                 wait = 3;
             }
-            case 72 -> { System.out.println("[AUTOTEST] FERTIG"); mc.scheduleStop(); }
+            case 72 -> {
+                fake.refreshPositionAndAngles(mc.player.getX() + 3, mc.player.getY(), mc.player.getZ(), 0, 0);
+                dev.pvputils.totem.TotemPopTracker.clear();
+                mc.getNetworkHandler().onEntityStatus(new EntityStatusS2CPacket(fake, (byte) 35));
+                wait = 50;
+            }
+            case 73 -> {
+                log("Vor Teleport: Pops = " + dev.pvputils.totem.TotemPopTracker.popsOf(fake.getUuid()) + " (erwartet 1)");
+                cmd(mc, "tp @s ~300 ~ ~");
+                wait = 20;
+            }
+            case 74 -> {
+                log("Nach Teleport 300 m: Pops = " + dev.pvputils.totem.TotemPopTracker.popsOf(fake.getUuid()) + " (erwartet 0)");
+                shot(mc, "27_runden_reset");
+                fake.refreshPositionAndAngles(mc.player.getX() + 3, mc.player.getY(), mc.player.getZ(), 0, 0);
+                mc.getNetworkHandler().onEntityStatus(new EntityStatusS2CPacket(fake, (byte) 35));
+                ModConfig.get().roundWords = "Duel started, Runde";
+                wait = 50;
+            }
+            case 75 -> {
+                log("Vor Chat-Wort: Pops = " + dev.pvputils.totem.TotemPopTracker.popsOf(fake.getUuid()) + " (erwartet 1)");
+                mc.inGameHud.getChatHud().addMessage(net.minecraft.text.Text.literal("» Duel started! Viel Glück"));
+                wait = 5;
+            }
+            case 76 -> {
+                log("Nach Chat 'Duel started': Pops = " + dev.pvputils.totem.TotemPopTracker.popsOf(fake.getUuid()) + " (erwartet 0)");
+                String code = dev.pvputils.share.ShareCode.export();
+                log("Code: " + code.substring(0, 20) + "… (" + code.length() + " Zeichen)");
+                String before = ModConfig.get().warnText;
+                mc.keyboard.setClipboard(code);
+                ModConfig.get().warnText = "GEÄNDERT";
+                dev.pvputils.share.ShareCode.pasteFromClipboard();
+                log("Nach Einfügen: Warntext = " + ModConfig.get().warnText + " (erwartet " + before + ")");
+                dev.pvputils.share.ShareCode.undo();
+                log("Nach Rückgängig: Warntext = " + ModConfig.get().warnText + " (erwartet GEÄNDERT)");
+                ModConfig.get().warnText = before;
+                mc.keyboard.setClipboard("Hallo kein Code");
+                dev.pvputils.share.ShareCode.pasteFromClipboard();
+                log("Ungültiger Code -> Warntext unverändert: " + ModConfig.get().warnText.equals(before));
+                MainMenuScreen m = new MainMenuScreen(null);
+                mc.setScreen(m);
+                m.testSelectTab(7);
+                wait = 15;
+            }
+            case 77 -> { shot(mc, "28_menu_allgemein"); wait = 5; }
+            case 78 -> { System.out.println("[AUTOTEST] FERTIG"); mc.scheduleStop(); }
             default -> { if (step > 900) mc.scheduleStop(); }
         }
     }

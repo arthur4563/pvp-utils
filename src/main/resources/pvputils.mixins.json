@@ -4,6 +4,7 @@
   "package": "dev.pvputils.mixin",
   "compatibilityLevel": "JAVA_21",
   "client": [
+    "ChatHudMixin",
     "ClientPlayNetworkHandlerMixin",
     "ClientPlayerEntityMixin",
     "CreativeInventoryScreenMixin",

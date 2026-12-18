@@ -1,5 +1,6 @@
 {
   "key.pvputils.menu": "Open PvP Utils menu",
   "key.category.pvputils.main": "PvP Utils",
-  "key.pvputils.lock": "Lock / unlock item"
+  "key.pvputils.lock": "Lock / unlock item",
+  "key.pvputils.reset": "Reset counters (new round)"
 }

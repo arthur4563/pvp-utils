@@ -42,7 +42,7 @@ public class MainMenuScreen extends Screen {
             Items.ENDER_EYE, Items.TRIPWIRE_HOOK, Items.FILLED_MAP, Items.COMPARATOR};
     /** Welche Konfig-Felder "Zurücksetzen" pro Modul auf Standard setzt (Feldname beginnt mit …). */
     private static final String[][] RESET_PREFIX = {{"blast"}, {"totem"}, {"warn", "armorWarn"}, {"eff", "egap"}, {"invsee"}, {"lock"},
-            {"hud", "totemHud", "effHud", "egapHud"}, {"update", "accentColor"}};
+            {"hud", "totemHud", "effHud", "egapHud"}, {"update", "accentColor", "round"}};
     private static final int NAV_H = 18;
     /** Breite der Seitenleiste: 118 normal, 30 kompakt (nur Icons) bei wenig Platz. */
     private int side = 118, navY = 58;
@@ -248,6 +248,23 @@ public class MainMenuScreen extends Screen {
         gen.add(new Setting.Toggle("Nach Updates suchen", "Beim Start auf GitHub nachschauen", () -> c().updateCheck, v -> c().updateCheck = v));
         gen.add(new Setting.Toggle("Automatisch installieren", "Neue Version laden, aktiv nach Neustart", () -> c().updateAuto, v -> c().updateAuto = v));
         gen.add(new Setting.Button("Jetzt prüfen", "Sofort nach einer neuen Version suchen", "Prüfen", true, () -> dev.pvputils.update.Updater.check(true)));
+        gen.add(new Setting.Header("Runden-Reset"));
+        gen.add(new Setting.Toggle("Runden-Reset", "Zähler leeren, wenn ein neues Duel anfängt", () -> c().roundReset, v -> c().roundReset = v));
+        gen.add(new Setting.Toggle("Bei Weltwechsel", "Neue Arena / anderer Server-Teil", () -> c().roundOnWorld, v -> c().roundOnWorld = v));
+        gen.add(new Setting.Toggle("Bei Teleport", "Wenn du weit weg teleportiert wirst", () -> c().roundOnTeleport, v -> c().roundOnTeleport = v));
+        gen.add(new Setting.Slider("Teleport ab", "Mindest-Entfernung (Perlen zählen nicht)", 20, 500, () -> c().roundTeleportDist, v -> c().roundTeleportDist = v / 10 * 10, v -> v + " m"));
+        gen.add(new Setting.Toggle("Bei eigenem Tod", "Auch wenn du stirbst", () -> c().roundOnDeath, v -> c().roundOnDeath = v));
+        gen.add(new Setting.TextInput("Chat-Wörter", "z.B. Duel started, Runde – mit Komma", "keine", () -> c().roundWords, v -> c().roundWords = v));
+        gen.add(new Setting.Toggle("Pops leeren", "Totem-Pop-Zähler zurücksetzen", () -> c().roundPops, v -> c().roundPops = v));
+        gen.add(new Setting.Toggle("E-Gaps leeren", "E-Gap-Zähler zurücksetzen", () -> c().roundEgaps, v -> c().roundEgaps = v));
+        gen.add(new Setting.Toggle("Meldung", "Kurzer Hinweis über der Hotbar", () -> c().roundMessage, v -> c().roundMessage = v));
+        gen.add(new Setting.Button("Jetzt zurücksetzen", "Auch per Taste (unter Steuerung)", "Leeren", false, () -> dev.pvputils.round.RoundReset.reset("Menü")));
+
+        gen.add(new Setting.Header("Einstellungen teilen"));
+        gen.add(new Setting.Button("Code kopieren", "Alle Einstellungen in die Zwischenablage", "Kopieren", true, dev.pvputils.share.ShareCode::copyToClipboard));
+        gen.add(new Setting.Button("Code einfügen", "Code von einem Freund übernehmen", "Einfügen", false, dev.pvputils.share.ShareCode::pasteFromClipboard));
+        gen.add(new Setting.Button("Rückgängig", "Einstellungen vor dem Einfügen zurückholen", "Zurück", false, dev.pvputils.share.ShareCode::undo));
+
         gen.add(new Setting.Header("Sonstiges"));
         gen.add(new Setting.Button("Menü-Taste", "Standard: Rechte Shift-Taste", "Steuerung…", false,
                 () -> client.setScreen(new KeybindsScreen(this, client.options))));
