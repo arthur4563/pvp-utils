@@ -35,7 +35,7 @@ final class ProdTest {
                 case 10 -> { mc.setScreen(new InvseeItemsScreen(null, true)); wait = 10; }
                 case 11 -> { mc.setScreen(new HudEditorScreen(null)); wait = 10; }
                 case 12 -> { System.out.println("[PRODTEST] OK – alle Menüs geöffnet"); wait = 100; }
-                case 13 -> { System.out.println("[PRODTEST] Update-Status: " + dev.pvputils.update.Updater.statusLines()); mc.scheduleStop(); }
+                case 13 -> { System.out.println("[PRODTEST] Update-Status: " + dev.pvputils.update.Updater.statusLines() + " Jar: " + dev.pvputils.update.Updater.ownJar()); mc.scheduleStop(); }
                 default -> {}
             }
         } catch (Throwable t) {
