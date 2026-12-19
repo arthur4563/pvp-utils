@@ -756,13 +756,24 @@ public class MainMenuScreen extends Screen {
 
     // ------------------------------------------------------------ Vorschau
 
+    /** Hintergrund der Vorschau-Kästen (hell im hellen Menü). */
+    private int previewBg() { return Ui.light ? 0xB3FFFFFF : 0x40000000; }
+    private int okGreen() { return Ui.light ? 0xFF15803D : 0xFF4ADE80; }
+
+    /** HUD-Vorschauen sehen aus wie im Spiel (dunkler Kasten), also mit heller Schrift zeichnen. */
+    private static void hudColors(Runnable r) {
+        int t = Ui.TEXT, m = Ui.MUTED; boolean l = Ui.light;
+        Ui.TEXT = Ui.TEXT_DEFAULT; Ui.MUTED = Ui.MUTED_DEFAULT; Ui.light = false;
+        try { r.run(); } finally { Ui.TEXT = t; Ui.MUTED = m; Ui.light = l; }
+    }
+
     private void renderPreview(DrawContext ctx, int x, int y, int w, int mx, int my) {
         ctx.drawText(textRenderer, "Live-Vorschau", x, y, Ui.MUTED, false);
         y += 14;
         ModConfig cfg = c();
         switch (TABS[tab]) {
             case "Blast" -> {
-                Ui.box(ctx, x, y, w, 96, 0x40000000, 0x17FFFFFF, 8);
+                Ui.box(ctx, x, y, w, 96, previewBg(), Ui.fieldBorder(), 8);
                 ItemStack[] armor = previewArmor();
                 ctx.getMatrices().pushMatrix();
                 ctx.getMatrices().translate(Ui.snap(x + w / 2f - 10), Ui.snap(y + 6));
@@ -777,11 +788,12 @@ public class MainMenuScreen extends Screen {
             case "Totem Pops" -> {
                 List<TotemPopTracker.Entry> demo = TotemPopTracker.entries();
                 if (demo.isEmpty()) demo = demoEntries();
-                PvpHud.drawPopList(ctx, textRenderer, x, y, demo, cfg);
+                final List<TotemPopTracker.Entry> popDemo = demo; final int px0 = x, py0 = y;
+                hudColors(() -> PvpHud.drawPopList(ctx, textRenderer, px0, py0, popDemo, cfg));
                 y += PvpHud.popListHeight(Math.min(demo.size(), cfg.totemHudMax)) + 8;
                 String msg = TotemPopTracker.format(cfg.totemChatFormat, "Steve123", 3);
                 var wrapped = textRenderer.wrapLines(Text.literal(msg), w - 6);
-                ctx.fill(x, y, x + w, y + 4 + wrapped.size() * 10, 0x99000000);
+                ctx.fill(x, y, x + w, y + 4 + wrapped.size() * 10, Ui.light ? 0xD9202028 : 0x99000000);
                 for (int i = 0; i < wrapped.size(); i++) ctx.drawText(textRenderer, wrapped.get(i), x + 3, y + 3 + i * 10, 0xFFFFFFFF, true);
             }
             case "Warnungen" -> {
@@ -809,13 +821,14 @@ public class MainMenuScreen extends Screen {
                 ctx.disableScissor();
                 y += ph + 8;
                 boolean tw = dev.pvputils.warn.TotemWarning.isActive(), aw = dev.pvputils.warn.ArmorWarning.isActive();
-                ctx.drawText(textRenderer, tw ? "Totem: FEHLT" : "Totem: ok", x, y, tw ? Ui.RED : 0xFF4ADE80, false);
-                ctx.drawText(textRenderer, aw ? "Rüstung: unter " + cfg.armorWarnPercent + " %" : "Rüstung: ok", x, y + 11, aw ? 0xFFFB923C : 0xFF4ADE80, false);
+                ctx.drawText(textRenderer, tw ? "Totem: FEHLT" : "Totem: ok", x, y, tw ? Ui.RED : okGreen(), false);
+                ctx.drawText(textRenderer, aw ? "Rüstung: unter " + cfg.armorWarnPercent + " %" : "Rüstung: ok", x, y + 11, aw ? 0xFFFB923C : okGreen(), false);
             }
             case "Gegner" -> {
                 List<dev.pvputils.effects.EnemyEffects.Row> rows = dev.pvputils.effects.EnemyEffects.nearby();
                 if (rows.isEmpty()) rows = dev.pvputils.effects.EnemyEffects.demo();
-                dev.pvputils.effects.EnemyEffects.draw(ctx, textRenderer, x, y, rows, cfg);
+                final List<dev.pvputils.effects.EnemyEffects.Row> effRows = rows; final int ex0 = x, ey0 = y;
+                hudColors(() -> dev.pvputils.effects.EnemyEffects.draw(ctx, textRenderer, ex0, ey0, effRows, cfg));
                 y += dev.pvputils.effects.EnemyEffects.height(rows.size()) + 10;
                 // Namensschild-Vorschau
                 Text tag = Text.literal("xyzoom");
@@ -828,13 +841,14 @@ public class MainMenuScreen extends Screen {
                     tag = t.append(Text.literal(" E3").withColor(0xFF55FF)).append(Text.literal(" 1:48").withColor(0xFFDD55));
                 }
                 int tw2 = textRenderer.getWidth(tag);
-                ctx.fill(x + w / 2 - tw2 / 2 - 2, y, x + w / 2 + tw2 / 2 + 2, y + 11, 0x66000000);
+                ctx.fill(x + w / 2 - tw2 / 2 - 2, y, x + w / 2 + tw2 / 2 + 2, y + 11, Ui.light ? 0xD9202028 : 0x66000000);
                 ctx.drawText(textRenderer, tag, x + w / 2 - tw2 / 2, y + 2, 0xFFFFFFFF, false);
                 y += 18;
                 var eg = dev.pvputils.egap.EGapTracker.entries();
                 if (eg.isEmpty()) eg = dev.pvputils.egap.EGapTracker.demo();
                 if (eg.size() > 3) eg = eg.subList(0, 3);
-                dev.pvputils.egap.EGapTracker.draw(ctx, textRenderer, x, y, eg, cfg);
+                final var egRows = eg; final int gx0 = x, gy0 = y;
+                hudColors(() -> dev.pvputils.egap.EGapTracker.draw(ctx, textRenderer, gx0, gy0, egRows, cfg));
                 y += dev.pvputils.egap.EGapTracker.height(eg.size()) + 8;
                 var info = textRenderer.wrapLines(Text.literal("Effekte: über Trank-Partikel (ohne Stufe/Dauer). E-Gaps: Essen + Stack wird kleiner."), w);
                 for (int i = 0; i < info.size(); i++) ctx.drawText(textRenderer, info.get(i), x, y + i * 10, Ui.MUTED, false);
@@ -851,14 +865,15 @@ public class MainMenuScreen extends Screen {
                 int h = 20 + lines.size() * 18 + 4 + (cfg.invseeShowBlast ? 14 : 0);
                 int bg = Ui.withAlpha(0x131418, Math.round(cfg.invseeBackground * 2.55f));
                 ctx.enableScissor(x, y, x + w, wy + wh - 4);
-                InvseeOverlay.drawList(ctx, textRenderer, x, y, lw, h, lines, 3, bg, Ui.withAlpha(0x34373E, 200), cfg);
+                final int ix0 = x, iy0 = y;
+                hudColors(() -> InvseeOverlay.drawList(ctx, textRenderer, ix0, iy0, lw, h, lines, 3, bg, Ui.withAlpha(0x34373E, 200), cfg));
                 ctx.disableScissor();
                 if (lines.isEmpty()) ctx.drawText(textRenderer, "Keine Items gewählt", x + 6, y + 24, Ui.MUTED, false);
             }
             case "Item Lock" -> {
                 List<String> locked = cfg.lockedItems;
                 int rows = Math.max(1, (locked.size() + 5) / 6);
-                Ui.box(ctx, x, y, w, 8 + Math.min(rows, 6) * 20, 0x40000000, 0x17FFFFFF, 8);
+                Ui.box(ctx, x, y, w, 8 + Math.min(rows, 6) * 20, previewBg(), Ui.fieldBorder(), 8);
                 for (int i = 0; i < Math.min(locked.size(), 36); i++) {
                     int ix = x + 6 + (i % 6) * 20, iy = y + 6 + (i / 6) * 20;
                     ItemStack st = InvseeOverlay.iconFor(locked.get(i));
@@ -874,7 +889,7 @@ public class MainMenuScreen extends Screen {
                 for (int i = 0; i < dev.pvputils.lock.ItemLock.STYLES.length; i++) {
                     int ix = x + (i % 4) * 22, iy = ty + (i / 4) * 22;
                     boolean sel = i == cfg.lockStyle;
-                    Ui.box(ctx, ix, iy, 20, 20, sel ? Ui.withAlpha(Ui.accent(), 0x40) : 0x40000000, sel ? Ui.accent() : 0x17FFFFFF, 5);
+                    Ui.box(ctx, ix, iy, 20, 20, sel ? Ui.withAlpha(Ui.accent(), 0x40) : previewBg(), sel ? Ui.accent() : Ui.fieldBorder(), 5);
                     ctx.drawItem(demo, ix + 2, iy + 2);
                     dev.pvputils.lock.ItemLock.draw(ctx, ix + 2, iy + 2, i, cfg.lockMaterial);
                 }
@@ -884,7 +899,7 @@ public class MainMenuScreen extends Screen {
                 for (int i = 0; i < dev.pvputils.lock.ItemLock.MATERIALS.length; i++) {
                     int ix = x + (i % 5) * 18, iy = ty + (i / 5) * 18;
                     boolean sel = i == cfg.lockMaterial;
-                    Ui.box(ctx, ix, iy, 16, 16, sel ? Ui.withAlpha(Ui.accent(), 0x40) : 0x40000000, sel ? Ui.accent() : 0x17FFFFFF, 4);
+                    Ui.box(ctx, ix, iy, 16, 16, sel ? Ui.withAlpha(Ui.accent(), 0x40) : previewBg(), sel ? Ui.accent() : Ui.fieldBorder(), 4);
                     int sw = dev.pvputils.lock.ItemLock.width(cfg.lockStyle), sh = dev.pvputils.lock.ItemLock.height(cfg.lockStyle);
                     dev.pvputils.lock.ItemLock.drawAt(ctx, ix + (16 - sw) / 2, iy + (16 - sh) / 2, cfg.lockStyle, i);
                 }
@@ -896,7 +911,7 @@ public class MainMenuScreen extends Screen {
             case "Effekte" -> {
                 int fsub = subIndex();
                 if (fsub == 0) {
-                Ui.box(ctx, x, y, w, 44, style() == 1 ? 0x99FFFFFF : 0x40000000, Ui.fieldBorder(), 8);
+                Ui.box(ctx, x, y, w, 44, previewBg(), Ui.fieldBorder(), 8);
                 ItemStack rocket = new ItemStack(Items.FIREWORK_ROCKET);
                 ctx.drawItem(rocket, x + 6, y + 6);
                 ctx.drawText(textRenderer, "Pop-Effekt", x + 26, y + 6, Ui.MUTED, false);
