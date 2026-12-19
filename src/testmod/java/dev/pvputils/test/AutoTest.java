@@ -622,16 +622,30 @@ public class AutoTest implements ClientModInitializer {
             case 121 -> { shot(mc, "72_drop_gross"); ModConfig.get().droppedScale = 100; ModConfig.get().popFxStyle = 0; ModConfig.get().ringCount = 3; ModConfig.get().ringGap = 3; dev.pvputils.fx.NeonRings.preview(); wait = 14; }
             case 122 -> { shot(mc, "73_neon_ring"); ModConfig.get().ringRainbow = true; dev.pvputils.fx.NeonRings.preview(); wait = 18; }
             case 123 -> { shot(mc, "74_neon_regenbogen"); ModConfig.get().ringRainbow = false; ModConfig.get().ringCount = 1; ModConfig.get().ringGap = 0;
-                MainMenuScreen m = new MainMenuScreen(null); mc.setScreen(m); m.testSelectTab(6); wait = 20; }
-            case 124 -> { shot(mc, "75_effekte_menue"); mc.setScreen(null); wait = 2; }
-            case 125 -> {
+                ModConfig.get().droppedItems.clear(); ModConfig.get().droppedItems.add("minecraft:diamond_sword"); ModConfig.get().droppedSizes.put("minecraft:diamond_sword", 260);
+                MainMenuScreen m = new MainMenuScreen(null); mc.setScreen(m); m.testSelectTab(6); m.testSelectSub(0); wait = 20; }
+            case 124 -> { shot(mc, "75_effekte_pop"); ((MainMenuScreen) mc.currentScreen).testSelectSub(1); wait = 12; }
+            case 125 -> { shot(mc, "76_effekte_ringe"); ((MainMenuScreen) mc.currentScreen).testSelectSub(3); wait = 6; }
+            case 126 -> { shot(mc, "77_effekte_boden"); mc.setScreen(null);
+                mc.player.networkHandler.sendChatCommand("kill @e[type=item]");
+                mc.player.networkHandler.sendChatCommand("summon item ^1 ^1 ^3 {Item:{id:\"minecraft:diamond_sword\",count:1},PickupDelay:32767}");
+                mc.player.networkHandler.sendChatCommand("summon item ^-1 ^1 ^3 {Item:{id:\"minecraft:golden_apple\",count:1},PickupDelay:32767}"); wait = 40; }
+            case 127 -> { shot(mc, "78_boden_pro_item"); ModConfig.get().droppedItems.clear(); ModConfig.get().ringWho = 1; ModConfig.get().ringMode = 1;
+                mc.player.setPitch(35);
+                mc.player.networkHandler.sendChatCommand("item replace entity @s weapon.offhand with totem_of_undying");
+                mc.player.networkHandler.sendChatCommand("damage @s 1000 minecraft:generic"); wait = 14; }
+            case 128 -> { shot(mc, "79_pop_normal_kein_ring");
+                mc.player.networkHandler.sendChatCommand("item replace entity @s weapon.offhand with totem_of_undying");
+                mc.player.networkHandler.sendChatCommand("damage @s 1000 minecraft:mace_smash"); wait = 14; }
+            case 129 -> { shot(mc, "80_pop_mace_ring"); ModConfig.get().ringWho = 0; mc.player.setPitch(0); wait = 30; }
+            case 130 -> {
                 // FPS-Messung: Menü offen vs. zu
                 mc.options.getEnableVsync().setValue(false); mc.options.getMaxFps().setValue(260);
                 MainMenuScreen m = new MainMenuScreen(null); mc.setScreen(m); m.testSelectTab(8); m.testSearch("Menü-Farbe"); wait = 100;
             }
-            case 126 -> { System.out.println("[AUTOTEST] FPS Menü offen: " + mc.getCurrentFps()); shot(mc, "58_farbbalken"); mc.setScreen(null); wait = 100; }
-            case 127 -> { System.out.println("[AUTOTEST] FPS Menü zu: " + mc.getCurrentFps()); wait = 2; }
-            case 128 -> { System.out.println("[AUTOTEST] FERTIG"); mc.scheduleStop(); }
+            case 131 -> { System.out.println("[AUTOTEST] FPS Menü offen: " + mc.getCurrentFps()); shot(mc, "58_farbbalken"); mc.setScreen(null); wait = 100; }
+            case 132 -> { System.out.println("[AUTOTEST] FPS Menü zu: " + mc.getCurrentFps()); wait = 2; }
+            case 133 -> { System.out.println("[AUTOTEST] FERTIG"); mc.scheduleStop(); }
             default -> { if (step > 900) mc.scheduleStop(); }
         }
     }

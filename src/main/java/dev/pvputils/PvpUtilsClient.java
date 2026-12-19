@@ -43,6 +43,7 @@ public final class PvpUtilsClient implements ClientModInitializer {
             dev.pvputils.totem.TotemAutoDetect.tick(client);
             TotemPopTracker.tick(client);
             dev.pvputils.fx.PopEffects.tick(client);
+            dev.pvputils.fx.PopEvents.tick(client);
             dev.pvputils.warn.TotemWarning.tick(client);
             dev.pvputils.warn.ArmorWarning.tick(client);
             dev.pvputils.egap.EGapTracker.tick(client);

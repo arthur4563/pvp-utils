@@ -40,16 +40,22 @@ public class InvseeItemsScreen extends Screen {
 
     public InvseeItemsScreen(Screen parent) { this(parent, false); }
 
-    public InvseeItemsScreen(Screen parent, boolean lock) {
-        super(Text.literal(lock ? "Item Lock" : "InvSee-Übersicht"));
+    /** 0 = InvSee, 1 = Item Lock, 2 = gedroppte Items (eigene Größe) */
+    private final int mode;
+
+    public InvseeItemsScreen(Screen parent, boolean lock) { this(parent, lock ? 1 : 0); }
+
+    public InvseeItemsScreen(Screen parent, int mode) {
+        super(Text.literal(mode == 1 ? "Item Lock" : mode == 2 ? "Gedroppte Items" : "InvSee-Übersicht"));
         this.parent = parent;
-        this.lock = lock;
+        this.mode = mode;
+        this.lock = mode != 0;
         all.addAll(dev.pvputils.util.ItemKeys.allStacks());
         filter();
     }
 
     private ModConfig c() { return ModConfig.get(); }
-    private List<String> list() { return lock ? c().lockedItems : c().invseeItems; }
+    private List<String> list() { return mode == 1 ? c().lockedItems : mode == 2 ? c().droppedItems : c().invseeItems; }
     private int max() { return 42; }
     private int countedRows() { return 3; }
     /** Verschiebung nach oben, weil der Anzeige-Bereich im Lock-Modus fehlt. */
@@ -116,10 +122,10 @@ public class InvseeItemsScreen extends Screen {
         ModConfig cfg = c();
         Ui.box(ctx, px, py, pw, ph, 0xF5131418, Ui.BORDER);
         // Kopf
-        ItemStack icon = new ItemStack(lock ? Items.ELYTRA : Items.TOTEM_OF_UNDYING);
+        ItemStack icon = new ItemStack(mode == 1 ? Items.ELYTRA : mode == 2 ? Items.DIAMOND_SWORD : Items.TOTEM_OF_UNDYING);
         ctx.drawItem(icon, px + 8, py + 7);
-        ctx.drawText(textRenderer, lock ? "Item Lock" : "InvSee-Übersicht", px + 30, py + 6, Ui.TEXT, false);
-        ctx.drawText(textRenderer, lock ? "Gesperrte Items kann man nicht droppen" : "Was beim /invsee gezählt wird", px + 30, py + 17, Ui.MUTED, false);
+        ctx.drawText(textRenderer, getTitle().getString(), px + 30, py + 6, Ui.TEXT, false);
+        ctx.drawText(textRenderer, mode == 1 ? "Gesperrte Items kann man nicht droppen" : mode == 2 ? "Größe pro Item stellst du danach im Menü ein" : "Was beim /invsee gezählt wird", px + 30, py + 17, Ui.MUTED, false);
         int bx = px + pw - 58;
         Ui.button(ctx, textRenderer, bx, py + 7, 50, 18, "Fertig", Ui.in(mx, my, bx, py + 7, 50, 18), true);
         ctx.fill(px + 1, py + 30, px + pw - 1, py + 31, Ui.accent());
@@ -145,7 +151,7 @@ public class InvseeItemsScreen extends Screen {
         }
 
         List<String> lst = list();
-        section(ctx, (lock ? "Gesperrte Items" : "Gezählte Items") + " (klicken = weg, ziehen = verschieben)", x, yCounted(), w, lst.size() + "/" + max());
+        section(ctx, (mode == 1 ? "Gesperrte Items" : mode == 2 ? "Ausgewählte Items" : "Gezählte Items") + " (klicken = weg, ziehen = verschieben)", x, yCounted(), w, lst.size() + "/" + max());
         int target = movingItem ? dropIndex(mx, my) : -1;
         for (int i = 0; i < lst.size(); i++) {
             int ix = cx(x, i), iy = cy(i);

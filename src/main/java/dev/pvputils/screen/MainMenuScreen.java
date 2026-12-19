@@ -256,24 +256,36 @@ public class MainMenuScreen extends Screen {
         lock.add(new Setting.Button("Alle entsperren", "Liste komplett leeren", "Leeren", false, () -> { c().lockedItems.clear(); ModConfig.save(); }));
         tabs.add(lock);
 
-        // ---------------- Effekte
+        // ---------------- Effekte (Unterseiten: Pop-Effekte | Neon-Ringe | Hand | Boden-Items)
+        String[] modes = dev.pvputils.fx.PopEvents.MODES, who = dev.pvputils.fx.PopEvents.WHO;
         List<Setting> fx = new ArrayList<>();
         fx.add(new Setting.Header("Pop-Effekte"));
         fx.add(new Setting.Toggle("Pop-Effekt", "Effekt, wenn jemand ein Totem poppt (nur bei dir sichtbar)", () -> c().popFxEnabled, v -> c().popFxEnabled = v));
         fx.add(new Setting.Cycle("Effekt", "Blitz, Explosion, Feuerwerk, Herzen …", dev.pvputils.fx.PopEffects.NAMES, () -> c().popFxStyle, v -> c().popFxStyle = v));
         fx.add(new Setting.Button("Testen", "Zeigt den Effekt vor dir", "Abspielen", true, dev.pvputils.fx.PopEffects::preview));
-        fx.add(new Setting.Cycle("Bei wem", "Gegner, alle oder nur bei dir selbst", dev.pvputils.fx.PopEffects.WHO, () -> c().popFxWho, v -> c().popFxWho = v));
-        fx.add(new Setting.Toggle("Auch beim Tod", "Stärkerer Effekt, wenn jemand stirbt", () -> c().popFxDeath, v -> c().popFxDeath = v));
+        fx.add(new Setting.Cycle("Wann", "Jeder Pop, nur Mace-Pops, Tod …", modes, () -> c().popFxMode, v -> c().popFxMode = v));
+        fx.add(new Setting.Cycle("Bei wem", "Gegner, alle, nur du oder Pops, die du machst", who, () -> c().popFxWho, v -> c().popFxWho = v));
         fx.add(new Setting.Slider("Menge", "Wie viele Partikel", 25, 300, () -> c().popFxAmount, v -> c().popFxAmount = v, v -> v + " %"));
+        fx.add(new Setting.Slider("Höhe", "Wo der Effekt erscheint", -10, 30, () -> c().popFxHeight, v -> c().popFxHeight = v, v -> String.format("%.1f", v / 10f)));
         fx.add(new Setting.Toggle("Ton", "Passender Ton zum Effekt", () -> c().popFxSound, v -> c().popFxSound = v));
         fx.add(new Setting.Slider("Lautstärke", "Lautstärke vom Effekt-Ton", 0, 100, () -> c().popFxVolume, v -> c().popFxVolume = v, v -> v + " %"));
+
         fx.add(new Setting.Header("Neon-Ringe"));
         fx.add(new Setting.Toggle("Neon-Ringe", "Leuchtende Kreise breiten sich um den Spieler aus", () -> c().ringEnabled, v -> c().ringEnabled = v));
-        fx.add(new Setting.Cycle("Wann", "Bei jedem Pop, nur beim Tod oder beides", dev.pvputils.fx.NeonRings.MODES, () -> c().ringMode, v -> c().ringMode = v));
         fx.add(new Setting.Button("Ring testen", "Zeigt die Ringe vor dir", "Abspielen", true, dev.pvputils.fx.NeonRings::preview));
+        fx.add(new Setting.Cycle("Wann", "Nur Mace-Pops, jeder Pop, Tod …", modes, () -> c().ringMode, v -> c().ringMode = v));
+        fx.add(new Setting.Cycle("Bei wem", "Gegner, alle, nur du oder Pops, die du machst", who, () -> c().ringWho, v -> c().ringWho = v));
         fx.add(new Setting.ColorPick("Farbe", "Farbe der Ringe", () -> c().ringColor, v -> c().ringColor = v & 0xFFFFFF));
+        fx.add(new Setting.Toggle("Farbverlauf", "Von Farbe 1 zu Farbe 2 rund um den Ring", () -> c().ringGradient, v -> c().ringGradient = v));
+        fx.add(new Setting.ColorPick("Farbe 2", "Zweite Farbe für den Verlauf", () -> c().ringColor2, v -> c().ringColor2 = v & 0xFFFFFF));
         fx.add(new Setting.Toggle("Regenbogen", "Ringe in allen Farben", () -> c().ringRainbow, v -> c().ringRainbow = v));
+        fx.add(new Setting.Cycle("Muster", "Durchgehend, gestrichelt, gepunktet, doppelt", dev.pvputils.fx.NeonRings.PATTERNS, () -> c().ringPattern, v -> c().ringPattern = v));
+        fx.add(new Setting.Slider("Drehen", "Muster und Farben drehen sich", -30, 30, () -> c().ringSpin, v -> c().ringSpin = v, v -> String.format("%.1f/s", v / 10f)));
         fx.add(new Setting.Toggle("Leuchten", "Weicher Schein um die Ringe", () -> c().ringGlow, v -> c().ringGlow = v));
+        fx.add(new Setting.Slider("Schein-Größe", "Wie weit der Schein reicht", 0, 80, () -> c().ringGlowSize, v -> c().ringGlowSize = v, v -> String.format("%.2f", v / 100f)));
+        fx.add(new Setting.Slider("Dicke", "Dicke vom Ring", 2, 40, () -> c().ringThickness, v -> c().ringThickness = v, v -> String.format("%.2f", v / 100f)));
+        fx.add(new Setting.Slider("Deckkraft", "Wie kräftig die Ringe sind", 10, 100, () -> c().ringOpacity, v -> c().ringOpacity = v, v -> v + " %"));
+        fx.add(new Setting.Toggle("Ausblenden", "Ringe werden beim Wachsen durchsichtiger", () -> c().ringFade, v -> c().ringFade = v));
         fx.add(new Setting.Slider("Kreise", "Wie viele Ringe nacheinander", 1, 5, () -> c().ringCount, v -> c().ringCount = v, String::valueOf));
         fx.add(new Setting.Slider("Abstand", "Zeit zwischen den Ringen", 0, 200, () -> c().ringSpacing, v -> c().ringSpacing = v, v -> String.format("%.2f s", v / 100f)));
         fx.add(new Setting.Slider("Tempo", "Wie schnell die Ringe wachsen", 5, 50, () -> c().ringSpeed, v -> c().ringSpeed = v, v -> String.format("%.1fx", v / 10f)));
@@ -283,14 +295,22 @@ public class MainMenuScreen extends Screen {
         fx.add(new Setting.Slider("Höhe", "Höhe über dem Boden", -20, 40, () -> c().ringHeight, v -> c().ringHeight = v, v -> String.format("%.1f", v / 10f)));
         fx.add(new Setting.Slider("Höhen-Abstand", "Jeder weitere Ring etwas höher", 0, 20, () -> c().ringGap, v -> c().ringGap = v, v -> String.format("%.1f", v / 10f)));
         fx.add(new Setting.Slider("Steigen", "Ringe steigen nach oben (pro Sekunde)", 0, 30, () -> c().ringRise, v -> c().ringRise = v, v -> String.format("%.1f/s", v / 10f)));
-        fx.add(new Setting.Header("Items in der Hand"));
+
+        fx.add(new Setting.Header("Hand-Items"));
         fx.add(new Setting.Slider("Haupthand-Größe", "Item in der rechten/Haupthand", 30, 200, () -> c().handMainScale, v -> c().handMainScale = v, v -> v + " %"));
         fx.add(new Setting.Slider("Offhand-Größe", "Item in der Offhand (z.B. Totem)", 30, 200, () -> c().handOffScale, v -> c().handOffScale = v, v -> v + " %"));
         fx.add(new Setting.Slider("Seitlich", "Nach außen / innen schieben", -100, 100, () -> c().handX, v -> c().handX = v, v -> String.valueOf(v)));
         fx.add(new Setting.Slider("Höhe", "Nach oben / unten schieben", -100, 100, () -> c().handY, v -> c().handY = v, v -> String.valueOf(v)));
         fx.add(new Setting.Slider("Abstand", "Näher / weiter weg", -100, 100, () -> c().handZ, v -> c().handZ = v, v -> String.valueOf(v)));
-        fx.add(new Setting.Header("Gedroppte Items"));
-        fx.add(new Setting.Slider("Größe", "Items auf dem Boden", 25, 400, () -> c().droppedScale, v -> c().droppedScale = v, v -> v + " %"));
+
+        fx.add(new Setting.Header("Boden-Items"));
+        fx.add(new Setting.Button("Items wählen", "Welche Items eine eigene Größe bekommen", "Items wählen…", true,
+                () -> client.setScreen(new InvseeItemsScreen(this, 2))));
+        fx.add(new Setting.Slider("Alle anderen Items", "Größe für Items, die nicht in der Liste sind", 25, 400, () -> c().droppedScale, v -> c().droppedScale = v, v -> v + " %"));
+        for (String key : new ArrayList<>(c().droppedItems)) {
+            String nm = dev.pvputils.util.ItemKeys.name(dev.pvputils.util.ItemKeys.stackFor(key)).getString();
+            fx.add(new Setting.Slider(nm, "Größe auf dem Boden", 25, 400, () -> c().droppedSizes.getOrDefault(key, 150), v -> c().droppedSizes.put(key, v), v -> v + " %"));
+        }
         tabs.add(fx);
 
         // ---------------- HUD
@@ -322,7 +342,7 @@ public class MainMenuScreen extends Screen {
         gen.add(new Setting.Toggle("Meldung", "Kurzer Hinweis über der Hotbar", () -> c().roundMessage, v -> c().roundMessage = v));
         gen.add(new Setting.Button("Jetzt zurücksetzen", "Auch per Taste (unter Steuerung)", "Leeren", false, () -> dev.pvputils.round.RoundReset.reset("Menü")));
 
-        gen.add(new Setting.Header("Einstellungen teilen"));
+        gen.add(new Setting.Header("Teilen"));
         gen.add(new Setting.Button("Code kopieren", "Alle Einstellungen in die Zwischenablage", "Kopieren", true, dev.pvputils.share.ShareCode::copyToClipboard));
         gen.add(new Setting.Button("Code einfügen", "Code von einem Freund übernehmen", "Einfügen", false, dev.pvputils.share.ShareCode::pasteFromClipboard));
         gen.add(new Setting.Button("Rückgängig", "Einstellungen vor dem Einfügen zurückholen", "Zurück", false, dev.pvputils.share.ShareCode::undo));
@@ -424,10 +444,59 @@ public class MainMenuScreen extends Screen {
         int prevW = showPreview ? Math.max(120, Math.min(160, ww / 4)) : 0;
         prevX = wx + ww - prevW;
         listX = wx + side + 18;
-        listY = wy + 50;
+        listY = baseListY = wy + 50;
         listW = prevX - listX - 18;
-        listH = wh - 50 - 10;
+        listH = baseListH = wh - 50 - 10;
+        build(); // neu aufbauen, z.B. nach der Item-Auswahl für Boden-Items
     }
+
+    // ---------- Unterseiten: Module mit mehreren Bereichen bekommen oben Reiter
+    private static final int[] SUB = new int[16];
+    private int baseListY, baseListH;
+
+    private List<String> groups(int t) {
+        List<String> g = new ArrayList<>();
+        for (Setting st : tabs.get(t)) if (st instanceof Setting.Header) g.add(st.label);
+        return g;
+    }
+
+    private boolean subActive() { return search.isBlank() && groups(tab).size() >= 2; }
+
+    private int subIndex() { return Math.max(0, Math.min(SUB[tab], groups(tab).size() - 1)); }
+
+    /** Was in der Liste angezeigt wird: Suche, nur die gewählte Unterseite oder alles. */
+    private List<Setting> visible() {
+        if (!subActive()) return current();
+        int want = subIndex(), g = -1;
+        List<Setting> out = new ArrayList<>();
+        for (Setting st : tabs.get(tab)) {
+            if (st instanceof Setting.Header) { g++; continue; }
+            if (g == -1 || g == want) out.add(st);
+        }
+        return out;
+    }
+
+    /** Position der Reiter: {x, y, Breite}, bei wenig Platz in mehreren Reihen. */
+    private List<int[]> pills() {
+        List<int[]> out = new ArrayList<>();
+        int x0 = listX - 8, maxX = listX + listW + 8, x = x0, y = baseListY;
+        for (String g : groups(tab)) {
+            int w = textRenderer.getWidth(g) + 16;
+            if (x + w > maxX && x > x0) { x = x0; y += 20; }
+            out.add(new int[]{x, y, w});
+            x += w + 4;
+        }
+        return out;
+    }
+
+    private int subBarH() {
+        if (!subActive()) return 0;
+        List<int[]> p = pills();
+        return p.get(p.size() - 1)[1] - baseListY + 16 + 8;
+    }
+
+    /** Für den automatischen Test: Unterseite wählen. */
+    public void testSelectSub(int i) { SUB[tab] = i; scroll = 0; }
 
     private List<Setting> current() {
         if (search.isBlank()) return tabs.get(tab);
@@ -456,7 +525,7 @@ public class MainMenuScreen extends Screen {
 
     private void layout() {
         lay.clear(); cards.clear();
-        List<Setting> l = current();
+        List<Setting> l = visible();
         int y = 0, start = -1;
         for (int i = 0; i < l.size(); i++) {
             Setting st = l.get(i);
@@ -645,6 +714,21 @@ public class MainMenuScreen extends Screen {
         Ui.button(ctx, textRenderer, bb[0], bb[2], bb[4], 18, rl, Ui.in(mx, my, bb[0], bb[2], bb[4], 18), false);
         Ui.button(ctx, textRenderer, bb[1], bb[2], bb[4], 18, "Fertig", Ui.in(mx, my, bb[1], bb[2], bb[4], 18), true);
 
+        // ---------- Unterseiten-Reiter
+        int sbh = subBarH();
+        listY = baseListY + sbh; listH = baseListH - sbh;
+        if (sbh > 0) {
+            List<String> gs = groups(tab);
+            List<int[]> ps = pills();
+            for (int i = 0; i < ps.size(); i++) {
+                int[] p = ps.get(i);
+                boolean sel = i == subIndex(), hov = Ui.in(mx, my, p[0], p[1], p[2], 16);
+                if (sel) Ui.roundHi(ctx, p[0], p[1], p[2], 16, 8, Ui.accent());
+                else Ui.box(ctx, p[0], p[1], p[2], 16, Ui.fieldBg(hov), Ui.fieldBorder(), 8);
+                ctx.drawText(textRenderer, gs.get(i), p[0] + 8, p[1] + 4, sel ? Ui.textOn(Ui.accent()) : Ui.TEXT, false);
+            }
+        }
+
         // ---------- Einstellungen (Karte, scrollbar)
         double maxScroll = Math.max(0, contentHeight() - listH);
         scroll = Math.max(0, Math.min(maxScroll, scroll));
@@ -810,14 +894,20 @@ public class MainMenuScreen extends Screen {
                 ctx.drawText(textRenderer, "Verschieben geht.", x, ty + 22, Ui.TEXT, false);
             }
             case "Effekte" -> {
+                int fsub = subIndex();
+                if (fsub == 0) {
                 Ui.box(ctx, x, y, w, 44, style() == 1 ? 0x99FFFFFF : 0x40000000, Ui.fieldBorder(), 8);
                 ItemStack rocket = new ItemStack(Items.FIREWORK_ROCKET);
                 ctx.drawItem(rocket, x + 6, y + 6);
                 ctx.drawText(textRenderer, "Pop-Effekt", x + 26, y + 6, Ui.MUTED, false);
                 ctx.drawText(textRenderer, cfg.popFxEnabled ? dev.pvputils.fx.PopEffects.NAMES[cfg.popFxStyle] : "Aus", x + 26, y + 17, Ui.TEXT, false);
-                ctx.drawText(textRenderer, "bei: " + dev.pvputils.fx.PopEffects.WHO[cfg.popFxWho], x + 6, y + 31, Ui.MUTED, false);
+                ctx.drawText(textRenderer, dev.pvputils.fx.PopEvents.MODES[cfg.popFxMode], x + 6, y + 31, Ui.MUTED, false);
+                ctx.drawText(textRenderer, "„Abspielen“ zeigt den", x, y + 54, Ui.TEXT, false);
+                ctx.drawText(textRenderer, "Effekt direkt vor dir.", x, y + 65, Ui.TEXT, false);
+                ctx.drawText(textRenderer, "Bei wem: " + dev.pvputils.fx.PopEvents.WHO[cfg.popFxWho], x, y + 84, Ui.MUTED, false);
+                } else if (fsub == 1) {
                 // Ring-Vorschau: kleine Szene mit Himmel, Wiese und Totem, Ringe laufen in Schleife
-                int sy0 = y + 52, sh0 = 70;
+                int sy0 = y, sh0 = 80;
                 Ui.roundHi(ctx, x, sy0, w, sh0, 6, 0xFF6F9FE0);
                 Ui.roundHi(ctx, x, sy0 + sh0 / 2f, w, sh0 / 2f, 6, 0xFF4E8A34, 4 | 8);
                 ctx.drawText(textRenderer, "Vorschau", x + 4, sy0 + 3, 0xCCFFFFFF, false);
@@ -832,6 +922,7 @@ public class MainMenuScreen extends Screen {
                         float rx = st[0] * px, ry = rx * 0.32f, yy = cy0 - st[1] * px * 0.8f;
                         int dots = 40;
                         for (int d = 0; d < dots; d++) {
+                            if (!dev.pvputils.fx.NeonRings.visible(cfg, d / (float) dots, tt)) continue;
                             double an = d * Math.PI * 2 / dots;
                             int col = dev.pvputils.fx.NeonRings.color(cfg, d / (float) dots, tt);
                             int a = Math.round(255 * st[2]);
@@ -843,10 +934,23 @@ public class MainMenuScreen extends Screen {
                 }
                 Ui.scaled(ctx, Math.round(cx0 - 6), Math.round(cy0 - 16), 0.75f, () -> ctx.drawItem(new ItemStack(Items.TOTEM_OF_UNDYING), 0, 0));
                 int ty = sy0 + sh0 + 8;
-                ctx.drawText(textRenderer, "„Abspielen“ zeigt den", x, ty, Ui.TEXT, false);
-                ctx.drawText(textRenderer, "Effekt direkt vor dir.", x, ty + 11, Ui.TEXT, false);
-                ctx.drawText(textRenderer, "Hand: " + cfg.handMainScale + " % / " + cfg.handOffScale + " %", x, ty + 30, Ui.MUTED, false);
-                ctx.drawText(textRenderer, "Boden-Items: " + cfg.droppedScale + " %", x, ty + 41, Ui.MUTED, false);
+                ctx.drawText(textRenderer, dev.pvputils.fx.PopEvents.MODES[cfg.ringMode], x, ty, Ui.TEXT, false);
+                ctx.drawText(textRenderer, "Bei wem: " + dev.pvputils.fx.PopEvents.WHO[cfg.ringWho], x, ty + 11, Ui.MUTED, false);
+                } else if (fsub == 2) {
+                    ctx.drawText(textRenderer, "Haupthand: " + cfg.handMainScale + " %", x, y, Ui.TEXT, false);
+                    ctx.drawText(textRenderer, "Offhand: " + cfg.handOffScale + " %", x, y + 11, Ui.TEXT, false);
+                    ctx.drawText(textRenderer, "Schließ das Menü, um", x, y + 30, Ui.MUTED, false);
+                    ctx.drawText(textRenderer, "es in der Hand zu sehen.", x, y + 41, Ui.MUTED, false);
+                } else {
+                    ctx.drawText(textRenderer, "Alle anderen: " + cfg.droppedScale + " %", x, y, Ui.TEXT, false);
+                    int iy = y + 16;
+                    for (int i = 0; i < Math.min(cfg.droppedItems.size(), 8); i++) {
+                        String key = cfg.droppedItems.get(i);
+                        ctx.drawItem(dev.pvputils.util.ItemKeys.stackFor(key), x, iy + i * 18);
+                        ctx.drawText(textRenderer, cfg.droppedSizes.getOrDefault(key, 150) + " %", x + 20, iy + i * 18 + 5, Ui.TEXT, false);
+                    }
+                    if (cfg.droppedItems.isEmpty()) ctx.drawText(textRenderer, "Noch keine Items gewählt", x, iy + 4, Ui.MUTED, false);
+                }
             }
             case "HUD" -> {
                 Ui.box(ctx, x, y, w, 80, 0xFF24331F, 0x17FFFFFF, 8);
@@ -959,6 +1063,14 @@ public class MainMenuScreen extends Screen {
         }
         if (Ui.in(mx, my, b[1], b[2], b[4], 18)) { close(); return true; }
         confirmTabReset = false;
+        // Unterseiten-Reiter
+        if (subActive()) {
+            List<int[]> ps = pills();
+            for (int i = 0; i < ps.size(); i++) {
+                int[] p = ps.get(i);
+                if (Ui.in(mx, my, p[0], p[1], p[2], 16)) { SUB[tab] = i; scroll = 0; return true; }
+            }
+        }
         // Einstellungen
         unfocusAll();
         if (Ui.in(mx, my, listX - 8, listY, listW + 16, listH)) {
@@ -1005,7 +1117,7 @@ public class MainMenuScreen extends Screen {
             return true;
         }
         if (input.hasCtrlOrCmd() && input.key() == 70) { searchFocused = true; return true; } // Strg+F
-        for (Setting s : current()) {
+        for (Setting s : visible()) {
             if (s.key(input.key(), input.hasCtrlOrCmd())) { ModConfig.save(); return true; }
         }
         return super.keyPressed(input);
@@ -1015,7 +1127,7 @@ public class MainMenuScreen extends Screen {
     public boolean charTyped(CharInput input) {
         String s = Character.toString(input.codepoint());
         if (searchFocused) { if (search.length() < 30) { search += s; scroll = 0; } return true; }
-        for (Setting st : current()) if (st.chr(s)) { ModConfig.save(); return true; }
+        for (Setting st : visible()) if (st.chr(s)) { ModConfig.save(); return true; }
         return super.charTyped(input);
     }
 

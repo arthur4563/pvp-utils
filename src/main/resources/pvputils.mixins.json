@@ -14,6 +14,7 @@
     "HandledScreenMixin",
     "HeldItemRendererMixin",
     "ItemEntityRendererMixin",
+    "ItemEntityRenderStateMixin",
     "ItemModelManagerMixin",
     "ItemRenderStateMixin",
     "ItemRendererMixin",

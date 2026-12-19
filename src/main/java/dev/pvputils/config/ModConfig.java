@@ -96,16 +96,32 @@ public final class ModConfig {
     public boolean popFxEnabled = true;
     /** Index in PopEffects.NAMES (0 = Blitz) */
     public int popFxStyle = 0;
-    /** 0 Gegner, 1 Alle, 2 Nur ich */
+    /** 0 Gegner, 1 Alle, 2 Nur ich, 3 Von mir verursacht (siehe PopEvents.WHO) */
     public int popFxWho = 0;
+    /** Wann (siehe PopEvents.MODES), 3 = Pop und Tod */
+    public int popFxMode = 3;
+    /** Höhe vom Effekt in 1/10 Blöcken */
+    public int popFxHeight = 0;
     public boolean popFxDeath = true;
     public boolean popFxSound = true;
     public int popFxVolume = 70;
     public int popFxAmount = 100;
     /** Neon-Ringe beim Pop */
     public boolean ringEnabled = true;
-    /** 0 jeder Pop, 1 nur Tod, 2 Pop und Tod */
-    public int ringMode = 0;
+    /** Wann (siehe PopEvents.MODES), 1 = nur Mace-Pops */
+    public int ringMode = 1;
+    /** Bei wem (siehe PopEvents.WHO) */
+    public int ringWho = 0;
+    /** Dicke vom Ring in 1/100 Blöcken, Größe vom Schein in 1/100 Blöcken */
+    public int ringThickness = 7, ringGlowSize = 25;
+    /** 0 Durchgehend, 1 Gestrichelt, 2 Gepunktet, 3 Doppelt */
+    public int ringPattern = 0;
+    /** Drehen in 1/10 Umdrehungen pro Sekunde */
+    public int ringSpin = 0;
+    public int ringOpacity = 100;
+    public boolean ringGradient = false;
+    public int ringColor2 = 0xEC4899;
+    public boolean ringFade = true;
     public int ringColor = 0xC4B5FD;
     public boolean ringRainbow = false;
     public boolean ringGlow = true;
@@ -125,8 +141,11 @@ public final class ModConfig {
     public int handMainScale = 100;
     public int handOffScale = 100;
     public int handX = 0, handY = 0, handZ = 0;
-    /** Größe gedroppter Items, in % */
+    /** Größe gedroppter Items, in % (für alle Items, die nicht in der Liste sind) */
     public int droppedScale = 100;
+    /** Ausgewählte Items mit eigener Größe */
+    public List<String> droppedItems = new ArrayList<>();
+    public java.util.Map<String, Integer> droppedSizes = new java.util.LinkedHashMap<>();
 
     // ---------- Item Lock ----------
     public boolean lockEnabled = true;
@@ -312,14 +331,24 @@ public final class ModConfig {
         lockMaterial = Math.floorMod(lockMaterial, dev.pvputils.lock.ItemLock.MATERIALS.length);
         lockCorner = Math.floorMod(lockCorner, 4);
         popFxStyle = Math.floorMod(popFxStyle, dev.pvputils.fx.PopEffects.NAMES.length);
-        popFxWho = Math.floorMod(popFxWho, 3);
         popFxVolume = Math.max(0, Math.min(100, popFxVolume));
         popFxAmount = Math.max(25, Math.min(300, popFxAmount));
         handMainScale = Math.max(30, Math.min(200, handMainScale));
         handOffScale = Math.max(30, Math.min(200, handOffScale));
         handX = Math.max(-100, Math.min(100, handX)); handY = Math.max(-100, Math.min(100, handY)); handZ = Math.max(-100, Math.min(100, handZ));
         droppedScale = Math.max(25, Math.min(400, droppedScale));
-        ringMode = Math.floorMod(ringMode, 3);
+        ringMode = Math.floorMod(ringMode, dev.pvputils.fx.PopEvents.MODES.length);
+        ringWho = Math.floorMod(ringWho, dev.pvputils.fx.PopEvents.WHO.length);
+        popFxMode = Math.floorMod(popFxMode, dev.pvputils.fx.PopEvents.MODES.length);
+        popFxWho = Math.floorMod(popFxWho, dev.pvputils.fx.PopEvents.WHO.length);
+        popFxHeight = Math.max(-10, Math.min(30, popFxHeight));
+        ringThickness = Math.max(2, Math.min(40, ringThickness));
+        ringGlowSize = Math.max(0, Math.min(80, ringGlowSize));
+        ringPattern = Math.floorMod(ringPattern, dev.pvputils.fx.NeonRings.PATTERNS.length);
+        ringSpin = Math.max(-30, Math.min(30, ringSpin));
+        ringOpacity = Math.max(10, Math.min(100, ringOpacity));
+        if (droppedItems == null) droppedItems = new ArrayList<>();
+        if (droppedSizes == null) droppedSizes = new java.util.LinkedHashMap<>();
         ringCount = Math.max(1, Math.min(5, ringCount));
         ringSpacing = Math.max(0, Math.min(200, ringSpacing));
         ringSpeed = Math.max(5, Math.min(50, ringSpeed));
@@ -366,5 +395,7 @@ public final class ModConfig {
         }
         // Einmalig (Version 4): neuer Standard-Stil Milchglas hell
         if (configVersion < 4) { menuStyle = 1; configVersion = 4; }
+        // Einmalig (Version 5): Neon-Ringe nur bei Mace-Pops, "Auch beim Tod" -> Wann
+        if (configVersion < 5) { ringMode = 1; popFxMode = popFxDeath ? 3 : 0; configVersion = 5; }
     }
 }
