@@ -92,6 +92,42 @@ public final class ModConfig {
     public int invseeListY = -1;
     public Map<String, int[]> invseeSeparatePos = new HashMap<>();
 
+    // ---------- Effekte ----------
+    public boolean popFxEnabled = true;
+    /** Index in PopEffects.NAMES (0 = Blitz) */
+    public int popFxStyle = 0;
+    /** 0 Gegner, 1 Alle, 2 Nur ich */
+    public int popFxWho = 0;
+    public boolean popFxDeath = true;
+    public boolean popFxSound = true;
+    public int popFxVolume = 70;
+    public int popFxAmount = 100;
+    /** Neon-Ringe beim Pop */
+    public boolean ringEnabled = true;
+    /** 0 jeder Pop, 1 nur Tod, 2 Pop und Tod */
+    public int ringMode = 0;
+    public int ringColor = 0xC4B5FD;
+    public boolean ringRainbow = false;
+    public boolean ringGlow = true;
+    /** Anzahl Kreise 1–5 */
+    public int ringCount = 1;
+    /** Abstand zwischen den Kreisen in 1/100 s */
+    public int ringSpacing = 65;
+    /** Tempo in 1/10 (15 = 1.5x) */
+    public int ringSpeed = 15;
+    /** Dauer in 1/10 s */
+    public int ringDuration = 20;
+    /** Start- und Endgröße in 1/10 Blöcken */
+    public int ringStart = 3, ringMax = 22;
+    /** Höhe, Höhenabstand pro Kreis, Steigen pro Sekunde in 1/10 Blöcken */
+    public int ringHeight = 0, ringGap = 0, ringRise = 0;
+    /** Größe der Items in der Hand (Ich-Perspektive), in % */
+    public int handMainScale = 100;
+    public int handOffScale = 100;
+    public int handX = 0, handY = 0, handZ = 0;
+    /** Größe gedroppter Items, in % */
+    public int droppedScale = 100;
+
     // ---------- Item Lock ----------
     public boolean lockEnabled = true;
     /** Gesperrte Item-Typen, z.B. "minecraft:elytra". */
@@ -275,6 +311,24 @@ public final class ModConfig {
         lockStyle = Math.floorMod(lockStyle, dev.pvputils.lock.ItemLock.STYLES.length);
         lockMaterial = Math.floorMod(lockMaterial, dev.pvputils.lock.ItemLock.MATERIALS.length);
         lockCorner = Math.floorMod(lockCorner, 4);
+        popFxStyle = Math.floorMod(popFxStyle, dev.pvputils.fx.PopEffects.NAMES.length);
+        popFxWho = Math.floorMod(popFxWho, 3);
+        popFxVolume = Math.max(0, Math.min(100, popFxVolume));
+        popFxAmount = Math.max(25, Math.min(300, popFxAmount));
+        handMainScale = Math.max(30, Math.min(200, handMainScale));
+        handOffScale = Math.max(30, Math.min(200, handOffScale));
+        handX = Math.max(-100, Math.min(100, handX)); handY = Math.max(-100, Math.min(100, handY)); handZ = Math.max(-100, Math.min(100, handZ));
+        droppedScale = Math.max(25, Math.min(400, droppedScale));
+        ringMode = Math.floorMod(ringMode, 3);
+        ringCount = Math.max(1, Math.min(5, ringCount));
+        ringSpacing = Math.max(0, Math.min(200, ringSpacing));
+        ringSpeed = Math.max(5, Math.min(50, ringSpeed));
+        ringDuration = Math.max(5, Math.min(60, ringDuration));
+        ringStart = Math.max(0, Math.min(30, ringStart));
+        ringMax = Math.max(5, Math.min(80, ringMax));
+        ringHeight = Math.max(-20, Math.min(40, ringHeight));
+        ringGap = Math.max(0, Math.min(20, ringGap));
+        ringRise = Math.max(0, Math.min(30, ringRise));
         if (invseeSeparatePos == null) invseeSeparatePos = new HashMap<>();
         if (totemItemId == null) totemItemId = "";
         if (warnText == null) warnText = "KEIN TOTEM!";

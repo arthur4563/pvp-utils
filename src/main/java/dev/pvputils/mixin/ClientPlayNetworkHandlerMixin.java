@@ -22,8 +22,8 @@ public abstract class ClientPlayNetworkHandlerMixin {
         Entity entity = packet.getEntity(this.world);
         if (entity == null) return;
         byte status = packet.getStatus();
-        if (status == 35) TotemPopTracker.onTotemSignal(entity);
-        else if (status == 3) { TotemPopTracker.onDeath(entity); dev.pvputils.egap.EGapTracker.onDeath(entity); }
+        if (status == 35) { TotemPopTracker.onTotemSignal(entity); if (entity instanceof net.minecraft.entity.player.PlayerEntity p) { dev.pvputils.fx.PopEffects.onPop(p); dev.pvputils.fx.NeonRings.onPop(p); } }
+        else if (status == 3) { TotemPopTracker.onDeath(entity); dev.pvputils.fx.PopEffects.onDeath(entity); dev.pvputils.fx.NeonRings.onDeath(entity); dev.pvputils.egap.EGapTracker.onDeath(entity); }
     }
 
     @Inject(method = "sendChatCommand", at = @At("HEAD"))

@@ -31,17 +31,18 @@ import java.util.UUID;
 /** Hauptmenü "Seitenleiste": Module links, Einstellungen in der Mitte, Live-Vorschau rechts. */
 public class MainMenuScreen extends Screen {
     private static int lastTab = 0;
-    private static final String[] TABS = {"Blast", "Totem Pops", "Warnungen", "Gegner", "InvSee", "Item Lock", "HUD", "Allgemein"};
-    private static final String[] TITLES = {"Blast Checker", "Totem Pops", "Warnungen", "Gegner", "InvSee", "Item Lock", "HUD", "Allgemein"};
+    private static final String[] TABS = {"Blast", "Totem Pops", "Warnungen", "Gegner", "InvSee", "Item Lock", "Effekte", "HUD", "Allgemein"};
+    private static final String[] TITLES = {"Blast Checker", "Totem Pops", "Warnungen", "Gegner", "InvSee", "Item Lock", "Effekte", "HUD", "Allgemein"};
     private static final String[] DESCS = {
             "Färbt Rüstung mit Explosionsschutz ein", "Zählt Pops – auch mit dem Server-Totem",
             "Kein Totem, Rüstung fast kaputt", "Effekte über dem Kopf und E-Gaps",
             "Zeigt bei /invsee, was der Gegner hat", "Gesperrte Items kann man nicht droppen",
+            "Pop-Effekte und Item-Größen",
             "Listen und Anzeigen verschieben", "Updates, Tasten und Konfig"};
     private static final Item[] ICONS = {Items.NETHERITE_CHESTPLATE, Items.TOTEM_OF_UNDYING, Items.BELL, Items.SKELETON_SKULL,
-            Items.ENDER_EYE, Items.TRIPWIRE_HOOK, Items.FILLED_MAP, Items.COMPARATOR};
+            Items.ENDER_EYE, Items.TRIPWIRE_HOOK, Items.FIREWORK_ROCKET, Items.FILLED_MAP, Items.COMPARATOR};
     /** Welche Konfig-Felder "Zurücksetzen" pro Modul auf Standard setzt (Feldname beginnt mit …). */
-    private static final String[][] RESET_PREFIX = {{"blast"}, {"totem"}, {"warn", "armorWarn"}, {"eff", "egap"}, {"invsee"}, {"lock"},
+    private static final String[][] RESET_PREFIX = {{"blast"}, {"totem"}, {"warn", "armorWarn"}, {"eff", "egap"}, {"invsee"}, {"lock"}, {"popFx", "hand", "dropped", "ring"},
             {"hud", "totemHud", "effHud", "egapHud"}, {"update", "accentColor", "round", "menu", "moduleColors", "smoothFont", "darkGlass"}};
     /** Höhe einer Zeile in der Seitenleiste (bei wenig Höhe etwas kleiner). */
     private int NAV_H = 18;
@@ -50,7 +51,9 @@ public class MainMenuScreen extends Screen {
     /** Vorschau-Spalte rechts; fällt bei wenig Platz weg, die Seitenleiste bleibt dann voll (A2). */
     private boolean showPreview = true;
     /** Eigene Farbe pro Modul (einstellbar unter Allgemein → Farben). */
-    private int moduleColor(int i) { return c().moduleColors.get(i) & 0xFFFFFF; }
+    /** Farb-Platz pro Tab (Effekte hat keinen eigenen und nimmt Lila). */
+    private static final int[] COLOR_SLOT = {0, 1, 2, 3, 4, 5, -1, 6, 7};
+    private int moduleColor(int i) { int k = COLOR_SLOT[i]; return k < 0 ? ModConfig.LILA : c().moduleColors.get(k) & 0xFFFFFF; }
     /** Breite der Seitenleiste: 118 normal, 30 kompakt (nur Icons) bei wenig Platz. */
     private int side = 118, navY = 58;
     private boolean compact() { return side < 60; }
@@ -253,6 +256,43 @@ public class MainMenuScreen extends Screen {
         lock.add(new Setting.Button("Alle entsperren", "Liste komplett leeren", "Leeren", false, () -> { c().lockedItems.clear(); ModConfig.save(); }));
         tabs.add(lock);
 
+        // ---------------- Effekte
+        List<Setting> fx = new ArrayList<>();
+        fx.add(new Setting.Header("Pop-Effekte"));
+        fx.add(new Setting.Toggle("Pop-Effekt", "Effekt, wenn jemand ein Totem poppt (nur bei dir sichtbar)", () -> c().popFxEnabled, v -> c().popFxEnabled = v));
+        fx.add(new Setting.Cycle("Effekt", "Blitz, Explosion, Feuerwerk, Herzen …", dev.pvputils.fx.PopEffects.NAMES, () -> c().popFxStyle, v -> c().popFxStyle = v));
+        fx.add(new Setting.Button("Testen", "Zeigt den Effekt vor dir", "Abspielen", true, dev.pvputils.fx.PopEffects::preview));
+        fx.add(new Setting.Cycle("Bei wem", "Gegner, alle oder nur bei dir selbst", dev.pvputils.fx.PopEffects.WHO, () -> c().popFxWho, v -> c().popFxWho = v));
+        fx.add(new Setting.Toggle("Auch beim Tod", "Stärkerer Effekt, wenn jemand stirbt", () -> c().popFxDeath, v -> c().popFxDeath = v));
+        fx.add(new Setting.Slider("Menge", "Wie viele Partikel", 25, 300, () -> c().popFxAmount, v -> c().popFxAmount = v, v -> v + " %"));
+        fx.add(new Setting.Toggle("Ton", "Passender Ton zum Effekt", () -> c().popFxSound, v -> c().popFxSound = v));
+        fx.add(new Setting.Slider("Lautstärke", "Lautstärke vom Effekt-Ton", 0, 100, () -> c().popFxVolume, v -> c().popFxVolume = v, v -> v + " %"));
+        fx.add(new Setting.Header("Neon-Ringe"));
+        fx.add(new Setting.Toggle("Neon-Ringe", "Leuchtende Kreise breiten sich um den Spieler aus", () -> c().ringEnabled, v -> c().ringEnabled = v));
+        fx.add(new Setting.Cycle("Wann", "Bei jedem Pop, nur beim Tod oder beides", dev.pvputils.fx.NeonRings.MODES, () -> c().ringMode, v -> c().ringMode = v));
+        fx.add(new Setting.Button("Ring testen", "Zeigt die Ringe vor dir", "Abspielen", true, dev.pvputils.fx.NeonRings::preview));
+        fx.add(new Setting.ColorPick("Farbe", "Farbe der Ringe", () -> c().ringColor, v -> c().ringColor = v & 0xFFFFFF));
+        fx.add(new Setting.Toggle("Regenbogen", "Ringe in allen Farben", () -> c().ringRainbow, v -> c().ringRainbow = v));
+        fx.add(new Setting.Toggle("Leuchten", "Weicher Schein um die Ringe", () -> c().ringGlow, v -> c().ringGlow = v));
+        fx.add(new Setting.Slider("Kreise", "Wie viele Ringe nacheinander", 1, 5, () -> c().ringCount, v -> c().ringCount = v, String::valueOf));
+        fx.add(new Setting.Slider("Abstand", "Zeit zwischen den Ringen", 0, 200, () -> c().ringSpacing, v -> c().ringSpacing = v, v -> String.format("%.2f s", v / 100f)));
+        fx.add(new Setting.Slider("Tempo", "Wie schnell die Ringe wachsen", 5, 50, () -> c().ringSpeed, v -> c().ringSpeed = v, v -> String.format("%.1fx", v / 10f)));
+        fx.add(new Setting.Slider("Dauer", "Wie lange ein Ring sichtbar ist", 5, 60, () -> c().ringDuration, v -> c().ringDuration = v, v -> String.format("%.1f s", v / 10f)));
+        fx.add(new Setting.Slider("Startgröße", "Radius am Anfang", 0, 30, () -> c().ringStart, v -> c().ringStart = v, v -> String.format("%.1f", v / 10f)));
+        fx.add(new Setting.Slider("Endgröße", "Radius am Ende", 5, 80, () -> c().ringMax, v -> c().ringMax = v, v -> String.format("%.1f", v / 10f)));
+        fx.add(new Setting.Slider("Höhe", "Höhe über dem Boden", -20, 40, () -> c().ringHeight, v -> c().ringHeight = v, v -> String.format("%.1f", v / 10f)));
+        fx.add(new Setting.Slider("Höhen-Abstand", "Jeder weitere Ring etwas höher", 0, 20, () -> c().ringGap, v -> c().ringGap = v, v -> String.format("%.1f", v / 10f)));
+        fx.add(new Setting.Slider("Steigen", "Ringe steigen nach oben (pro Sekunde)", 0, 30, () -> c().ringRise, v -> c().ringRise = v, v -> String.format("%.1f/s", v / 10f)));
+        fx.add(new Setting.Header("Items in der Hand"));
+        fx.add(new Setting.Slider("Haupthand-Größe", "Item in der rechten/Haupthand", 30, 200, () -> c().handMainScale, v -> c().handMainScale = v, v -> v + " %"));
+        fx.add(new Setting.Slider("Offhand-Größe", "Item in der Offhand (z.B. Totem)", 30, 200, () -> c().handOffScale, v -> c().handOffScale = v, v -> v + " %"));
+        fx.add(new Setting.Slider("Seitlich", "Nach außen / innen schieben", -100, 100, () -> c().handX, v -> c().handX = v, v -> String.valueOf(v)));
+        fx.add(new Setting.Slider("Höhe", "Nach oben / unten schieben", -100, 100, () -> c().handY, v -> c().handY = v, v -> String.valueOf(v)));
+        fx.add(new Setting.Slider("Abstand", "Näher / weiter weg", -100, 100, () -> c().handZ, v -> c().handZ = v, v -> String.valueOf(v)));
+        fx.add(new Setting.Header("Gedroppte Items"));
+        fx.add(new Setting.Slider("Größe", "Items auf dem Boden", 25, 400, () -> c().droppedScale, v -> c().droppedScale = v, v -> v + " %"));
+        tabs.add(fx);
+
         // ---------------- HUD
         List<Setting> hud = new ArrayList<>();
         hud.add(new Setting.Button("HUD-Editor", "Listen verschieben und größer/kleiner machen", "Öffnen", true, () -> client.setScreen(new HudEditorScreen(this))));
@@ -336,6 +376,7 @@ public class MainMenuScreen extends Screen {
         master(() -> c().effEnabled || c().egapEnabled, v -> { c().effEnabled = v; c().egapEnabled = v; });
         master(() -> c().invseeSummary, v -> c().invseeSummary = v);
         master(() -> c().lockEnabled, v -> c().lockEnabled = v);
+        master(() -> c().popFxEnabled, v -> c().popFxEnabled = v);
         master(null, null);
         master(null, null);
         for (List<Setting> l : tabs) l.removeIf(st -> st.label.equals("Modul aktiv"));
@@ -378,7 +419,7 @@ public class MainMenuScreen extends Screen {
         NAV_H = wh < 260 ? 16 : 18;
         iconScale = Ui.crisp(0.75f);
         int need = (int) Math.ceil(16 * iconScale) + 4;
-        if (navY + 8 * Math.max(NAV_H, need) > wh - 34) { iconScale = Ui.crispDown(0.75f); need = (int) Math.ceil(16 * iconScale) + 4; }
+        if (navY + TABS.length * Math.max(NAV_H, need) > wh - 34) { iconScale = Ui.crispDown(0.75f); need = (int) Math.ceil(16 * iconScale) + 4; }
         NAV_H = Math.max(NAV_H, need);
         int prevW = showPreview ? Math.max(120, Math.min(160, ww / 4)) : 0;
         prevX = wx + ww - prevW;
@@ -767,6 +808,45 @@ public class MainMenuScreen extends Screen {
                 ctx.drawText(textRenderer, "Gesperrt: kein Droppen,", x, ty, Ui.TEXT, false);
                 ctx.drawText(textRenderer, "egal welche Taste.", x, ty + 11, Ui.TEXT, false);
                 ctx.drawText(textRenderer, "Verschieben geht.", x, ty + 22, Ui.TEXT, false);
+            }
+            case "Effekte" -> {
+                Ui.box(ctx, x, y, w, 44, style() == 1 ? 0x99FFFFFF : 0x40000000, Ui.fieldBorder(), 8);
+                ItemStack rocket = new ItemStack(Items.FIREWORK_ROCKET);
+                ctx.drawItem(rocket, x + 6, y + 6);
+                ctx.drawText(textRenderer, "Pop-Effekt", x + 26, y + 6, Ui.MUTED, false);
+                ctx.drawText(textRenderer, cfg.popFxEnabled ? dev.pvputils.fx.PopEffects.NAMES[cfg.popFxStyle] : "Aus", x + 26, y + 17, Ui.TEXT, false);
+                ctx.drawText(textRenderer, "bei: " + dev.pvputils.fx.PopEffects.WHO[cfg.popFxWho], x + 6, y + 31, Ui.MUTED, false);
+                // Ring-Vorschau: kleine Szene mit Himmel, Wiese und Totem, Ringe laufen in Schleife
+                int sy0 = y + 52, sh0 = 70;
+                Ui.roundHi(ctx, x, sy0, w, sh0, 6, 0xFF6F9FE0);
+                Ui.roundHi(ctx, x, sy0 + sh0 / 2f, w, sh0 / 2f, 6, 0xFF4E8A34, 4 | 8);
+                ctx.drawText(textRenderer, "Vorschau", x + 4, sy0 + 3, 0xCCFFFFFF, false);
+                float cx0 = x + w / 2f, cy0 = sy0 + sh0 * 0.62f;
+                if (cfg.ringEnabled) {
+                    float loop = dev.pvputils.fx.NeonRings.totalSeconds(cfg) + 0.6f;
+                    float tt = (System.currentTimeMillis() % (long) (loop * 1000)) / 1000f;
+                    float px = (w / 2f - 4) / Math.max(2.4f, cfg.ringMax / 10f);
+                    for (int k = 0; k < cfg.ringCount; k++) {
+                        float[] st = dev.pvputils.fx.NeonRings.circle(cfg, k, tt);
+                        if (st == null) continue;
+                        float rx = st[0] * px, ry = rx * 0.32f, yy = cy0 - st[1] * px * 0.8f;
+                        int dots = 40;
+                        for (int d = 0; d < dots; d++) {
+                            double an = d * Math.PI * 2 / dots;
+                            int col = dev.pvputils.fx.NeonRings.color(cfg, d / (float) dots, tt);
+                            int a = Math.round(255 * st[2]);
+                            float ddx = cx0 + (float) Math.cos(an) * rx, ddy = yy + (float) Math.sin(an) * ry;
+                            if (cfg.ringGlow) Ui.roundHi(ctx, ddx - 1.5f, ddy - 1.5f, 3, 3, 1.5f, Ui.withAlpha(col, a / 4));
+                            Ui.roundHi(ctx, ddx - 0.75f, ddy - 0.75f, 1.5f, 1.5f, 0.75f, Ui.withAlpha(col, a));
+                        }
+                    }
+                }
+                Ui.scaled(ctx, Math.round(cx0 - 6), Math.round(cy0 - 16), 0.75f, () -> ctx.drawItem(new ItemStack(Items.TOTEM_OF_UNDYING), 0, 0));
+                int ty = sy0 + sh0 + 8;
+                ctx.drawText(textRenderer, "„Abspielen“ zeigt den", x, ty, Ui.TEXT, false);
+                ctx.drawText(textRenderer, "Effekt direkt vor dir.", x, ty + 11, Ui.TEXT, false);
+                ctx.drawText(textRenderer, "Hand: " + cfg.handMainScale + " % / " + cfg.handOffScale + " %", x, ty + 30, Ui.MUTED, false);
+                ctx.drawText(textRenderer, "Boden-Items: " + cfg.droppedScale + " %", x, ty + 41, Ui.MUTED, false);
             }
             case "HUD" -> {
                 Ui.box(ctx, x, y, w, 80, 0xFF24331F, 0x17FFFFFF, 8);

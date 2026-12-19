@@ -464,7 +464,7 @@ public class AutoTest implements ClientModInitializer {
                 log("Ungültiger Code -> Warntext unverändert: " + ModConfig.get().warnText.equals(before));
                 MainMenuScreen m = new MainMenuScreen(null);
                 mc.setScreen(m);
-                m.testSelectTab(7);
+                m.testSelectTab(8);
                 wait = 15;
             }
             case 77 -> { shot(mc, "28_menu_allgemein"); wait = 5; }
@@ -601,25 +601,37 @@ public class AutoTest implements ClientModInitializer {
             case 102 -> { shot(mc, "53_normal_gegner"); ((MainMenuScreen) mc.currentScreen).testSelectTab(4); wait = 6; }
             case 103 -> { shot(mc, "54_normal_invsee"); ((MainMenuScreen) mc.currentScreen).testSelectTab(5); wait = 6; }
             case 104 -> { shot(mc, "55_normal_itemlock"); ((MainMenuScreen) mc.currentScreen).testSelectTab(6); wait = 6; }
-            case 105 -> { shot(mc, "56_normal_hud"); ((MainMenuScreen) mc.currentScreen).testSelectTab(7); wait = 6; }
+            case 105 -> { shot(mc, "56_effekte"); ((MainMenuScreen) mc.currentScreen).testSelectTab(8); wait = 6; }
             case 106 -> { shot(mc, "57_normal_allgemein"); mc.options.getGuiScale().setValue(0); mc.onResolutionChanged(); wait = 5; }
             case 107 -> { ModConfig.get().menuStyle = 1; mc.options.getGuiScale().setValue(2); mc.onResolutionChanged();
                 MainMenuScreen m = new MainMenuScreen(null); mc.setScreen(m); m.testSelectTab(1); wait = 10; }
-            case 108 -> { shot(mc, "60_m3_totem"); ((MainMenuScreen) mc.currentScreen).testSelectTab(7); wait = 6; }
+            case 108 -> { shot(mc, "60_m3_totem"); ((MainMenuScreen) mc.currentScreen).testSelectTab(8); wait = 6; }
             case 109 -> { shot(mc, "61_m3_allgemein"); ((MainMenuScreen) mc.currentScreen).testSelectTab(5); wait = 6; }
             case 110 -> { shot(mc, "62_m3_itemlock"); ModConfig.get().menuStyle = 2; ((MainMenuScreen) mc.currentScreen).testSelectTab(1); wait = 6; }
-            case 111 -> { shot(mc, "63_m4_totem"); ((MainMenuScreen) mc.currentScreen).testSelectTab(7); wait = 6; }
+            case 111 -> { shot(mc, "63_m4_totem"); ((MainMenuScreen) mc.currentScreen).testSelectTab(8); wait = 6; }
             case 112 -> { shot(mc, "64_m4_allgemein"); ((MainMenuScreen) mc.currentScreen).testSelectTab(5); wait = 6; }
             case 113 -> { shot(mc, "65_m4_itemlock"); ModConfig.get().darkGlassColor = 0x22D3EE; ((MainMenuScreen) mc.currentScreen).testSelectTab(1); wait = 6; }
             case 114 -> { shot(mc, "66_m4_tuerkis"); ModConfig.get().darkGlassColor = ModConfig.LILA; wait = 2; }
-            case 115 -> {
+            case 115 -> { mc.setScreen(null); ModConfig.get().menuStyle = 1; ModConfig.get().popFxStyle = 2; dev.pvputils.fx.PopEffects.preview(); wait = 8; }
+            case 116 -> { shot(mc, "67_fx_feuerwerk"); ModConfig.get().popFxStyle = 0; dev.pvputils.fx.PopEffects.preview(); wait = 3; }
+            case 117 -> { shot(mc, "68_fx_blitz"); ModConfig.get().popFxStyle = 4; dev.pvputils.fx.PopEffects.preview(); wait = 6; }
+            case 118 -> { shot(mc, "69_fx_flammen"); ModConfig.get().popFxStyle = 7; dev.pvputils.fx.PopEffects.preview(); wait = 8; }
+            case 119 -> { shot(mc, "70_fx_konfetti"); ModConfig.get().handMainScale = 60; ModConfig.get().handOffScale = 170; wait = 30; }
+            case 120 -> { shot(mc, "71_hand_groesse"); ModConfig.get().handMainScale = 100; ModConfig.get().handOffScale = 100; ModConfig.get().droppedScale = 300;
+                mc.player.networkHandler.sendChatCommand("summon item ^ ^1 ^3 {Item:{id:\"minecraft:diamond_sword\",count:1},PickupDelay:32767}"); wait = 40; }
+            case 121 -> { shot(mc, "72_drop_gross"); ModConfig.get().droppedScale = 100; ModConfig.get().popFxStyle = 0; ModConfig.get().ringCount = 3; ModConfig.get().ringGap = 3; dev.pvputils.fx.NeonRings.preview(); wait = 14; }
+            case 122 -> { shot(mc, "73_neon_ring"); ModConfig.get().ringRainbow = true; dev.pvputils.fx.NeonRings.preview(); wait = 18; }
+            case 123 -> { shot(mc, "74_neon_regenbogen"); ModConfig.get().ringRainbow = false; ModConfig.get().ringCount = 1; ModConfig.get().ringGap = 0;
+                MainMenuScreen m = new MainMenuScreen(null); mc.setScreen(m); m.testSelectTab(6); wait = 20; }
+            case 124 -> { shot(mc, "75_effekte_menue"); mc.setScreen(null); wait = 2; }
+            case 125 -> {
                 // FPS-Messung: Menü offen vs. zu
                 mc.options.getEnableVsync().setValue(false); mc.options.getMaxFps().setValue(260);
-                MainMenuScreen m = new MainMenuScreen(null); mc.setScreen(m); m.testSelectTab(7); m.testSearch("Menü-Farbe"); wait = 100;
+                MainMenuScreen m = new MainMenuScreen(null); mc.setScreen(m); m.testSelectTab(8); m.testSearch("Menü-Farbe"); wait = 100;
             }
-            case 116 -> { System.out.println("[AUTOTEST] FPS Menü offen: " + mc.getCurrentFps()); shot(mc, "58_farbbalken"); mc.setScreen(null); wait = 100; }
-            case 117 -> { System.out.println("[AUTOTEST] FPS Menü zu: " + mc.getCurrentFps()); wait = 2; }
-            case 118 -> { System.out.println("[AUTOTEST] FERTIG"); mc.scheduleStop(); }
+            case 126 -> { System.out.println("[AUTOTEST] FPS Menü offen: " + mc.getCurrentFps()); shot(mc, "58_farbbalken"); mc.setScreen(null); wait = 100; }
+            case 127 -> { System.out.println("[AUTOTEST] FPS Menü zu: " + mc.getCurrentFps()); wait = 2; }
+            case 128 -> { System.out.println("[AUTOTEST] FERTIG"); mc.scheduleStop(); }
             default -> { if (step > 900) mc.scheduleStop(); }
         }
     }

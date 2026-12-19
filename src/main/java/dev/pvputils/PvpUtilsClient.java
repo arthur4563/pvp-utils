@@ -42,6 +42,7 @@ public final class PvpUtilsClient implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             dev.pvputils.totem.TotemAutoDetect.tick(client);
             TotemPopTracker.tick(client);
+            dev.pvputils.fx.PopEffects.tick(client);
             dev.pvputils.warn.TotemWarning.tick(client);
             dev.pvputils.warn.ArmorWarning.tick(client);
             dev.pvputils.egap.EGapTracker.tick(client);
@@ -76,6 +77,7 @@ public final class PvpUtilsClient implements ClientModInitializer {
                 return false;
             });
         });
+        net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents.AFTER_ENTITIES.register(dev.pvputils.fx.NeonRings::render);
         if (Boolean.getBoolean("pvputils.prodtest")) ProdTest.register();
         DrawItemStackOverlayCallback.EVENT.register((ctx, tr, stack, x, y) -> {
             if (dev.pvputils.blast.BlastArmor.shouldFrame(stack)) dev.pvputils.blast.BlastArmor.drawFrame(ctx, x, y);
