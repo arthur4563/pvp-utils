@@ -610,8 +610,8 @@ public class AutoTest implements ClientModInitializer {
             case 110 -> { shot(mc, "62_m3_itemlock"); ModConfig.get().menuStyle = 2; ((MainMenuScreen) mc.currentScreen).testSelectTab(1); wait = 6; }
             case 111 -> { shot(mc, "63_m4_totem"); ((MainMenuScreen) mc.currentScreen).testSelectTab(7); wait = 6; }
             case 112 -> { shot(mc, "64_m4_allgemein"); ((MainMenuScreen) mc.currentScreen).testSelectTab(5); wait = 6; }
-            case 113 -> { shot(mc, "65_m4_itemlock"); wait = 2; }
-            case 114 -> { wait = 2; }
+            case 113 -> { shot(mc, "65_m4_itemlock"); ModConfig.get().darkGlassColor = 0x22D3EE; ((MainMenuScreen) mc.currentScreen).testSelectTab(1); wait = 6; }
+            case 114 -> { shot(mc, "66_m4_tuerkis"); ModConfig.get().darkGlassColor = ModConfig.LILA; wait = 2; }
             case 115 -> {
                 // FPS-Messung: Menü offen vs. zu
                 mc.options.getEnableVsync().setValue(false); mc.options.getMaxFps().setValue(260);

@@ -210,8 +210,10 @@ public final class ModConfig {
     public boolean menuAnimation = true;
     /** Farbe pro Modul: Blast, Totem, Warnungen, Gegner, InvSee, Item Lock, HUD, Allgemein. */
     public List<Integer> moduleColors = new ArrayList<>(DEFAULT_MODULE_COLORS);
-    /** 0 Klassisch, 1 Milchglas hell, 2 Milchglas Lila */
-    public int menuStyle = 0;
+    /** 0 Klassisch, 1 Milchglas hell (Standard), 2 Milchglas dunkel */
+    public int menuStyle = 1;
+    /** Farbe vom dunklen Milchglas (gilt fürs ganze Menü) */
+    public int darkGlassColor = LILA;
     public int menuTint = DEFAULT_MENU_TINT;
     public int menuOpacity = DEFAULT_MENU_OPACITY;
     public int menuDim = DEFAULT_MENU_DIM;
@@ -308,5 +310,7 @@ public final class ModConfig {
             if (menuOpacity == 85 && menuDim == 22) { menuOpacity = DEFAULT_MENU_OPACITY; menuDim = DEFAULT_MENU_DIM; }
             configVersion = 3;
         }
+        // Einmalig (Version 4): neuer Standard-Stil Milchglas hell
+        if (configVersion < 4) { menuStyle = 1; configVersion = 4; }
     }
 }

@@ -42,7 +42,7 @@ public class MainMenuScreen extends Screen {
             Items.ENDER_EYE, Items.TRIPWIRE_HOOK, Items.FILLED_MAP, Items.COMPARATOR};
     /** Welche Konfig-Felder "Zurücksetzen" pro Modul auf Standard setzt (Feldname beginnt mit …). */
     private static final String[][] RESET_PREFIX = {{"blast"}, {"totem"}, {"warn", "armorWarn"}, {"eff", "egap"}, {"invsee"}, {"lock"},
-            {"hud", "totemHud", "effHud", "egapHud"}, {"update", "accentColor", "round", "menu", "moduleColors", "smoothFont"}};
+            {"hud", "totemHud", "effHud", "egapHud"}, {"update", "accentColor", "round", "menu", "moduleColors", "smoothFont", "darkGlass"}};
     /** Höhe einer Zeile in der Seitenleiste (bei wenig Höhe etwas kleiner). */
     private int NAV_H = 18;
     /** Größe der Item-Icons in der Seitenleiste (scharf: ganze Bildschirm-Pixel pro Icon-Pixel). */
@@ -289,7 +289,8 @@ public class MainMenuScreen extends Screen {
 
         gen.add(new Setting.Header("Menü"));
         gen.add(new Setting.Toggle("Glatte Schrift", "Normale Schrift statt Minecraft-Pixelschrift", () -> c().smoothFont, v -> c().smoothFont = v));
-        gen.add(new Setting.Cycle("Menü-Stil", "Aussehen vom Menü", new String[]{"Klassisch", "Milchglas hell", "Milchglas Lila"}, () -> c().menuStyle, v -> c().menuStyle = v));
+        gen.add(new Setting.Cycle("Menü-Stil", "Klassisch, Milchglas hell oder dunkel", new String[]{"Klassisch", "Milchglas hell", "Milchglas dunkel"}, () -> c().menuStyle, v -> c().menuStyle = v));
+        gen.add(new Setting.ColorPick("Farbe dunkles Milchglas", "Farbe fürs ganze Menü bei „Milchglas dunkel“", () -> c().darkGlassColor, v -> c().darkGlassColor = v & 0xFFFFFF));
         gen.add(new Setting.Toggle("Zoom-Animation", "Menü zoomt beim Öffnen auf und beim Schließen zu", () -> c().menuAnimation, v -> c().menuAnimation = v));
 
         gen.add(new Setting.Header("Farben"));
@@ -306,7 +307,7 @@ public class MainMenuScreen extends Screen {
                 new int[]{0xF4F4F5, 0xFFFFFF, 0xE5E7EB, 0xFDE68A, 0xBFDBFE, 0xD9F99D}, () -> c().menuTextColor, v -> c().menuTextColor = v & 0xFFFFFF));
         gen.add(new Setting.Button("Farben zurücksetzen", "Alle Menü-Farben auf Standard", "Zurücksetzen", false, () -> {
             c().moduleColors = new java.util.ArrayList<>(ModConfig.DEFAULT_MODULE_COLORS);
-            c().accentColor = 0xFF000000 | ModConfig.LILA;
+            c().accentColor = 0xFF000000 | ModConfig.LILA; c().darkGlassColor = ModConfig.LILA;
             c().menuTint = ModConfig.DEFAULT_MENU_TINT; c().menuOpacity = ModConfig.DEFAULT_MENU_OPACITY;
             c().menuDim = ModConfig.DEFAULT_MENU_DIM; c().menuTextColor = ModConfig.DEFAULT_MENU_TEXT;
             ModConfig.save();
@@ -436,10 +437,10 @@ public class MainMenuScreen extends Screen {
 
     /** Weicher runder Farbschein (mehrere Kreise mit wenig Deckkraft übereinander). */
     private static void glow(DrawContext ctx, float cx, float cy, float r, int rgb, int alpha) {
-        int steps = 6;
+        int steps = 14;
         for (int k = 0; k < steps; k++) {
             float rr = r * (1f - k / (float) steps);
-            Ui.roundHi(ctx, cx - rr, cy - rr, 2 * rr, 2 * rr, rr, Ui.withAlpha(rgb, Math.max(1, alpha / steps)));
+            Ui.roundHi(ctx, cx - rr, cy - rr, 2 * rr, 2 * rr, rr, Ui.withAlpha(rgb, Math.max(1, Math.round(alpha / (float) steps))));
         }
     }
 
@@ -475,7 +476,7 @@ public class MainMenuScreen extends Screen {
         ctx.getMatrices().translate(cx, cy);
         ctx.getMatrices().scale(s, s);
         ctx.getMatrices().translate(-cx, -cy);
-        Ui.accentOverride = search.isBlank() ? moduleColor(tab) : 0;
+        Ui.accentOverride = style() == 2 ? dg() : (search.isBlank() ? moduleColor(tab) : 0);
         Ui.smoothActive = c().smoothFont;
         Ui.TEXT = style() == 1 ? 0xFF1C1B22 : 0xFF000000 | c().menuTextColor;
         Ui.light = style() == 1;
@@ -490,12 +491,20 @@ public class MainMenuScreen extends Screen {
     }
 
     private int style() { return Math.floorMod(c().menuStyle, 3); }
+    /** Farbe vom dunklen Milchglas */
+    private int dg() { return c().darkGlassColor & 0xFFFFFF; }
+    private static int mix(int a, int b, float t) {
+        int r = Math.round(((a >> 16) & 255) * (1 - t) + ((b >> 16) & 255) * t);
+        int g = Math.round(((a >> 8) & 255) * (1 - t) + ((b >> 8) & 255) * t);
+        int bl = Math.round((a & 255) * (1 - t) + (b & 255) * t);
+        return (r << 16) | (g << 8) | bl;
+    }
     /** Farben je nach Menü-Stil. */
     private int panelBg() { return switch (style()) { case 1 -> 0x40FFFFFF; case 2 -> 0x1A000000; default -> 0x40000000; }; }
     private int sepLine() { return style() == 1 ? 0x14000000 : 0x18FFFFFF; }
     private int cardBg() { return switch (style()) { case 1 -> 0xC7FFFFFF; case 2 -> 0x12FFFFFF; default -> 0x0DFFFFFF; }; }
     private int cardBorder() { return switch (style()) { case 1 -> 0x0F000000; case 2 -> 0x1CFFFFFF; default -> 0x17FFFFFF; }; }
-    private int headColor() { return switch (style()) { case 1 -> 0xFF7C3AED; case 2 -> 0xFFC4B5FD; default -> Ui.accent(); }; }
+    private int headColor() { return switch (style()) { case 1 -> 0xFF7C3AED; case 2 -> 0xFF000000 | mix(dg(), 0xFFFFFF, 0.55f); default -> Ui.accent(); }; }
     private int navText(boolean sel, boolean hover) {
         if (style() == 1) return sel ? 0xFF1C1B22 : (hover ? 0xFF33333D : 0xFF5F6070);
         return sel ? 0xFFFFFFFF : (hover ? 0xFFD4D4D8 : 0xFFA1A4AD);
@@ -506,11 +515,11 @@ public class MainMenuScreen extends Screen {
         switch (style()) {
             case 1 -> Ui.box(ctx, wx, wy, ww, wh, 0xB8F6F5FA, 0x99FFFFFF, 12);
             case 2 -> {
-                Ui.box(ctx, wx, wy, ww, wh, 0x9A1A1628, 0x44A78BFA, 12);
+                Ui.box(ctx, wx, wy, ww, wh, Ui.withAlpha(mix(0x14121A, dg(), 0.10f), 0x9A), Ui.withAlpha(mix(dg(), 0xFFFFFF, 0.3f), 0x44), 12);
                 // weicher Lila- und Pink-Schein im Fenster
                 ctx.enableScissor(wx + 1, wy + 1, wx + ww - 1, wy + wh - 1);
-                glow(ctx, wx + 40, wy + 20, 170, 0x8B5CF6, 0x60);
-                glow(ctx, wx + ww - 50, wy + wh - 20, 150, 0xEC4899, 0x40);
+                glow(ctx, wx + 40, wy + 20, 170, dg(), 0x60);
+                glow(ctx, wx + ww - 50, wy + wh - 20, 150, mix(dg(), 0xFFFFFF, 0.35f), 0x38);
                 ctx.disableScissor();
             }
             default -> Ui.box(ctx, wx, wy, ww, wh, Ui.withAlpha(c().menuTint, Math.round(c().menuOpacity * 2.55f)), 0x26FFFFFF, 12);
@@ -534,7 +543,7 @@ public class MainMenuScreen extends Screen {
         for (int i = 0; i < TABS.length; i++) {
             int ny = wy + navY + i * NAV_H;
             boolean sel = i == tab && search.isBlank(), hover = Ui.in(mx, my, wx + 6, ny, side - 12, NAV_H - 2);
-            int mc = moduleColor(i);
+            int mc = style() == 2 ? dg() : moduleColor(i);
             if (sel) {
                 Ui.roundHi(ctx, wx + 6, ny, side - 12, NAV_H - 2, 7, Ui.withAlpha(mc, 0x2E));
                 Ui.roundHi(ctx, wx + 3, ny + 4, 2.5f, NAV_H - 10, 1.25f, 0xFF000000 | mc);
