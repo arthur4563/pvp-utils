@@ -435,6 +435,15 @@ public class MainMenuScreen extends Screen {
 
     private int contentHeight() { layout(); return layH; }
 
+    /** Schein im Fenster, aber so klein, dass er die runden Fensterecken nie berührt. */
+    private void glowIn(DrawContext ctx, float cx, float cy, float r, int rgb, int alpha) {
+        float R = 13, best = r;
+        float[][] pts = {{wx + R, wy}, {wx, wy + R}, {wx + ww - R, wy}, {wx + ww, wy + R},
+                {wx + R, wy + wh}, {wx, wy + wh - R}, {wx + ww - R, wy + wh}, {wx + ww, wy + wh - R}};
+        for (float[] p : pts) best = Math.min(best, (float) Math.hypot(p[0] - cx, p[1] - cy) - 1);
+        if (best > 4) glow(ctx, cx, cy, best, rgb, alpha);
+    }
+
     /** Weicher runder Farbschein (mehrere Kreise mit wenig Deckkraft übereinander). */
     private static void glow(DrawContext ctx, float cx, float cy, float r, int rgb, int alpha) {
         int steps = 14;
@@ -518,8 +527,8 @@ public class MainMenuScreen extends Screen {
                 Ui.box(ctx, wx, wy, ww, wh, Ui.withAlpha(mix(0x14121A, dg(), 0.10f), 0x9A), Ui.withAlpha(mix(dg(), 0xFFFFFF, 0.3f), 0x44), 12);
                 // weicher Lila- und Pink-Schein im Fenster
                 ctx.enableScissor(wx + 1, wy + 1, wx + ww - 1, wy + wh - 1);
-                glow(ctx, wx + 40, wy + 20, 170, dg(), 0x60);
-                glow(ctx, wx + ww - 50, wy + wh - 20, 150, mix(dg(), 0xFFFFFF, 0.35f), 0x38);
+                glowIn(ctx, wx + ww * 0.22f, wy + wh * 0.28f, 170, dg(), 0x60);
+                glowIn(ctx, wx + ww * 0.8f, wy + wh * 0.75f, 150, mix(dg(), 0xFFFFFF, 0.35f), 0x38);
                 ctx.disableScissor();
             }
             default -> Ui.box(ctx, wx, wy, ww, wh, Ui.withAlpha(c().menuTint, Math.round(c().menuOpacity * 2.55f)), 0x26FFFFFF, 12);
