@@ -139,7 +139,7 @@ public abstract class Setting {
 
     /** Farbwähler: ein paar feste Farben und ein Regenbogen-Balken für jede beliebige Farbe. */
     public static class ColorPick extends Setting {
-        private static final int[] PRESETS = {0xF87171, 0xFBBF24, 0x34D399, 0x22D3EE, 0x60A5FA, 0xC084FC, 0xF4F4F5};
+        private static final int[] PRESETS = {0xF87171, 0xFBBF24, 0x34D399, 0x22D3EE, 0x60A5FA, 0x8B5CF6, 0xF4F4F5};
         private static final int BAR = 60;
         private final IntSupplier get; private final Consumer<Integer> set;
         private boolean dragging;
@@ -147,6 +147,18 @@ public abstract class Setting {
         private int barX(int x, int w) { return x + w - BAR; }
         private int sw(int x, int w) { return barX(x, w) - 6 - PRESETS.length * 13; }
         @Override protected int controlWidth(int w) { return PRESETS.length * 13 + 6 + BAR; }
+        private static net.minecraft.util.Identifier hueTex;
+        /** Farbverlauf einmal als kleine Textur statt 60 einzelner Striche pro Bild. */
+        static net.minecraft.util.Identifier hueTex() {
+            if (hueTex == null) {
+                net.minecraft.client.texture.NativeImage img = new net.minecraft.client.texture.NativeImage(BAR, 1, false);
+                for (int i = 0; i < BAR; i++) img.setColorArgb(i, 0, 0xFF000000 | hue(i / (float) BAR));
+                hueTex = net.minecraft.util.Identifier.of("pvputils", "dynamic/hue");
+                net.minecraft.client.MinecraftClient.getInstance().getTextureManager().registerTexture(hueTex,
+                        new net.minecraft.client.texture.NativeImageBackedTexture(() -> "pvputils hue", img));
+            }
+            return hueTex;
+        }
         static int hue(float h) { return java.awt.Color.HSBtoRGB(h, 0.62f, 1f) & 0xFFFFFF; }
         @Override protected void renderControl(DrawContext c, int x, int y, int w, int mx, int my) {
             int cur = get.getAsInt() & 0xFFFFFF, sx = sw(x, w);
@@ -159,7 +171,7 @@ public abstract class Setting {
             // Farbbalken mit runden Enden
             Ui.roundHi(c, bx, y + 8, 8, 8, 4, 0xFF000000 | hue(0));
             Ui.roundHi(c, bx + BAR - 8, y + 8, 8, 8, 4, 0xFF000000 | hue((BAR - 1) / (float) BAR));
-            for (int i = 4; i < BAR - 4; i++) c.fill(bx + i, y + 8, bx + i + 1, y + 16, 0xFF000000 | hue(i / (float) BAR));
+            c.drawTexture(net.minecraft.client.gl.RenderPipelines.GUI_TEXTURED, hueTex(), bx + 4, y + 8, 4, 0, BAR - 8, 8, BAR - 8, 1, BAR, 1, 0xFFFFFFFF);
             float[] hsb = java.awt.Color.RGBtoHSB((cur >> 16) & 255, (cur >> 8) & 255, cur & 255, null);
             boolean preset = false;
             for (int p : PRESETS) if (p == cur) preset = true;

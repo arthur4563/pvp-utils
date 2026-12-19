@@ -603,7 +603,14 @@ public class AutoTest implements ClientModInitializer {
             case 104 -> { shot(mc, "55_normal_itemlock"); ((MainMenuScreen) mc.currentScreen).testSelectTab(6); wait = 6; }
             case 105 -> { shot(mc, "56_normal_hud"); ((MainMenuScreen) mc.currentScreen).testSelectTab(7); wait = 6; }
             case 106 -> { shot(mc, "57_normal_allgemein"); mc.options.getGuiScale().setValue(0); mc.onResolutionChanged(); wait = 5; }
-            case 107 -> { System.out.println("[AUTOTEST] FERTIG"); mc.scheduleStop(); }
+            case 107 -> {
+                // FPS-Messung: Menü offen vs. zu
+                mc.options.getEnableVsync().setValue(false); mc.options.getMaxFps().setValue(260);
+                MainMenuScreen m = new MainMenuScreen(null); mc.setScreen(m); m.testSelectTab(7); m.testSearch("Menü-Farbe"); wait = 100;
+            }
+            case 108 -> { System.out.println("[AUTOTEST] FPS Menü offen: " + mc.getCurrentFps()); shot(mc, "58_farbbalken"); mc.setScreen(null); wait = 100; }
+            case 109 -> { System.out.println("[AUTOTEST] FPS Menü zu: " + mc.getCurrentFps()); wait = 2; }
+            case 110 -> { System.out.println("[AUTOTEST] FERTIG"); mc.scheduleStop(); }
             default -> { if (step > 900) mc.scheduleStop(); }
         }
     }

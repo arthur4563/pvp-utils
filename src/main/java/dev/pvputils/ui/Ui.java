@@ -69,47 +69,54 @@ public final class Ui {
     /** Wie roundHi, aber nur die Ecken aus mask sind rund (1 = oben links, 2 = oben rechts, 4 = unten links, 8 = unten rechts). */
     public static void roundHi(DrawContext c, float x, float y, float w, float h, float r, int color, int mask) {
         float sf = guiScale();
+        int X = Math.round(x * sf), Y = Math.round(y * sf), W = Math.round(x * sf + w * sf) - X, H = Math.round(y * sf + h * sf) - Y;
+        if (W <= 0 || H <= 0 || (color >>> 24) == 0) return;
+        int R = Math.max(0, Math.min(Math.round(r * sf), Math.min(W, H) / 2));
         c.getMatrices().pushMatrix();
         c.getMatrices().scale(1f / sf, 1f / sf);
-        int X = Math.round(x * sf), Y = Math.round(y * sf), W = Math.round(x * sf + w * sf) - X, H = Math.round(y * sf + h * sf) - Y;
-        int R = Math.max(0, Math.min(Math.round(r * sf), Math.min(W, H) / 2));
-        if (W > 0 && H > 0) {
-            if (R <= 0 || mask == 0) c.fill(X, Y, X + W, Y + H, color);
-            else {
-                for (int i = 0; i < R; i++) {
-                    aaRow(c, X, Y + i, W, R, i, (mask & 1) != 0, (mask & 2) != 0, color);
-                    aaRow(c, X, Y + H - 1 - i, W, R, i, (mask & 4) != 0, (mask & 8) != 0, color);
-                }
-                if (H - 2 * R > 0) c.fill(X, Y + R, X + W, Y + H - R, color);
+        if (R <= 0 || mask == 0) c.fill(X, Y, X + W, Y + H, color);
+        else {
+            // Ecken als fertige, geglättete Kreis-Textur (wenige Zeichenbefehle -> schnell)
+            net.minecraft.util.Identifier tex = circle(R);
+            corner(c, tex, X, Y, R, 0, 0, (mask & 1) != 0, color);
+            corner(c, tex, X + W - R, Y, R, R, 0, (mask & 2) != 0, color);
+            corner(c, tex, X, Y + H - R, R, 0, R, (mask & 4) != 0, color);
+            corner(c, tex, X + W - R, Y + H - R, R, R, R, (mask & 8) != 0, color);
+            if (W - 2 * R > 0) c.fill(X + R, Y, X + W - R, Y + H, color);
+            if (H - 2 * R > 0) {
+                c.fill(X, Y + R, X + R, Y + H - R, color);
+                c.fill(X + W - R, Y + R, X + W, Y + H - R, color);
             }
         }
         c.getMatrices().popMatrix();
     }
 
-    /** Abstand des Kreisbogens vom Rand in Höhe yy (0 = ganz außen). */
-    private static double arcInset(int R, double yy) {
-        double dy = R - yy;
-        return R - Math.sqrt(Math.max(0, (double) R * R - dy * dy));
+    private static void corner(DrawContext c, net.minecraft.util.Identifier tex, int x, int y, int R, int u, int v, boolean rounded, int color) {
+        if (rounded) c.drawTexture(net.minecraft.client.gl.RenderPipelines.GUI_TEXTURED, tex, x, y, u, v, R, R, 2 * R, 2 * R, color);
+        else c.fill(x, y, x + R, y + R, color);
     }
 
-    /** Eine Pixelreihe einer Ecke: voller Teil + halbdurchsichtige Kantenpixel (Kantenglättung). */
-    private static void aaRow(DrawContext c, int X, int Y, int W, int R, int i, boolean left, boolean right, int color) {
-        int solid = (int) Math.ceil(arcInset(R, i) - 1e-6);
-        int from = (int) Math.floor(arcInset(R, i + 1));
-        int l = left ? solid : 0, r = right ? solid : 0;
-        if (W - l - r > 0) c.fill(X + l, Y, X + W - r, Y + 1, color);
-        int a = color >>> 24, rgb = color & 0xFFFFFF;
-        for (int j = from; j < solid; j++) {
+    private static final java.util.Map<Integer, net.minecraft.util.Identifier> CIRCLES = new java.util.HashMap<>();
+
+    /** Weißer, kantengeglätteter Kreis mit Radius R (in Bildschirm-Pixeln), einmal erzeugt und dann wiederverwendet. */
+    private static net.minecraft.util.Identifier circle(int R) {
+        net.minecraft.util.Identifier id = CIRCLES.get(R);
+        if (id != null) return id;
+        int d = 2 * R;
+        net.minecraft.client.texture.NativeImage img = new net.minecraft.client.texture.NativeImage(d, d, false);
+        for (int py = 0; py < d; py++) for (int px = 0; px < d; px++) {
             int cnt = 0;
-            for (int sy = 0; sy < 4; sy++) {
-                double b = arcInset(R, i + (sy + 0.5) / 4);
-                for (int sx = 0; sx < 4; sx++) if (j + (sx + 0.5) / 4 >= b) cnt++;
+            for (int sy = 0; sy < 4; sy++) for (int sx = 0; sx < 4; sx++) {
+                double dx = px + (sx + 0.5) / 4 - R, dy = py + (sy + 0.5) / 4 - R;
+                if (dx * dx + dy * dy <= (double) R * R) cnt++;
             }
-            if (cnt == 0) continue;
-            int col = (Math.round(a * cnt / 16f) << 24) | rgb;
-            if (left) c.fill(X + j, Y, X + j + 1, Y + 1, col);
-            if (right) c.fill(X + W - 1 - j, Y, X + W - j, Y + 1, col);
+            img.setColorArgb(px, py, (Math.round(255 * cnt / 16f) << 24) | 0xFFFFFF);
         }
+        id = net.minecraft.util.Identifier.of("pvputils", "dynamic/circle_" + R);
+        net.minecraft.client.texture.NativeImageBackedTexture t = new net.minecraft.client.texture.NativeImageBackedTexture(() -> "pvputils circle", img);
+        net.minecraft.client.MinecraftClient.getInstance().getTextureManager().registerTexture(id, t);
+        CIRCLES.put(R, id);
+        return id;
     }
 
     /** Rechteck mit abgerundeten Ecken. */
@@ -130,8 +137,10 @@ public final class Ui {
 
     /** Weicher Schatten um ein abgerundetes Rechteck. */
     public static void shadow(DrawContext c, float x, float y, float w, float h, float r, int size, int alpha) {
-        for (int i = size; i >= 1; i--) {
-            int a = Math.round(alpha * (1f - i / (float) (size + 1)) / size * 1.6f);
+        int steps = 5;
+        for (int k = steps; k >= 1; k--) {
+            float i = size * k / (float) steps;
+            int a = Math.round(alpha * (1f - k / (float) (steps + 1)) / steps * 1.6f);
             roundHi(c, x - i, y - i + 2, w + 2 * i, h + 2 * i, r + i, a << 24);
         }
     }
