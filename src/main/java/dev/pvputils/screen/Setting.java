@@ -36,7 +36,7 @@ public abstract class Setting {
         int avail = w - controlWidth(w) - 8;
         c.drawText(tr(), fit(label, avail), x, y + 4, Ui.TEXT, false);
         c.drawText(tr(), fit(desc, avail), x, y + 14, Ui.MUTED, false);
-        if (!noLine) c.fill(x, y + H - 1, x + w, y + H, 0x14FFFFFF);
+        if (!noLine) c.fill(x, y + H - 1, x + w, y + H, Ui.line());
         renderControl(c, x, y, w, mx, my);
     }
 
@@ -57,7 +57,7 @@ public abstract class Setting {
         public Header(String l) { super(l, ""); }
         @Override public void render(DrawContext c, int x, int y, int w, int mx, int my) {
             // Überschrift über der eigenen Karte der Gruppe
-            c.drawText(tr(), label, x, y + 3, Ui.accent(), false);
+            c.drawText(tr(), label, x, y + 3, Ui.headOverride != 0 ? Ui.headOverride : Ui.accent(), false);
         }
         @Override protected void renderControl(DrawContext c, int x, int y, int w, int mx, int my) {}
     }
@@ -82,7 +82,7 @@ public abstract class Setting {
             int v = get.getAsInt();
             Ui.slider(c, sx(x, w), y + 9, 80, (v - min) / (float) (max - min));
             String s = fmt.apply(v);
-            c.drawText(tr(), s, x + w - tr().getWidth(s), y + 9, 0xFFD4D4D8, false);
+            c.drawText(tr(), s, x + w - tr().getWidth(s), y + 9, Ui.TEXT, false);
         }
         @Override public boolean click(double mx, double my, int x, int y, int w) {
             if (mx < sx(x, w) - 4 || mx > sx(x, w) + 84) return false;
@@ -105,7 +105,7 @@ public abstract class Setting {
         @Override protected void renderControl(DrawContext c, int x, int y, int w, int mx, int my) {
             int bw = bw(), bx = x + w - bw;
             boolean hover = Ui.in(mx, my, bx, y + 4, bw, 17);
-            Ui.box(c, bx, y + 4, bw, 17, hover ? 0x2EFFFFFF : 0x1AFFFFFF, 0x14FFFFFF, 6);
+            Ui.box(c, bx, y + 4, bw, 17, Ui.fieldBg(hover), Ui.fieldBorder(), 6);
             int i = Math.floorMod(get.getAsInt(), options.length);
             c.drawText(tr(), options[i], bx + 6, y + 9, Ui.TEXT, false);
             c.drawText(tr(), "▸", bx + bw - 10, y + 9, Ui.MUTED, false);
@@ -124,7 +124,7 @@ public abstract class Setting {
             int sx = startX(x, w), cur = get.getAsInt() | 0xFF000000;
             for (int i = 0; i < presets.length; i++) {
                 int px = sx + i * 14;
-                if ((presets[i] | 0xFF000000) == cur) Ui.roundHi(c, px - 2, y + 5, 14, 14, 7, 0xFFFFFFFF);
+                if ((presets[i] | 0xFF000000) == cur) Ui.roundHi(c, px - 2, y + 5, 14, 14, 7, Ui.light ? 0xFF1C1B22 : 0xFFFFFFFF);
                 Ui.roundHi(c, px - 1, y + 6, 12, 12, 6, presets[i] | 0xFF000000);
             }
         }
@@ -164,7 +164,7 @@ public abstract class Setting {
             int cur = get.getAsInt() & 0xFFFFFF, sx = sw(x, w);
             for (int i = 0; i < PRESETS.length; i++) {
                 int px = sx + i * 13;
-                if (PRESETS[i] == cur) Ui.roundHi(c, px - 1, y + 6, 12, 12, 6, 0xFFFFFFFF);
+                if (PRESETS[i] == cur) Ui.roundHi(c, px - 1, y + 6, 12, 12, 6, Ui.light ? 0xFF1C1B22 : 0xFFFFFFFF);
                 Ui.roundHi(c, px, y + 7, 10, 10, 5, 0xFF000000 | PRESETS[i]);
             }
             int bx = barX(x, w);
@@ -219,12 +219,12 @@ public abstract class Setting {
         @Override protected int controlWidth(int w) { return fw(w); }
         @Override protected void renderControl(DrawContext c, int x, int y, int w, int mx, int my) {
             int fw = fw(w), fx = x + w - fw;
-            Ui.box(c, fx, y + 4, fw, 17, 0x59000000, focused ? Ui.accent() : 0x1FFFFFFF, 6);
+            Ui.box(c, fx, y + 4, fw, 17, Ui.inputBg(), focused ? Ui.accent() : Ui.inputBorder(), 6);
             String v = get.get();
             String shown = v.isEmpty() && !focused ? placeholder : v;
             // nur das Ende anzeigen, wenn zu lang
             while (tr().getWidth(shown) > fw - 12 && shown.length() > 1) shown = shown.substring(1);
-            c.drawText(tr(), shown, fx + 5, y + 9, v.isEmpty() && !focused ? 0xFF6B6F78 : Ui.TEXT, false);
+            c.drawText(tr(), shown, fx + 5, y + 9, v.isEmpty() && !focused ? Ui.MUTED : Ui.TEXT, false);
             if (focused && (tick++ / 20) % 2 == 0) {
                 int cx = fx + 5 + tr().getWidth(shown);
                 c.fill(cx, y + 8, cx + 1, y + 18, Ui.TEXT);

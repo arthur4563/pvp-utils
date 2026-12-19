@@ -603,14 +603,23 @@ public class AutoTest implements ClientModInitializer {
             case 104 -> { shot(mc, "55_normal_itemlock"); ((MainMenuScreen) mc.currentScreen).testSelectTab(6); wait = 6; }
             case 105 -> { shot(mc, "56_normal_hud"); ((MainMenuScreen) mc.currentScreen).testSelectTab(7); wait = 6; }
             case 106 -> { shot(mc, "57_normal_allgemein"); mc.options.getGuiScale().setValue(0); mc.onResolutionChanged(); wait = 5; }
-            case 107 -> {
+            case 107 -> { ModConfig.get().menuStyle = 1; mc.options.getGuiScale().setValue(2); mc.onResolutionChanged();
+                MainMenuScreen m = new MainMenuScreen(null); mc.setScreen(m); m.testSelectTab(1); wait = 10; }
+            case 108 -> { shot(mc, "60_m3_totem"); ((MainMenuScreen) mc.currentScreen).testSelectTab(7); wait = 6; }
+            case 109 -> { shot(mc, "61_m3_allgemein"); ((MainMenuScreen) mc.currentScreen).testSelectTab(5); wait = 6; }
+            case 110 -> { shot(mc, "62_m3_itemlock"); ModConfig.get().menuStyle = 2; ((MainMenuScreen) mc.currentScreen).testSelectTab(1); wait = 6; }
+            case 111 -> { shot(mc, "63_m4_totem"); ((MainMenuScreen) mc.currentScreen).testSelectTab(7); wait = 6; }
+            case 112 -> { shot(mc, "64_m4_allgemein"); ((MainMenuScreen) mc.currentScreen).testSelectTab(5); wait = 6; }
+            case 113 -> { shot(mc, "65_m4_itemlock"); wait = 2; }
+            case 114 -> { wait = 2; }
+            case 115 -> {
                 // FPS-Messung: Menü offen vs. zu
                 mc.options.getEnableVsync().setValue(false); mc.options.getMaxFps().setValue(260);
                 MainMenuScreen m = new MainMenuScreen(null); mc.setScreen(m); m.testSelectTab(7); m.testSearch("Menü-Farbe"); wait = 100;
             }
-            case 108 -> { System.out.println("[AUTOTEST] FPS Menü offen: " + mc.getCurrentFps()); shot(mc, "58_farbbalken"); mc.setScreen(null); wait = 100; }
-            case 109 -> { System.out.println("[AUTOTEST] FPS Menü zu: " + mc.getCurrentFps()); wait = 2; }
-            case 110 -> { System.out.println("[AUTOTEST] FERTIG"); mc.scheduleStop(); }
+            case 116 -> { System.out.println("[AUTOTEST] FPS Menü offen: " + mc.getCurrentFps()); shot(mc, "58_farbbalken"); mc.setScreen(null); wait = 100; }
+            case 117 -> { System.out.println("[AUTOTEST] FPS Menü zu: " + mc.getCurrentFps()); wait = 2; }
+            case 118 -> { System.out.println("[AUTOTEST] FERTIG"); mc.scheduleStop(); }
             default -> { if (step > 900) mc.scheduleStop(); }
         }
     }

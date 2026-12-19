@@ -210,6 +210,8 @@ public final class ModConfig {
     public boolean menuAnimation = true;
     /** Farbe pro Modul: Blast, Totem, Warnungen, Gegner, InvSee, Item Lock, HUD, Allgemein. */
     public List<Integer> moduleColors = new ArrayList<>(DEFAULT_MODULE_COLORS);
+    /** 0 Klassisch, 1 Milchglas hell, 2 Milchglas Lila */
+    public int menuStyle = 0;
     public int menuTint = DEFAULT_MENU_TINT;
     public int menuOpacity = DEFAULT_MENU_OPACITY;
     public int menuDim = DEFAULT_MENU_DIM;

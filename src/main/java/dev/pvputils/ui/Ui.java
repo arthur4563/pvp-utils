@@ -16,8 +16,18 @@ public final class Ui {
     /** Textfarbe (im Menü einstellbar, wird beim Zeichnen gesetzt). */
     public static int TEXT = 0xFFF4F4F5;
     public static final int TEXT_DEFAULT = 0xFFF4F4F5;
-    public static final int MUTED = 0xFFA1A1AA;
-    public static final int OFF = 0xFF555A64;
+    public static int MUTED = 0xFFA1A1AA;
+    public static int OFF = 0xFF555A64;
+    public static final int MUTED_DEFAULT = 0xFFA1A1AA, OFF_DEFAULT = 0xFF555A64;
+    /** Helles Menü (dunkle Schrift auf milchig-weißem Glas), nur während das Menü gezeichnet wird. */
+    public static boolean light = false;
+    /** Farbe der Gruppen-Überschriften (0 = Akzentfarbe). */
+    public static int headOverride = 0;
+    public static int fieldBg(boolean hover) { return light ? (hover ? 0x1F000000 : 0x12000000) : (hover ? 0x2EFFFFFF : 0x1AFFFFFF); }
+    public static int fieldBorder() { return light ? 0x12000000 : 0x14FFFFFF; }
+    public static int inputBg() { return light ? 0xD9FFFFFF : 0x59000000; }
+    public static int inputBorder() { return light ? 0x1F000000 : 0x1FFFFFFF; }
+    public static int line() { return light ? 0x12000000 : 0x14FFFFFF; }
     public static final int GOLD = 0xFFFBBF24;
     public static final int RED = 0xFFF87171;
 
@@ -161,9 +171,9 @@ public final class Ui {
     }
 
     public static void button(DrawContext c, TextRenderer tr, int x, int y, int w, int h, String label, boolean hover, boolean primary) {
-        int bg = primary ? accent() : (hover ? 0x2EFFFFFF : 0x1AFFFFFF);
+        int bg = primary ? accent() : fieldBg(hover);
         if (primary && hover) bg = brighten(bg);
-        if (primary) roundHi(c, x, y, w, h, 6, bg); else box(c, x, y, w, h, bg, 0x14FFFFFF, 6);
+        if (primary) roundHi(c, x, y, w, h, 6, bg); else box(c, x, y, w, h, bg, fieldBorder(), 6);
         c.drawText(tr, label, x + (w - tr.getWidth(label)) / 2, y + (h - 8) / 2, primary ? textOn(bg) : TEXT, false);
     }
 

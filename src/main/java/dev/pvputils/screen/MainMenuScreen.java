@@ -289,6 +289,7 @@ public class MainMenuScreen extends Screen {
 
         gen.add(new Setting.Header("Menü"));
         gen.add(new Setting.Toggle("Glatte Schrift", "Normale Schrift statt Minecraft-Pixelschrift", () -> c().smoothFont, v -> c().smoothFont = v));
+        gen.add(new Setting.Cycle("Menü-Stil", "Aussehen vom Menü", new String[]{"Klassisch", "Milchglas hell", "Milchglas Lila"}, () -> c().menuStyle, v -> c().menuStyle = v));
         gen.add(new Setting.Toggle("Zoom-Animation", "Menü zoomt beim Öffnen auf und beim Schließen zu", () -> c().menuAnimation, v -> c().menuAnimation = v));
 
         gen.add(new Setting.Header("Farben"));
@@ -433,10 +434,22 @@ public class MainMenuScreen extends Screen {
 
     private int contentHeight() { layout(); return layH; }
 
+    /** Weicher runder Farbschein (mehrere Kreise mit wenig Deckkraft übereinander). */
+    private static void glow(DrawContext ctx, float cx, float cy, float r, int rgb, int alpha) {
+        int steps = 6;
+        for (int k = 0; k < steps; k++) {
+            float rr = r * (1f - k / (float) steps);
+            Ui.roundHi(ctx, cx - rr, cy - rr, 2 * rr, 2 * rr, rr, Ui.withAlpha(rgb, Math.max(1, alpha / steps)));
+        }
+    }
+
     /** Spiel bleibt sichtbar: nur leicht abdunkeln, keine Unschärfe (Glas-Stil). */
     @Override
     public void renderBackground(DrawContext ctx, int mx, int my, float delta) {
-        if (client != null && client.world != null) ctx.fill(0, 0, width, height, Ui.withAlpha(0, Math.round(c().menuDim * 2.55f)));
+        if (client != null && client.world != null) {
+            if (style() > 0) { applyBlur(ctx); ctx.fill(0, 0, width, height, style() == 1 ? 0x1A000000 : 0x26000000); }
+            else ctx.fill(0, 0, width, height, Ui.withAlpha(0, Math.round(c().menuDim * 2.55f)));
+        }
         else super.renderBackground(ctx, mx, my, delta);
     }
 
@@ -464,27 +477,58 @@ public class MainMenuScreen extends Screen {
         ctx.getMatrices().translate(-cx, -cy);
         Ui.accentOverride = search.isBlank() ? moduleColor(tab) : 0;
         Ui.smoothActive = c().smoothFont;
-        Ui.TEXT = 0xFF000000 | c().menuTextColor;
-        try { renderMenu(ctx, mx, my, delta); } finally { Ui.accentOverride = 0; Ui.smoothActive = false; Ui.TEXT = Ui.TEXT_DEFAULT; ctx.getMatrices().popMatrix(); }
+        Ui.TEXT = style() == 1 ? 0xFF1C1B22 : 0xFF000000 | c().menuTextColor;
+        Ui.light = style() == 1;
+        Ui.headOverride = style() > 0 ? headColor() : 0;
+        Ui.MUTED = switch (style()) { case 1 -> 0xFF5F6070; case 2 -> 0xFFB9B4CC; default -> Ui.MUTED_DEFAULT; };
+        Ui.OFF = style() == 1 ? 0xFFC9C9D2 : Ui.OFF_DEFAULT;
+        try { renderMenu(ctx, mx, my, delta); } finally {
+            Ui.accentOverride = 0; Ui.smoothActive = false; Ui.TEXT = Ui.TEXT_DEFAULT;
+            Ui.light = false; Ui.headOverride = 0; Ui.MUTED = Ui.MUTED_DEFAULT; Ui.OFF = Ui.OFF_DEFAULT;
+            ctx.getMatrices().popMatrix();
+        }
+    }
+
+    private int style() { return Math.floorMod(c().menuStyle, 3); }
+    /** Farben je nach Menü-Stil. */
+    private int panelBg() { return switch (style()) { case 1 -> 0x40FFFFFF; case 2 -> 0x1A000000; default -> 0x40000000; }; }
+    private int sepLine() { return style() == 1 ? 0x14000000 : 0x18FFFFFF; }
+    private int cardBg() { return switch (style()) { case 1 -> 0xC7FFFFFF; case 2 -> 0x12FFFFFF; default -> 0x0DFFFFFF; }; }
+    private int cardBorder() { return switch (style()) { case 1 -> 0x0F000000; case 2 -> 0x1CFFFFFF; default -> 0x17FFFFFF; }; }
+    private int headColor() { return switch (style()) { case 1 -> 0xFF7C3AED; case 2 -> 0xFFC4B5FD; default -> Ui.accent(); }; }
+    private int navText(boolean sel, boolean hover) {
+        if (style() == 1) return sel ? 0xFF1C1B22 : (hover ? 0xFF33333D : 0xFF5F6070);
+        return sel ? 0xFFFFFFFF : (hover ? 0xFFD4D4D8 : 0xFFA1A4AD);
     }
 
     private void renderMenu(DrawContext ctx, int mx, int my, float delta) {
-        Ui.shadow(ctx, wx, wy, ww, wh, 12, 10, 0x70);
-        Ui.box(ctx, wx, wy, ww, wh, Ui.withAlpha(c().menuTint, Math.round(c().menuOpacity * 2.55f)), 0x26FFFFFF, 12);
+        Ui.shadow(ctx, wx, wy, ww, wh, 12, 10, style() == 1 ? 0x45 : 0x70);
+        switch (style()) {
+            case 1 -> Ui.box(ctx, wx, wy, ww, wh, 0xB8F6F5FA, 0x99FFFFFF, 12);
+            case 2 -> {
+                Ui.box(ctx, wx, wy, ww, wh, 0x9A1A1628, 0x44A78BFA, 12);
+                // weicher Lila- und Pink-Schein im Fenster
+                ctx.enableScissor(wx + 1, wy + 1, wx + ww - 1, wy + wh - 1);
+                glow(ctx, wx + 40, wy + 20, 170, 0x8B5CF6, 0x60);
+                glow(ctx, wx + ww - 50, wy + wh - 20, 150, 0xEC4899, 0x40);
+                ctx.disableScissor();
+            }
+            default -> Ui.box(ctx, wx, wy, ww, wh, Ui.withAlpha(c().menuTint, Math.round(c().menuOpacity * 2.55f)), 0x26FFFFFF, 12);
+        }
 
         // ---------- Seitenleiste
-        Ui.roundHi(ctx, wx + 1, wy + 1, side - 1, wh - 2, 11, 0x40000000, 1 | 4);
-        ctx.fill(wx + side, wy + 1, wx + side + 1, wy + wh - 1, 0x18FFFFFF);
+        Ui.roundHi(ctx, wx + 1, wy + 1, side - 1, wh - 2, 11, panelBg(), 1 | 4);
+        ctx.fill(wx + side, wy + 1, wx + side + 1, wy + wh - 1, sepLine());
         Ui.roundHi(ctx, wx + 6 + (compact() ? 0 : 4), wy + 10, 18, 18, 6, Ui.accent());
         ctx.drawText(textRenderer, "PU", wx + 15 + (compact() ? 0 : 4) - textRenderer.getWidth("PU") / 2, wy + 15, Ui.textOn(Ui.accent()), false);
         if (!compact()) {
         ctx.drawText(textRenderer, "PvP Utils", wx + 34, wy + 10, Ui.TEXT, false);
-        ctx.drawText(textRenderer, "Version " + dev.pvputils.update.Updater.currentVersion(), wx + 34, wy + 20, 0xFF8B8F99, false);
+        ctx.drawText(textRenderer, "Version " + dev.pvputils.update.Updater.currentVersion(), wx + 34, wy + 20, Ui.MUTED, false);
         // Suchfeld
         int sx = wx + 8, sy = wy + 36, sw = side - 16;
-        Ui.box(ctx, sx, sy, sw, 16, 0x40000000, searchFocused ? Ui.accent() : 0x1AFFFFFF, 8);
+        Ui.box(ctx, sx, sy, sw, 16, style() == 1 ? 0x0F000000 : 0x40000000, searchFocused ? Ui.accent() : Ui.fieldBorder(), 8);
         String st = search.isEmpty() && !searchFocused ? "Suchen…" : search + (searchFocused && (System.currentTimeMillis() / 500) % 2 == 0 ? "_" : "");
-        ctx.drawText(textRenderer, Setting.fit(st, sw - 10), sx + 5, sy + 4, search.isEmpty() && !searchFocused ? 0xFF6B6F78 : Ui.TEXT, false);
+        ctx.drawText(textRenderer, Setting.fit(st, sw - 10), sx + 5, sy + 4, search.isEmpty() && !searchFocused ? Ui.MUTED : Ui.TEXT, false);
         }
         // Module
         for (int i = 0; i < TABS.length; i++) {
@@ -494,7 +538,7 @@ public class MainMenuScreen extends Screen {
             if (sel) {
                 Ui.roundHi(ctx, wx + 6, ny, side - 12, NAV_H - 2, 7, Ui.withAlpha(mc, 0x2E));
                 Ui.roundHi(ctx, wx + 3, ny + 4, 2.5f, NAV_H - 10, 1.25f, 0xFF000000 | mc);
-            } else if (hover) Ui.roundHi(ctx, wx + 6, ny, side - 12, NAV_H - 2, 7, 0x12FFFFFF);
+            } else if (hover) Ui.roundHi(ctx, wx + 6, ny, side - 12, NAV_H - 2, 7, style() == 1 ? 0x0D000000 : 0x12FFFFFF);
             // Icon auf einem kleinen Feld in der Modul-Farbe (Icon scharf skaliert)
             float isz = 16 * iconScale, tile = isz + 3;
             float tx0 = wx + (compact() ? 7 : 8), ty0 = ny + (NAV_H - 2 - tile) / 2f;
@@ -504,16 +548,16 @@ public class MainMenuScreen extends Screen {
             ctx.getMatrices().scale(iconScale, iconScale);
             ctx.drawItem(new ItemStack(ICONS[i]), 0, 0);
             ctx.getMatrices().popMatrix();
-            if (!compact()) ctx.drawText(textRenderer, TABS[i], Math.round(tx0 + tile + 6), ny + (NAV_H - 2 - 8) / 2 + 1, sel ? 0xFFFFFFFF : (hover ? 0xFFD4D4D8 : 0xFFA1A4AD), false);
-            if (hasMaster(i) && !compact()) Ui.roundHi(ctx, wx + side - 15, ny + (NAV_H - 2) / 2f - 2.5f, 5, 5, 2.5f, masterGet.get(i).get() ? 0xFF22C55E : 0xFF3A3D45);
+            if (!compact()) ctx.drawText(textRenderer, TABS[i], Math.round(tx0 + tile + 6), ny + (NAV_H - 2 - 8) / 2 + 1, navText(sel, hover), false);
+            if (hasMaster(i) && !compact()) Ui.roundHi(ctx, wx + side - 15, ny + (NAV_H - 2) / 2f - 2.5f, 5, 5, 2.5f, masterGet.get(i).get() ? 0xFF22C55E : (style() == 1 ? 0xFFC9C9D2 : 0xFF3A3D45));
         }
-        if (!compact() && showPreview) ctx.drawText(textRenderer, "Rechts-Shift = Menü", wx + 10, wy + wh - 14, 0xFF6B6F78, false);
+        if (!compact() && showPreview) ctx.drawText(textRenderer, "Rechts-Shift = Menü", wx + 10, wy + wh - 14, Ui.MUTED, false);
 
         // ---------- Kopf
         boolean searching = !search.isBlank();
         String title = searching ? "Suche" : TITLES[tab];
         String desc = searching ? current().size() + " Treffer für „" + search.trim() + "“" : DESCS[tab];
-        int titleColor = searching ? Ui.TEXT : (0xFF000000 | moduleColor(tab));
+        int titleColor = searching || style() > 0 ? Ui.TEXT : (0xFF000000 | moduleColor(tab));
         if (c().smoothFont) {
             // eigene große Schrift statt Hochskalieren -> scharf
             ctx.drawText(textRenderer, Text.literal(title).setStyle(net.minecraft.text.Style.EMPTY.withFont(Ui.bigFont())), listX - 2, wy + 12, titleColor, false);
@@ -525,13 +569,13 @@ public class MainMenuScreen extends Screen {
             ctx.drawText(textRenderer, title, 0, 0, titleColor, false);
             ctx.getMatrices().popMatrix();
         }
-        ctx.drawText(textRenderer, Setting.fit(desc, listW - 34), listX - 2, wy + 29, 0xFF8B8F99, false);
+        ctx.drawText(textRenderer, Setting.fit(desc, listW - 34), listX - 2, wy + 29, Ui.MUTED, false);
         if (!searching && hasMaster(tab)) Ui.toggle(ctx, listX + listW - 18, wy + 16, masterGet.get(tab).get());
 
         // ---------- Vorschau-Spalte
         if (showPreview) {
-        Ui.roundHi(ctx, prevX, wy + 1, wx + ww - 1 - prevX, wh - 2, 11, 0x40000000, 2 | 8);
-        ctx.fill(prevX, wy + 1, prevX + 1, wy + wh - 1, 0x18FFFFFF);
+        Ui.roundHi(ctx, prevX, wy + 1, wx + ww - 1 - prevX, wh - 2, 11, panelBg(), 2 | 8);
+        ctx.fill(prevX, wy + 1, prevX + 1, wy + wh - 1, sepLine());
         ctx.enableScissor(prevX + 1, wy + 1, wx + ww - 1, wy + wh - 1);
         renderPreview(ctx, prevX + 10, wy + 12, wx + ww - prevX - 20, mx, my);
         ctx.disableScissor();
@@ -549,14 +593,14 @@ public class MainMenuScreen extends Screen {
         int top = listY - (int) scroll;
         for (Card cd : cards) {
             if (top + cd.y() + cd.h() > listY && top + cd.y() < listY + listH)
-                Ui.box(ctx, listX - 8, top + cd.y(), listW + 16, cd.h(), 0x0DFFFFFF, 0x17FFFFFF, 9);
+                Ui.box(ctx, listX - 8, top + cd.y(), listW + 16, cd.h(), cardBg(), cardBorder(), 9);
         }
         for (Row it : lay) {
             int y = top + it.y();
             if (y + it.h() > listY && y < listY + listH) it.s().render(ctx, listX, y, listW, mx, my);
         }
         ctx.disableScissor();
-        if (searching && current().isEmpty()) ctx.drawText(textRenderer, "Nichts gefunden", listX, listY + 10, 0xFF8B8F99, false);
+        if (searching && current().isEmpty()) ctx.drawText(textRenderer, "Nichts gefunden", listX, listY + 10, Ui.MUTED, false);
         if (maxScroll > 0) {
             int barH = Math.max(20, (int) (listH * listH / (double) contentHeight()));
             int barY = listY + (int) ((listH - barH) * (scroll / maxScroll));
@@ -570,7 +614,7 @@ public class MainMenuScreen extends Screen {
     // ------------------------------------------------------------ Vorschau
 
     private void renderPreview(DrawContext ctx, int x, int y, int w, int mx, int my) {
-        ctx.drawText(textRenderer, "Live-Vorschau", x, y, 0xFF6B6F78, false);
+        ctx.drawText(textRenderer, "Live-Vorschau", x, y, Ui.MUTED, false);
         y += 14;
         ModConfig cfg = c();
         switch (TABS[tab]) {
@@ -584,7 +628,7 @@ public class MainMenuScreen extends Screen {
                 for (int i = 0; i < 4; i++) ctx.drawItem(armor[i], 0, i * 16);
                 ctx.getMatrices().popMatrix();
                 y += 102;
-                ctx.drawText(textRenderer, "Gefärbt = Explosionsschutz", x, y, 0xFFD4D4D8, false);
+                ctx.drawText(textRenderer, "Gefärbt = Explosionsschutz", x, y, Ui.TEXT, false);
                 ctx.drawText(textRenderer, "Hose hat normalen Schutz", x, y + 11, Ui.MUTED, false);
             }
             case "Totem Pops" -> {
@@ -702,9 +746,9 @@ public class MainMenuScreen extends Screen {
                     dev.pvputils.lock.ItemLock.drawAt(ctx, ix + (16 - sw) / 2, iy + (16 - sh) / 2, cfg.lockStyle, i);
                 }
                 ty += 40;
-                ctx.drawText(textRenderer, "Gesperrt: kein Droppen,", x, ty, 0xFFD4D4D8, false);
-                ctx.drawText(textRenderer, "egal welche Taste.", x, ty + 11, 0xFFD4D4D8, false);
-                ctx.drawText(textRenderer, "Verschieben geht.", x, ty + 22, 0xFFD4D4D8, false);
+                ctx.drawText(textRenderer, "Gesperrt: kein Droppen,", x, ty, Ui.TEXT, false);
+                ctx.drawText(textRenderer, "egal welche Taste.", x, ty + 11, Ui.TEXT, false);
+                ctx.drawText(textRenderer, "Verschieben geht.", x, ty + 22, Ui.TEXT, false);
             }
             case "HUD" -> {
                 Ui.box(ctx, x, y, w, 80, 0xFF24331F, 0x17FFFFFF, 8);
@@ -717,7 +761,7 @@ public class MainMenuScreen extends Screen {
                 ctx.drawText(textRenderer, "Position der Pop-Liste", x, y + 88, Ui.MUTED, false);
             }
             default -> {
-                ctx.drawText(textRenderer, "Gespeichert in:", x, y, 0xFFD4D4D8, false);
+                ctx.drawText(textRenderer, "Gespeichert in:", x, y, Ui.TEXT, false);
                 ctx.drawText(textRenderer, "config/pvputils.json", x, y + 12, Ui.TEXT, false);
                 ctx.drawText(textRenderer, "Menü: Rechte Shift-Taste", x, y + 32, Ui.MUTED, false);
                 int ly = y + 50;
