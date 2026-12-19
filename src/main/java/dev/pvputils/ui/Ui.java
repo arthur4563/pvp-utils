@@ -31,7 +31,7 @@ public final class Ui {
 
     /** Große glatte Schrift für Titel (in Titelgröße erzeugt statt hochskaliert, damit sie scharf bleibt). */
     public static net.minecraft.text.StyleSpriteSource.Font bigFont() {
-        int n = (int) Math.round(net.minecraft.client.MinecraftClient.getInstance().getWindow().getScaleFactor());
+        int n = Math.round(guiScale() * fontScale);
         n = Math.max(1, Math.min(6, n));
         if (SMOOTH_BIG[n] == null) SMOOTH_BIG[n] = new net.minecraft.text.StyleSpriteSource.Font(net.minecraft.util.Identifier.of("pvputils", "smoothbig" + n));
         return SMOOTH_BIG[n];
@@ -39,7 +39,7 @@ public final class Ui {
 
     /** Glatte Schrift in der Auflösung der aktuellen GUI-Größe (sonst wirkt sie bei GUI 3/4 pixelig). */
     public static net.minecraft.text.StyleSpriteSource.Font smoothFont() {
-        int n = (int) Math.round(net.minecraft.client.MinecraftClient.getInstance().getWindow().getScaleFactor());
+        int n = Math.round(guiScale() * fontScale);
         n = Math.max(1, Math.min(6, n));
         if (SMOOTH[n] == null) SMOOTH[n] = new net.minecraft.text.StyleSpriteSource.Font(net.minecraft.util.Identifier.of("pvputils", "smooth" + n));
         return SMOOTH[n];
@@ -124,10 +124,40 @@ public final class Ui {
         return (a << 24) | (r << 16) | (g << 8) | b;
     }
 
-    /** Zeichnet etwas skaliert: (x, y) ist die linke obere Ecke, innen wird bei (0, 0) gezeichnet. */
+    public static float guiScale() {
+        double sf = net.minecraft.client.MinecraftClient.getInstance().getWindow().getScaleFactor();
+        return sf <= 0 ? 1f : (float) sf;
+    }
+
+    /**
+     * Nächster Faktor, bei dem ein Spiel-Pixel genau eine ganze Zahl Bildschirm-Pixel groß ist.
+     * So bleiben Pixelschrift und Item-Icons scharf und gleichmäßig (keine "krummen" Pixel).
+     */
+    public static float crisp(float s) {
+        float sf = guiScale();
+        return Math.max(1, Math.round(s * sf)) / sf;
+    }
+
+    /** Wie crisp, aber nie größer als s (zum Einpassen in den Platz). */
+    public static float crispDown(float s) {
+        float sf = guiScale();
+        return Math.max(1, (int) Math.floor(s * sf + 1e-4f)) / sf;
+    }
+
+    /** Position auf das Bildschirm-Pixelraster legen. */
+    public static float snap(float v) {
+        float sf = guiScale();
+        return Math.round(v * sf) / sf;
+    }
+
+    /** Zusätzlicher Faktor für die Schrift-Auflösung, wenn etwas skaliert gezeichnet wird. */
+    public static float fontScale = 1f;
+
+    /** Zeichnet etwas skaliert (gerundet auf scharfe Größen): (x, y) ist die linke obere Ecke, innen bei (0, 0). */
     public static void scaled(DrawContext c, int x, int y, float s, Runnable draw) {
+        s = crisp(s);
         c.getMatrices().pushMatrix();
-        c.getMatrices().translate(x, y);
+        c.getMatrices().translate(snap(x), snap(y));
         c.getMatrices().scale(s, s);
         draw.run();
         c.getMatrices().popMatrix();

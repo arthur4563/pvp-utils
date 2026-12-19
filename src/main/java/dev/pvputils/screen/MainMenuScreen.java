@@ -45,6 +45,8 @@ public class MainMenuScreen extends Screen {
             {"hud", "totemHud", "effHud", "egapHud"}, {"update", "accentColor", "round", "menu", "moduleColors", "smoothFont"}};
     /** Höhe einer Zeile in der Seitenleiste (bei wenig Höhe etwas kleiner). */
     private int NAV_H = 18;
+    /** Größe der Item-Icons in der Seitenleiste (scharf: ganze Bildschirm-Pixel pro Icon-Pixel). */
+    private float iconScale = 0.75f;
     /** Vorschau-Spalte rechts; fällt bei wenig Platz weg, die Seitenleiste bleibt dann voll (A2). */
     private boolean showPreview = true;
     /** Eigene Farbe pro Modul (einstellbar unter Allgemein → Farben). */
@@ -363,6 +365,10 @@ public class MainMenuScreen extends Screen {
         navY = compact() ? 36 : 58;
         showPreview = ww >= 520;
         NAV_H = wh < 260 ? 16 : 18;
+        iconScale = Ui.crisp(0.75f);
+        int need = (int) Math.ceil(16 * iconScale) + 4;
+        if (navY + 8 * Math.max(NAV_H, need) > wh - 34) { iconScale = Ui.crispDown(0.75f); need = (int) Math.ceil(16 * iconScale) + 4; }
+        NAV_H = Math.max(NAV_H, need);
         int prevW = showPreview ? Math.max(120, Math.min(160, ww / 4)) : 0;
         prevX = wx + ww - prevW;
         listX = wx + side + 18;
@@ -449,15 +455,17 @@ public class MainMenuScreen extends Screen {
             int mc = moduleColor(i);
             if (sel) Ui.round(ctx, wx + 6, ny, side - 12, NAV_H - 2, Ui.withAlpha(mc, 0x30));
             else if (hover) Ui.round(ctx, wx + 6, ny, side - 12, NAV_H - 2, 0x14FFFFFF);
-            // Icon auf einem kleinen Feld in der Modul-Farbe
-            Ui.round(ctx, wx + (compact() ? 7 : 8), ny + 1, 15, 15, Ui.withAlpha(mc, sel ? 0x55 : 0x26));
+            // Icon auf einem kleinen Feld in der Modul-Farbe (Icon scharf skaliert)
+            float isz = 16 * iconScale, tile = isz + 3;
+            float tx0 = wx + (compact() ? 7 : 8), ty0 = ny + (NAV_H - 2 - tile) / 2f;
+            Ui.roundHi(ctx, tx0, ty0, tile, tile, 3, Ui.withAlpha(mc, sel ? 0x55 : 0x26));
             ctx.getMatrices().pushMatrix();
-            ctx.getMatrices().translate(wx + (compact() ? 9 : 10), ny + 2);
-            ctx.getMatrices().scale(0.75f, 0.75f);
+            ctx.getMatrices().translate(Ui.snap(tx0 + 1.5f), Ui.snap(ty0 + 1.5f));
+            ctx.getMatrices().scale(iconScale, iconScale);
             ctx.drawItem(new ItemStack(ICONS[i]), 0, 0);
             ctx.getMatrices().popMatrix();
-            if (!compact()) ctx.drawText(textRenderer, TABS[i], wx + 26, ny + 4, sel ? 0xFFFFFFFF : (hover ? 0xFFD4D4D8 : 0xFFA1A4AD), false);
-            if (hasMaster(i) && !compact()) ctx.fill(wx + side - 14, ny + 6, wx + side - 10, ny + 10, masterGet.get(i).get() ? 0xFF22C55E : 0xFF3A3D45);
+            if (!compact()) ctx.drawText(textRenderer, TABS[i], Math.round(tx0 + tile + 6), ny + (NAV_H - 2 - 8) / 2 + 1, sel ? 0xFFFFFFFF : (hover ? 0xFFD4D4D8 : 0xFFA1A4AD), false);
+            if (hasMaster(i) && !compact()) Ui.roundHi(ctx, wx + side - 15, ny + (NAV_H - 2) / 2f - 2.5f, 5, 5, 2.5f, masterGet.get(i).get() ? 0xFF22C55E : 0xFF3A3D45);
         }
         if (!compact() && showPreview) ctx.drawText(textRenderer, "Rechts-Shift = Menü", wx + 10, wy + wh - 14, 0xFF6B6F78, false);
 
@@ -472,7 +480,8 @@ public class MainMenuScreen extends Screen {
         } else {
             ctx.getMatrices().pushMatrix();
             ctx.getMatrices().translate(listX - 2, wy + 12);
-            ctx.getMatrices().scale(1.5f, 1.5f);
+            float ts15 = Ui.crisp(1.5f);
+            ctx.getMatrices().scale(ts15, ts15);
             ctx.drawText(textRenderer, title, 0, 0, titleColor, false);
             ctx.getMatrices().popMatrix();
         }
@@ -527,8 +536,9 @@ public class MainMenuScreen extends Screen {
                 Ui.box(ctx, x, y, w, 96, Ui.CARD, Ui.BORDER);
                 ItemStack[] armor = previewArmor();
                 ctx.getMatrices().pushMatrix();
-                ctx.getMatrices().translate(x + w / 2f - 10, y + 6);
-                ctx.getMatrices().scale(1.3f, 1.3f);
+                ctx.getMatrices().translate(Ui.snap(x + w / 2f - 10), Ui.snap(y + 6));
+                float bs = Ui.crisp(1.3f);
+                ctx.getMatrices().scale(bs, bs);
                 for (int i = 0; i < 4; i++) ctx.drawItem(armor[i], 0, i * 16);
                 ctx.getMatrices().popMatrix();
                 y += 102;

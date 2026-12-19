@@ -186,7 +186,7 @@ public final class EnemyEffects {
         if (rows.isEmpty()) return;
         int w = Math.max(width(mc.textRenderer, rows), stickyW);
         stickyW = w;
-        float sc = c.effHudScale / 100f;
+        float sc = Ui.crisp(c.effHudScale / 100f);
         int x = x(ctx.getScaledWindowWidth(), Math.round(w * sc));
         Ui.scaled(ctx, x, c.effHudY, sc, () -> draw(ctx, mc.textRenderer, 0, 0, rows, c, w));
     }

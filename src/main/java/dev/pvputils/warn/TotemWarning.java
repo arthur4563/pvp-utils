@@ -106,7 +106,7 @@ public final class TotemWarning {
 
     /** Zeichnet Text + Zähler zentriert um (cx, y). Auch für die Menü-Vorschau. */
     public static int draw(DrawContext ctx, TextRenderer tr, int cx, int y, ModConfig c, int count, float alpha) {
-        float scale = c.warnSize / 100f;
+        float scale = Ui.crisp(c.warnSize / 100f);
         drawBig(ctx, tr, cx, y, c.warnText.isBlank() ? "KEIN TOTEM!" : c.warnText, c.warnColor, c.warnSize, alpha);
         if (c.warnShowCount) {
             String sub = count > 0 ? "Noch " + count + " im Inventar – Offhand füllen!" : "Keine Totems mehr!";
@@ -119,14 +119,14 @@ public final class TotemWarning {
 
     /** Großer, zentrierter Text. Gibt die Unterkante zurück. */
     public static int drawBig(DrawContext ctx, TextRenderer tr, int cx, int y, String raw, int rgb, int sizePct, float alpha) {
-        float scale = sizePct / 100f;
+        float scale = Ui.crisp(sizePct / 100f);
         String text = raw.replace('&', '§');
         int a = Math.max(20, Math.round(alpha * 255));
         int color = (a << 24) | (rgb & 0xFFFFFF);
         ctx.getMatrices().pushMatrix();
-        ctx.getMatrices().translate(cx, y);
+        ctx.getMatrices().translate(Ui.snap(cx - tr.getWidth(text) * scale / 2f), Ui.snap(y));
         ctx.getMatrices().scale(scale, scale);
-        ctx.drawText(tr, text, -tr.getWidth(text) / 2, 0, color, true);
+        ctx.drawText(tr, text, 0, 0, color, true);
         ctx.getMatrices().popMatrix();
         return y + Math.round(9 * scale);
     }

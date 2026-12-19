@@ -73,6 +73,7 @@ public class InvseeItemsScreen extends Screen {
         pw = COLS * CELL + 28;
         ph = 300 + off() + extra();
         scale = Math.min(1f, Math.min((width - 8) / (float) pw, (height - 8) / (float) ph));
+        if (scale < 1f) scale = Ui.crispDown(scale); // scharf: ganze Bildschirm-Pixel pro Spiel-Pixel
         int vw = Math.round(width / scale), vh = Math.round(height / scale);
         px = (vw - pw) / 2;
         py = Math.max(4, (vh - ph) / 2);
@@ -103,7 +104,8 @@ public class InvseeItemsScreen extends Screen {
     @Override
     public void render(DrawContext ctx, int rmx, int rmy, float delta) {
         Ui.smoothActive = ModConfig.get().smoothFont;
-        try { renderInner(ctx, rmx, rmy, delta); } finally { Ui.smoothActive = false; }
+        Ui.fontScale = scale;
+        try { renderInner(ctx, rmx, rmy, delta); } finally { Ui.smoothActive = false; Ui.fontScale = 1f; }
     }
 
     private void renderInner(DrawContext ctx, int rmx, int rmy, float delta) {

@@ -52,9 +52,9 @@ public final class TotemCounter {
         ctx.getMatrices().popMatrix();
         String t = count > 99 ? "99+" : String.valueOf(count);
         int color = 0xFF55FF55; // grün
-        float ts = 0.75f;
-        float tx = ix + size - mc.textRenderer.getWidth(t) * ts + 2;
-        float ty = iy + size - 7 * ts;
+        float ts = Ui.crisp(0.75f);
+        float tx = Ui.snap(ix + size - mc.textRenderer.getWidth(t) * ts + 2);
+        float ty = Ui.snap(iy + size - 7 * ts);
         ctx.getMatrices().pushMatrix();
         ctx.getMatrices().translate(tx, ty);
         ctx.getMatrices().scale(ts, ts);

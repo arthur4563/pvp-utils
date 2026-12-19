@@ -63,7 +63,7 @@ public class HudEditorScreen extends Screen {
         switch (i) { case 0 -> c().totemHudScale = v; case 1 -> c().effHudScale = v; default -> c().egapHudScale = v; }
     }
 
-    private float scale(int i) { return scalePct(i) / 100f; }
+    private float scale(int i) { return Ui.crisp(scalePct(i) / 100f); }
 
     /** Größe ohne Skalierung. */
     private int rawW(int i) {
