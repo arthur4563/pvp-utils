@@ -97,9 +97,10 @@ public final class ModConfig {
     /** Gesperrte Item-Typen, z.B. "minecraft:elytra". */
     public List<String> lockedItems = new ArrayList<>();
     public boolean lockShowIcon = true;
-    /** Aussehen vom Schloss: 0 Klassisch, 1 Modern, 2 Mini, 3 Punkt, 4 Rahmen, 5 Kreuz, 6 Schild, 7 Kette */
+    /** Form vom Schloss (siehe ItemLock.STYLES) */
     public int lockStyle = 0;
-    public int lockColor = 0xFBBF24;
+    /** Material vom Schloss: Gold, Silber, Eisen, … (siehe ItemLock.MATERIALS) */
+    public int lockMaterial = 0;
     /** 0 oben links, 1 oben rechts, 2 unten links, 3 unten rechts */
     public int lockCorner = 0;
     public boolean lockMessage = true;
@@ -268,6 +269,7 @@ public final class ModConfig {
         if (invseeItems == null) invseeItems = new ArrayList<>();
         if (lockedItems == null) lockedItems = new ArrayList<>();
         lockStyle = Math.floorMod(lockStyle, dev.pvputils.lock.ItemLock.STYLES.length);
+        lockMaterial = Math.floorMod(lockMaterial, dev.pvputils.lock.ItemLock.MATERIALS.length);
         lockCorner = Math.floorMod(lockCorner, 4);
         if (invseeSeparatePos == null) invseeSeparatePos = new HashMap<>();
         if (totemItemId == null) totemItemId = "";

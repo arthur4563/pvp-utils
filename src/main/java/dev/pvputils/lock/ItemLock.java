@@ -61,89 +61,86 @@ public final class ItemLock {
         if (mc.player != null) mc.player.sendMessage(text, true);
     }
 
-    public static final String[] STYLES = {"Klassisch", "Modern", "Mini", "Punkt", "Rahmen", "Kreuz", "Schild", "Kette"};
+    public static final String[] STYLES = {"Klassisch", "Rund", "Mini", "Breit", "Herz", "Tresor", "Zahlenschloss", "Schmal"};
+    public static final String[] MATERIALS = {"Gold", "Silber", "Eisen", "Kupfer", "Diamant", "Netherite", "Smaragd", "Amethyst", "Rubin", "Obsidian"};
     public static final String[] CORNERS = {"Oben links", "Oben rechts", "Unten links", "Unten rechts"};
-    /** Breite/Höhe der Symbole (für die Ecken-Position). */
-    private static final int[][] SIZE = {{7, 9}, {7, 9}, {5, 7}, {6, 6}, {16, 16}, {7, 7}, {7, 8}, {8, 8}};
+
+    /** Pixel-Bilder der Schlösser: o Umriss, h Glanz, b Grundfarbe, s Schatten, k Schlüsselloch, . frei */
+    private static final String[][] SPRITES = {
+        { "..ooo..", ".obbbo.", "obo.obo", "obo.obo", "ooooooo", "ohhhbbo", "ohbkbso", "obbkbso", "obbbsso", "ooooooo" },
+        { "..ooo..", ".obbbo.", ".ob.bo.", ".ob.bo.", ".ooooo.", "ohhbbbo", "ohbkbso", "obbkbso", ".obsso.", "..ooo.." },
+        { ".ooo.", "ob.bo", "ooooo", "ohbbo", "obkso", "obsso", "ooooo" },
+        { "..ooooo..", ".obbbbbo.", ".ob...bo.", "ooooooooo", "ohhhbbbbo", "ohbbkbbso", "ohbbkbbso", "obbbbssso", "ooooooooo" },
+        { "...ooo...", "..obbbo..", "..ob.bo..", ".oo...oo.", "ohhoooboo", "ohhbbbbso", "ohbbkbbso", ".obbkbso.", "..obsso..", "...oso...", "....o...." },
+        { "..oooo..", ".obbbbo.", ".ob..bo.", ".ob..bo.", "oooooooo", "ohhhbbbo", "ohbkkbso", "ohbkkbso", "obbbkbso", "obbbbsso", "oooooooo" },
+        { "..ooo..", ".obbbo.", "obo.obo", "obo.obo", "ooooooo", "ohkhkho", "ooooooo", "obkbkbo", "obsssso", "ooooooo" },
+        { ".ooo.", "ob.bo", "ob.bo", "ob.bo", "ooooo", "ohbso", "ohkso", "obsso", "ooooo" },
+    };
+
+    /** Farben pro Material: Glanz, Grund, Schatten, Umriss, Schlüsselloch */
+    private static final int[][] PALETTES = {
+        {0xFFF3A0, 0xF5C542, 0xC08A1E, 0x3A2A08, 0x3A2A08}, // Gold
+        {0xFFFFFF, 0xD4D8DE, 0x9AA1AC, 0x2A2E35, 0x2A2E35}, // Silber
+        {0xF0F0F0, 0xBDBDBD, 0x878787, 0x2B2B2B, 0x2B2B2B}, // Eisen
+        {0xFFC4A0, 0xD9804F, 0xA0522D, 0x3B1E0E, 0x3B1E0E}, // Kupfer
+        {0xD8FFFB, 0x4FE0D6, 0x2A9E9A, 0x0E3533, 0x0E3533}, // Diamant
+        {0x8F858C, 0x4D474B, 0x2F2A2D, 0x120F11, 0xB07CFF}, // Netherite
+        {0xB8FFC8, 0x2ECC5B, 0x178A3A, 0x06301A, 0x06301A}, // Smaragd
+        {0xE6CCFF, 0xA66BFF, 0x7240C9, 0x241040, 0x241040}, // Amethyst
+        {0xFFB3B3, 0xE5484D, 0xA82329, 0x3A0A0C, 0x3A0A0C}, // Rubin
+        {0x5A4880, 0x2A2040, 0x18122A, 0x050308, 0xA070FF}, // Obsidian
+    };
+
+    private static final java.util.Map<Integer, net.minecraft.util.Identifier> TEX = new java.util.HashMap<>();
+
+    /** Fertiges Bild für Stil + Material (einmal erzeugt, dann nur noch gezeichnet -> schnell). */
+    private static net.minecraft.util.Identifier texture(int style, int material) {
+        int key = style * 64 + material;
+        net.minecraft.util.Identifier id = TEX.get(key);
+        if (id != null) return id;
+        String[] rows = SPRITES[style];
+        int[] pal = PALETTES[material];
+        int w = rows[0].length(), h = rows.length;
+        net.minecraft.client.texture.NativeImage img = new net.minecraft.client.texture.NativeImage(w, h, false);
+        for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
+            int col = switch (rows[y].charAt(x)) {
+                case 'h' -> pal[0]; case 'b' -> pal[1]; case 's' -> pal[2]; case 'o' -> pal[3]; case 'k' -> pal[4];
+                default -> -1;
+            };
+            img.setColorArgb(x, y, col == -1 ? 0 : 0xFF000000 | col);
+        }
+        id = net.minecraft.util.Identifier.of("pvputils", "dynamic/lock_" + style + "_" + material);
+        net.minecraft.client.MinecraftClient.getInstance().getTextureManager().registerTexture(id,
+                new net.minecraft.client.texture.NativeImageBackedTexture(() -> "pvputils lock", img));
+        TEX.put(key, id);
+        return id;
+    }
 
     /** Schloss auf dem Item, wenn es gesperrt ist. */
     public static void drawIcon(DrawContext ctx, ItemStack stack, int x, int y) {
         if (!ModConfig.get().lockShowIcon || !isLocked(stack)) return;
-        drawStyle(ctx, x, y, ModConfig.get().lockStyle);
+        draw(ctx, x, y, ModConfig.get().lockStyle, ModConfig.get().lockMaterial);
     }
 
-    /** Zeichnet das Symbol im Stil style auf ein Item bei (x, y) – Farbe und Ecke aus der Konfig. */
-    public static void drawStyle(DrawContext ctx, int x, int y, int style) {
-        ModConfig cfg = ModConfig.get();
+    public static int width(int style) { return SPRITES[Math.floorMod(style, STYLES.length)][0].length(); }
+    public static int height(int style) { return SPRITES[Math.floorMod(style, STYLES.length)].length; }
+
+    /** Zeichnet ein Schloss genau bei (x, y) (ohne Ecke). */
+    public static void drawAt(DrawContext ctx, int x, int y, int style, int material) {
         style = Math.floorMod(style, STYLES.length);
-        int c = 0xFF000000 | cfg.lockColor, d = 0xFF000000;
-        int w = SIZE[style][0], h = SIZE[style][1];
-        if (style != 4) {
-            if (cfg.lockCorner == 1 || cfg.lockCorner == 3) x += 16 - w;
-            if (cfg.lockCorner >= 2) y += 16 - h;
-        }
-        ctx.getMatrices().pushMatrix();
-        switch (style) {
-            case 1 -> { // Modern: weich, mit glatten Rundungen
-                Ui.roundHi(ctx, x - 0.5f, y + 2.5f, 8, 7, 2, 0x90000000);
-                Ui.roundHi(ctx, x + 1, y, 5, 5, 2.5f, c);
-                Ui.roundHi(ctx, x + 2.2f, y + 1.2f, 2.6f, 4, 1.3f, 0xB0000000);
-                Ui.roundHi(ctx, x, y + 3.5f, 7, 5, 1.5f, c);
-                Ui.roundHi(ctx, x + 3, y + 5, 1, 2, 0.5f, 0xC0000000);
-            }
-            case 2 -> { // Mini
-                ctx.fill(x, y + 2, x + 5, y + 7, d);
-                ctx.fill(x + 1, y, x + 4, y + 1, c);
-                ctx.fill(x + 1, y + 1, x + 2, y + 3, c);
-                ctx.fill(x + 3, y + 1, x + 4, y + 3, c);
-                ctx.fill(x, y + 3, x + 5, y + 6, c);
-            }
-            case 3 -> { // Punkt
-                Ui.roundHi(ctx, x, y, 6, 6, 3, 0xC0000000);
-                Ui.roundHi(ctx, x + 1, y + 1, 4, 4, 2, c);
-            }
-            case 4 -> { // Rahmen um den ganzen Slot
-                ctx.fill(x, y, x + 16, y + 1, c);
-                ctx.fill(x, y + 15, x + 16, y + 16, c);
-                ctx.fill(x, y + 1, x + 1, y + 15, c);
-                ctx.fill(x + 15, y + 1, x + 16, y + 15, c);
-            }
-            case 5 -> { // Kreuz
-                for (int i = 0; i < 7; i++) {
-                    ctx.fill(x + i - 1, y + i, x + i + 2, y + i + 1, d);
-                    ctx.fill(x + 6 - i - 1, y + i, x + 6 - i + 2, y + i + 1, d);
-                }
-                for (int i = 0; i < 7; i++) {
-                    ctx.fill(x + i, y + i, x + i + 1, y + i + 1, c);
-                    ctx.fill(x + 6 - i, y + i, x + 7 - i, y + i + 1, c);
-                }
-            }
-            case 6 -> { // Schild
-                ctx.fill(x, y, x + 7, y + 5, d);
-                ctx.fill(x + 1, y + 5, x + 6, y + 7, d);
-                ctx.fill(x + 2, y + 7, x + 5, y + 8, d);
-                ctx.fill(x + 1, y + 1, x + 6, y + 5, c);
-                ctx.fill(x + 2, y + 5, x + 5, y + 6, c);
-                ctx.fill(x + 3, y + 6, x + 4, y + 7, c);
-                ctx.fill(x + 3, y + 2, x + 4, y + 5, Ui.brighten(c, 0.6f));
-            }
-            case 7 -> { // Kette (zwei Glieder)
-                Ui.roundHi(ctx, x - 0.5f, y - 0.5f, 6, 5, 2.5f, 0xA0000000);
-                Ui.roundHi(ctx, x + 2.5f, y + 3.5f, 6, 5, 2.5f, 0xA0000000);
-                Ui.roundHi(ctx, x, y, 5, 4, 2, c);
-                Ui.roundHi(ctx, x + 1.2f, y + 1.2f, 2.6f, 1.6f, 0.8f, 0xD0000000);
-                Ui.roundHi(ctx, x + 3, y + 4, 5, 4, 2, c);
-                Ui.roundHi(ctx, x + 4.2f, y + 5.2f, 2.6f, 1.6f, 0.8f, 0xD0000000);
-            }
-            default -> { // Klassisch
-                ctx.fill(x, y + 3, x + 7, y + 9, d);
-                ctx.fill(x + 2, y, x + 5, y + 1, c);
-                ctx.fill(x + 1, y + 1, x + 2, y + 4, c);
-                ctx.fill(x + 5, y + 1, x + 6, y + 4, c);
-                ctx.fill(x, y + 4, x + 7, y + 8, c);
-                ctx.fill(x + 3, y + 5, x + 4, y + 7, d);
-            }
-        }
-        ctx.getMatrices().popMatrix();
+        material = Math.floorMod(material, MATERIALS.length);
+        int w = width(style), h = height(style);
+        ctx.drawTexture(net.minecraft.client.gl.RenderPipelines.GUI_TEXTURED, texture(style, material), x, y, 0, 0, w, h, w, h, 0xFFFFFFFF);
+    }
+
+    /** Zeichnet ein Schloss auf ein Item bei (x, y), in der eingestellten Ecke. */
+    public static void draw(DrawContext ctx, int x, int y, int style, int material) {
+        style = Math.floorMod(style, STYLES.length);
+        material = Math.floorMod(material, MATERIALS.length);
+        int w = SPRITES[style][0].length(), h = SPRITES[style].length;
+        int corner = ModConfig.get().lockCorner;
+        if (corner == 1 || corner == 3) x += 16 - w;
+        if (corner >= 2) y += 16 - h;
+        ctx.drawTexture(net.minecraft.client.gl.RenderPipelines.GUI_TEXTURED, texture(style, material), x, y, 0, 0, w, h, w, h, 0xFFFFFFFF);
     }
 }
