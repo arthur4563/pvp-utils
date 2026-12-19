@@ -302,7 +302,13 @@ public class MainMenuScreen extends Screen {
                 new int[]{0xF4F4F5, 0xFFFFFF, 0xE5E7EB, 0xFDE68A, 0xBFDBFE, 0xD9F99D}, () -> c().menuTextColor, v -> c().menuTextColor = v & 0xFFFFFF));
         gen.add(new Setting.Button("Farben zurücksetzen", "Alle Menü-Farben auf Standard", "Zurücksetzen", false, () -> {
             c().moduleColors = new java.util.ArrayList<>(ModConfig.DEFAULT_MODULE_COLORS);
-            c().menuTint = 0x0E1016; c().menuOpacity = 85; c().menuDim = 22; c().menuTextColor = 0xF4F4F5;
+            c().accentColor = 0xFF000000 | ModConfig.LILA;
+            c().menuTint = ModConfig.DEFAULT_MENU_TINT; c().menuOpacity = ModConfig.DEFAULT_MENU_OPACITY;
+            c().menuDim = ModConfig.DEFAULT_MENU_DIM; c().menuTextColor = ModConfig.DEFAULT_MENU_TEXT;
+            ModConfig.save();
+        }));
+        gen.add(new Setting.Button("Bunte Modul-Farben", "Jedes Modul bekommt eine eigene Farbe", "Bunt", false, () -> {
+            c().moduleColors = new java.util.ArrayList<>(ModConfig.COLORFUL_MODULE_COLORS);
             ModConfig.save();
         }));
 

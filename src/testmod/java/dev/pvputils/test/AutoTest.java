@@ -591,6 +591,7 @@ public class AutoTest implements ClientModInitializer {
             case 98 -> {
                 // Standard-Farben fürs Vorzeigen
                 ModConfig.get().moduleColors = new java.util.ArrayList<>(ModConfig.DEFAULT_MODULE_COLORS);
+                ModConfig.get().menuOpacity = ModConfig.DEFAULT_MENU_OPACITY; ModConfig.get().menuDim = ModConfig.DEFAULT_MENU_DIM; ModConfig.get().menuTint = ModConfig.DEFAULT_MENU_TINT;
                 mc.options.getGuiScale().setValue(2); mc.onResolutionChanged();
                 MainMenuScreen m = new MainMenuScreen(null); mc.setScreen(m); m.testSelectTab(0); wait = 10;
             }

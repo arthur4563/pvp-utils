@@ -18,14 +18,19 @@ public final class ModConfig {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("pvputils.json");
     /** Muss vor "instance" stehen, sonst ist sie beim Anlegen der Standard-Konfig noch null. */
-    public static final List<Integer> DEFAULT_MODULE_COLORS = List.of(0xF87171, 0xFBBF24, 0xFB923C, 0xC084FC, 0x34D399, 0x60A5FA, 0x22D3EE, 0xA1A1AA);
+    /** Standard-Look "A2 Lila": alles in einem Lila. */
+    public static final int LILA = 0x8B5CF6;
+    public static final List<Integer> DEFAULT_MODULE_COLORS = List.of(LILA, LILA, LILA, LILA, LILA, LILA, LILA, LILA);
+    /** Die frühere bunte Variante (eine Farbe pro Modul). */
+    public static final List<Integer> COLORFUL_MODULE_COLORS = List.of(0xF87171, 0xFBBF24, 0xFB923C, 0xC084FC, 0x34D399, 0x60A5FA, 0x22D3EE, 0xA1A1AA);
+    public static final int DEFAULT_MENU_TINT = 0x0E1016, DEFAULT_MENU_OPACITY = 80, DEFAULT_MENU_DIM = 33, DEFAULT_MENU_TEXT = 0xF4F4F5;
     private static ModConfig instance = new ModConfig();
 
     /** Version der Konfig, für einmalige Umstellungen. */
     public int configVersion = 0;
 
     // ---------- Allgemein ----------
-    public int accentColor = 0xFF3B82F6;
+    public int accentColor = 0xFF000000 | LILA;
 
     // ---------- Blast Checker ----------
     public boolean blastEnabled = true;
@@ -199,10 +204,10 @@ public final class ModConfig {
     public boolean menuAnimation = true;
     /** Farbe pro Modul: Blast, Totem, Warnungen, Gegner, InvSee, Item Lock, HUD, Allgemein. */
     public List<Integer> moduleColors = new ArrayList<>(DEFAULT_MODULE_COLORS);
-    public int menuTint = 0x0E1016;
-    public int menuOpacity = 85;
-    public int menuDim = 22;
-    public int menuTextColor = 0xF4F4F5;
+    public int menuTint = DEFAULT_MENU_TINT;
+    public int menuOpacity = DEFAULT_MENU_OPACITY;
+    public int menuDim = DEFAULT_MENU_DIM;
+    public int menuTextColor = DEFAULT_MENU_TEXT;
 
     // ---------- HUD ----------
     public boolean hudTextShadow = true;
@@ -285,5 +290,12 @@ public final class ModConfig {
         while (invseeItems.size() > 42) invseeItems.remove(invseeItems.size() - 1);
         // Einmalig (Version 2): Items mit Anzahl 0 in der InvSee-Übersicht standardmäßig ausblenden
         if (configVersion < 2) { invseeHideZero = true; configVersion = 2; }
+        // Einmalig (Version 3): neuer Standard-Look "A2 Lila" – nur wenn die alten Standard-Farben nie geändert wurden
+        if (configVersion < 3) {
+            if (moduleColors.equals(COLORFUL_MODULE_COLORS)) moduleColors = new ArrayList<>(DEFAULT_MODULE_COLORS);
+            if ((accentColor | 0xFF000000) == 0xFF3B82F6) accentColor = 0xFF000000 | LILA;
+            if (menuOpacity == 85 && menuDim == 22) { menuOpacity = DEFAULT_MENU_OPACITY; menuDim = DEFAULT_MENU_DIM; }
+            configVersion = 3;
+        }
     }
 }
