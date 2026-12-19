@@ -352,6 +352,8 @@ public class MainMenuScreen extends Screen {
         gen.add(new Setting.Toggle("Glatte Schrift", "Normale Schrift statt Minecraft-Pixelschrift", () -> c().smoothFont, v -> c().smoothFont = v));
         gen.add(new Setting.Cycle("Menü-Stil", "Klassisch, Milchglas hell oder dunkel", new String[]{"Klassisch", "Milchglas hell", "Milchglas dunkel"}, () -> c().menuStyle, v -> c().menuStyle = v));
         gen.add(new Setting.ColorPick("Farbe dunkles Milchglas", "Farbe fürs ganze Menü bei „Milchglas dunkel“", () -> c().darkGlassColor, v -> c().darkGlassColor = v & 0xFFFFFF));
+        gen.add(new Setting.Button("GUI-Editor", "Menü verkleinern, vergrößern und verschieben", "Bearbeiten…", true, () -> editMode = true));
+        gen.add(new Setting.Slider("Menü-Größe", "Wie groß das ganze Menü ist", 50, 150, () -> c().menuScale, v -> c().menuScale = v, v -> v + " %"));
         gen.add(new Setting.Toggle("Zoom-Animation", "Menü zoomt beim Öffnen auf und beim Schließen zu", () -> c().menuAnimation, v -> c().menuAnimation = v));
 
         gen.add(new Setting.Header("Farben"));
@@ -430,10 +432,33 @@ public class MainMenuScreen extends Screen {
 
     @Override
     protected void init() {
-        ww = Math.min(width - 16, 600);
-        wh = Math.min(height - 16, 340);
-        wx = (width - ww) / 2;
-        wy = (height - wh) / 2;
+        layoutWindow();
+        build(); // neu aufbauen, z.B. nach der Item-Auswahl für Boden-Items
+    }
+
+    // ---------- GUI-Editor: Menü verkleinern/vergrößern und verschieben
+    /** Aktuelle Menü-Größe (1 = normal). Alles im Menü wird in "Menü-Koordinaten" gerechnet und dann skaliert. */
+    private float ms = 1f;
+    private int lastScale = -1, lastOffX, lastOffY;
+    private boolean editMode;
+    /** 0 nichts, 1 verschieben, 2 Ecke ziehen */
+    private int editDrag;
+    private double edStartX, edStartY, edCenterX, edCenterY;
+    private int edStartScale, edStartOffX, edStartOffY;
+
+    private void layoutWindow() {
+        int baseW = Math.min(width - 16, 600), baseH = Math.min(height - 16, 340);
+        ms = c().menuScale / 100f;
+        ms = Math.min(ms, Math.min((width - 8f) / baseW, (height - 8f) / baseH));
+        lastScale = c().menuScale; lastOffX = c().menuOffX; lastOffY = c().menuOffY;
+        ww = baseW;
+        wh = baseH;
+        float vw = width / ms, vh = height / ms;
+        wx = Math.round((vw - ww) / 2f + c().menuOffX / ms);
+        wy = Math.round((vh - wh) / 2f + c().menuOffY / ms);
+        int m = Math.round(4 / ms);
+        wx = Math.max(m, Math.min(Math.round(vw - ww) - m, wx));
+        wy = Math.max(m, Math.min(Math.round(vh - wh) - m, wy));
         side = ww < 360 ? 30 : 118;
         navY = compact() ? 36 : 58;
         showPreview = ww >= 520;
@@ -448,7 +473,82 @@ public class MainMenuScreen extends Screen {
         listY = baseListY = wy + 50;
         listW = prevX - listX - 18;
         listH = baseListH = wh - 50 - 10;
-        build(); // neu aufbauen, z.B. nach der Item-Auswahl für Boden-Items
+    }
+
+    /** Für den automatischen Test: GUI-Editor an/aus. */
+    public void testEdit(boolean on) { editMode = on; }
+
+    private Click scaled(Click c) { return new Click(c.x() / ms, c.y() / ms, c.buttonInfo()); }
+
+    /** Werkzeugleiste oben im GUI-Editor: {x, y, Breite} für −, +, Zurücksetzen, Fertig. */
+    private int[][] editButtons() {
+        String[] l = {"−", "+", "Zurücksetzen", "Fertig"};
+        int[] w = new int[4]; int total = 0;
+        for (int i = 0; i < 4; i++) { w[i] = Math.max(18, textRenderer.getWidth(l[i]) + 14); total += w[i] + 4; }
+        int label = textRenderer.getWidth("Menü-Größe: 150 %") + 12;
+        int x = (width - (label + total)) / 2 + label, y = 8;
+        int[][] out = new int[4][];
+        for (int i = 0; i < 4; i++) { out[i] = new int[]{x, y, w[i]}; x += w[i] + 4; }
+        return out;
+    }
+
+    private void renderEditor(DrawContext ctx, int mx, int my) {
+        Ui.smoothActive = c().smoothFont;
+        try {
+            float rx = wx * ms, ry = wy * ms, rw = ww * ms, rh = wh * ms;
+            int a = Ui.accent();
+            ctx.fill(Math.round(rx) - 2, Math.round(ry) - 2, Math.round(rx + rw) + 2, Math.round(ry) - 1, a);
+            ctx.fill(Math.round(rx) - 2, Math.round(ry + rh) + 1, Math.round(rx + rw) + 2, Math.round(ry + rh) + 2, a);
+            ctx.fill(Math.round(rx) - 2, Math.round(ry) - 1, Math.round(rx) - 1, Math.round(ry + rh) + 1, a);
+            ctx.fill(Math.round(rx + rw) + 1, Math.round(ry) - 1, Math.round(rx + rw) + 2, Math.round(ry + rh) + 1, a);
+            float[][] cs = {{rx, ry}, {rx + rw, ry}, {rx, ry + rh}, {rx + rw, ry + rh}};
+            for (float[] cc : cs) { Ui.roundHi(ctx, cc[0] - 5, cc[1] - 5, 10, 10, 5, a); Ui.roundHi(ctx, cc[0] - 3, cc[1] - 3, 6, 6, 3, 0xFFFFFFFF); }
+            // Werkzeugleiste
+            int[][] b = editButtons();
+            int label = textRenderer.getWidth("Menü-Größe: 150 %") + 12;
+            int bx0 = b[0][0] - label - 6, bx1 = b[3][0] + b[3][2] + 6;
+            Ui.shadow(ctx, bx0, 4, bx1 - bx0, 26, 10, 6, 0x60);
+            Ui.box(ctx, bx0, 4, bx1 - bx0, 26, 0xF0FFFFFF, 0x22000000, 10);
+            int t = Ui.TEXT; Ui.TEXT = 0xFF1C1B22;
+            ctx.drawText(textRenderer, "Menü-Größe: " + c().menuScale + " %", bx0 + 10, 13, 0xFF1C1B22, false);
+            String[] l = {"−", "+", "Zurücksetzen", "Fertig"};
+            boolean light = Ui.light; Ui.light = true;
+            for (int i = 0; i < 4; i++) Ui.button(ctx, textRenderer, b[i][0], b[i][1], b[i][2], 18, l[i], Ui.in(mx, my, b[i][0], b[i][1], b[i][2], 18), i == 3);
+            Ui.light = light; Ui.TEXT = t;
+            String hint = "Menü ziehen = verschieben · Ecken ziehen oder Mausrad = Größe";
+            int hw = textRenderer.getWidth(hint);
+            Ui.roundHi(ctx, (width - hw) / 2f - 8, height - 22, hw + 16, 16, 8, 0xC0000000);
+            ctx.drawText(textRenderer, hint, (width - hw) / 2, height - 18, 0xFFFFFFFF, false);
+        } finally { Ui.smoothActive = false; }
+    }
+
+    private void setScale(int v) { c().menuScale = Math.max(50, Math.min(150, v)); layoutWindow(); }
+
+    private boolean editorClick(double x, double y) {
+        int[][] b = editButtons();
+        if (Ui.in(x, y, b[0][0], b[0][1], b[0][2], 18)) { setScale(c().menuScale - 5); ModConfig.save(); return true; }
+        if (Ui.in(x, y, b[1][0], b[1][1], b[1][2], 18)) { setScale(c().menuScale + 5); ModConfig.save(); return true; }
+        if (Ui.in(x, y, b[2][0], b[2][1], b[2][2], 18)) { c().menuScale = 100; c().menuOffX = 0; c().menuOffY = 0; layoutWindow(); ModConfig.save(); return true; }
+        if (Ui.in(x, y, b[3][0], b[3][1], b[3][2], 18)) { editMode = false; ModConfig.save(); return true; }
+        float rx = wx * ms, ry = wy * ms, rw = ww * ms, rh = wh * ms;
+        edStartX = x; edStartY = y; edStartScale = c().menuScale; edStartOffX = c().menuOffX; edStartOffY = c().menuOffY;
+        edCenterX = rx + rw / 2; edCenterY = ry + rh / 2;
+        float[][] cs = {{rx, ry}, {rx + rw, ry}, {rx, ry + rh}, {rx + rw, ry + rh}};
+        for (float[] cc : cs) if (Math.abs(x - cc[0]) <= 7 && Math.abs(y - cc[1]) <= 7) { editDrag = 2; return true; }
+        if (x >= rx && y >= ry && x < rx + rw && y < ry + rh) { editDrag = 1; return true; }
+        return true;
+    }
+
+    private void editorDrag(double x, double y) {
+        if (editDrag == 1) {
+            c().menuOffX = edStartOffX + (int) Math.round(x - edStartX);
+            c().menuOffY = edStartOffY + (int) Math.round(y - edStartY);
+            layoutWindow();
+        } else if (editDrag == 2) {
+            double d0 = Math.max(10, Math.hypot(edStartX - edCenterX, edStartY - edCenterY));
+            double d1 = Math.hypot(x - edCenterX, y - edCenterY);
+            setScale((int) Math.round(edStartScale * d1 / d0));
+        }
     }
 
     // ---------- Unterseiten: Module mit mehreren Bereichen bekommen oben Reiter
@@ -588,7 +688,13 @@ public class MainMenuScreen extends Screen {
     public void render(DrawContext ctx, int mx, int my, float delta) {
         float t = openAmount();
         if (closing && t <= 0f) { client.setScreen(parent); return; }
+        if (active == null && (c().menuScale != lastScale || c().menuOffX != lastOffX || c().menuOffY != lastOffY)) layoutWindow();
         super.render(ctx, mx, my, delta);
+        int realMx = mx, realMy = my;
+        mx = (int) Math.floor(mx / ms); my = (int) Math.floor(my / ms);
+        ctx.getMatrices().pushMatrix();
+        ctx.getMatrices().scale(ms, ms);
+        Ui.fontScale = ms;
         float e = 1f - (1f - t) * (1f - t) * (1f - t); // schnell starten, weich enden
         float s = 0.7f + 0.3f * e;
         float cx = wx + ww / 2f, cy = wy + wh / 2f;
@@ -607,7 +713,10 @@ public class MainMenuScreen extends Screen {
             Ui.accentOverride = 0; Ui.smoothActive = false; Ui.TEXT = Ui.TEXT_DEFAULT;
             Ui.light = false; Ui.headOverride = 0; Ui.MUTED = Ui.MUTED_DEFAULT; Ui.OFF = Ui.OFF_DEFAULT;
             ctx.getMatrices().popMatrix();
+            ctx.getMatrices().popMatrix();
+            Ui.fontScale = 1f;
         }
+        if (editMode) renderEditor(ctx, realMx, realMy);
     }
 
     private int style() { return Math.floorMod(c().menuStyle, 3); }
@@ -1051,8 +1160,10 @@ public class MainMenuScreen extends Screen {
     @Override
     public boolean mouseClicked(Click click, boolean doubled) {
         if (animating()) return true;
+        if (editMode) { Ui.smoothActive = c().smoothFont; try { return click.button() != 0 || editorClick(click.x(), click.y()); } finally { Ui.smoothActive = false; } }
         Ui.smoothActive = c().smoothFont;
-        try { return clicked(click, doubled); } finally { Ui.smoothActive = false; }
+        Ui.fontScale = ms;
+        try { return clicked(scaled(click), doubled); } finally { Ui.smoothActive = false; Ui.fontScale = 1f; }
     }
 
     private boolean clicked(Click click, boolean doubled) {
@@ -1112,24 +1223,28 @@ public class MainMenuScreen extends Screen {
 
     @Override
     public boolean mouseDragged(Click click, double dx, double dy) {
-        if (active != null) { active.drag(click.x(), listX, listW); return true; }
+        if (editMode) { editorDrag(click.x(), click.y()); return true; }
+        if (active != null) { active.drag(click.x() / ms, listX, listW); return true; }
         return super.mouseDragged(click, dx, dy);
     }
 
     @Override
     public boolean mouseReleased(Click click) {
+        if (editMode) { if (editDrag != 0) ModConfig.save(); editDrag = 0; return true; }
         if (active != null) { active.release(); ModConfig.save(); }
         return super.mouseReleased(click);
     }
 
     @Override
     public boolean mouseScrolled(double mx, double my, double h, double v) {
+        if (editMode) { setScale(c().menuScale + (v > 0 ? 5 : -5)); ModConfig.save(); return true; }
         scroll -= v * 16;
         return true;
     }
 
     @Override
     public boolean keyPressed(KeyInput input) {
+        if (editMode) { if (input.key() == 256) { editMode = false; ModConfig.save(); } return true; }
         if (searchFocused) {
             int k = input.key();
             if (k == 259) { if (!search.isEmpty()) { search = search.substring(0, search.length() - 1); scroll = 0; } return true; }

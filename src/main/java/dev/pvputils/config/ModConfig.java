@@ -271,6 +271,8 @@ public final class ModConfig {
     public int menuStyle = 1;
     /** Farbe vom dunklen Milchglas (gilt fürs ganze Menü) */
     public int darkGlassColor = LILA;
+    /** Größe vom Menü in % und Verschiebung in GUI-Pixeln (GUI-Editor) */
+    public int menuScale = 100, menuOffX = 0, menuOffY = 0;
     public int menuTint = DEFAULT_MENU_TINT;
     public int menuOpacity = DEFAULT_MENU_OPACITY;
     public int menuDim = DEFAULT_MENU_DIM;
@@ -377,6 +379,8 @@ public final class ModConfig {
         if (moduleColors == null || moduleColors.size() != 8) moduleColors = new ArrayList<>(DEFAULT_MODULE_COLORS);
         menuOpacity = Math.max(30, Math.min(100, menuOpacity));
         menuDim = Math.max(0, Math.min(90, menuDim));
+        menuScale = Math.max(50, Math.min(150, menuScale));
+        menuOffX = Math.max(-2000, Math.min(2000, menuOffX)); menuOffY = Math.max(-2000, Math.min(2000, menuOffY));
         totemHudScale = Math.max(50, Math.min(250, totemHudScale));
         totemCounterSize = Math.max(40, Math.min(120, totemCounterSize));
         effHudScale = Math.max(50, Math.min(250, effHudScale));
