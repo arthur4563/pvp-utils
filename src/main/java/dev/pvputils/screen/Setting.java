@@ -57,7 +57,7 @@ public abstract class Setting {
         public Header(String l) { super(l, ""); }
         @Override public void render(DrawContext c, int x, int y, int w, int mx, int my) {
             // Überschrift über der eigenen Karte der Gruppe
-            c.drawText(tr(), label.toUpperCase(), x, y + 3, Ui.accent(), false);
+            c.drawText(tr(), label, x, y + 3, Ui.accent(), false);
         }
         @Override protected void renderControl(DrawContext c, int x, int y, int w, int mx, int my) {}
     }
@@ -105,7 +105,7 @@ public abstract class Setting {
         @Override protected void renderControl(DrawContext c, int x, int y, int w, int mx, int my) {
             int bw = bw(), bx = x + w - bw;
             boolean hover = Ui.in(mx, my, bx, y + 4, bw, 17);
-            Ui.box(c, bx, y + 4, bw, 17, hover ? 0xFF24262C : 0xFF1D1F24, Ui.FIELD_BORDER);
+            Ui.box(c, bx, y + 4, bw, 17, hover ? 0x2EFFFFFF : 0x1AFFFFFF, 0x14FFFFFF, 6);
             int i = Math.floorMod(get.getAsInt(), options.length);
             c.drawText(tr(), options[i], bx + 6, y + 9, Ui.TEXT, false);
             c.drawText(tr(), "▸", bx + bw - 10, y + 9, Ui.MUTED, false);
@@ -156,14 +156,17 @@ public abstract class Setting {
                 Ui.roundHi(c, px, y + 7, 10, 10, 5, 0xFF000000 | PRESETS[i]);
             }
             int bx = barX(x, w);
-            for (int i = 0; i < BAR; i++) c.fill(bx + i, y + 8, bx + i + 1, y + 16, 0xFF000000 | hue(i / (float) BAR));
+            // Farbbalken mit runden Enden
+            Ui.roundHi(c, bx, y + 8, 8, 8, 4, 0xFF000000 | hue(0));
+            Ui.roundHi(c, bx + BAR - 8, y + 8, 8, 8, 4, 0xFF000000 | hue((BAR - 1) / (float) BAR));
+            for (int i = 4; i < BAR - 4; i++) c.fill(bx + i, y + 8, bx + i + 1, y + 16, 0xFF000000 | hue(i / (float) BAR));
             float[] hsb = java.awt.Color.RGBtoHSB((cur >> 16) & 255, (cur >> 8) & 255, cur & 255, null);
             boolean preset = false;
             for (int p : PRESETS) if (p == cur) preset = true;
             if (!preset) {
                 int kx = bx + Math.round(hsb[0] * (BAR - 1));
-                c.fill(kx - 1, y + 6, kx + 2, y + 18, 0xFFFFFFFF);
-                c.fill(kx, y + 7, kx + 1, y + 17, 0xFF000000 | cur);
+                Ui.roundHi(c, kx - 2.5f, y + 5, 6, 14, 3, 0xFFFFFFFF);
+                Ui.roundHi(c, kx - 1.5f, y + 6, 4, 12, 2, 0xFF000000 | cur);
             }
         }
         @Override public boolean click(double mx, double my, int x, int y, int w) {
@@ -204,7 +207,7 @@ public abstract class Setting {
         @Override protected int controlWidth(int w) { return fw(w); }
         @Override protected void renderControl(DrawContext c, int x, int y, int w, int mx, int my) {
             int fw = fw(w), fx = x + w - fw;
-            Ui.box(c, fx, y + 4, fw, 17, Ui.FIELD, focused ? Ui.accent() : Ui.FIELD_BORDER);
+            Ui.box(c, fx, y + 4, fw, 17, 0x59000000, focused ? Ui.accent() : 0x1FFFFFFF, 6);
             String v = get.get();
             String shown = v.isEmpty() && !focused ? placeholder : v;
             // nur das Ende anzeigen, wenn zu lang

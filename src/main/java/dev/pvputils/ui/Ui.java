@@ -17,7 +17,7 @@ public final class Ui {
     public static int TEXT = 0xFFF4F4F5;
     public static final int TEXT_DEFAULT = 0xFFF4F4F5;
     public static final int MUTED = 0xFFA1A1AA;
-    public static final int OFF = 0xFF3A3D45;
+    public static final int OFF = 0xFF555A64;
     public static final int GOLD = 0xFFFBBF24;
     public static final int RED = 0xFFF87171;
 
@@ -59,35 +59,81 @@ public final class Ui {
     public static int withAlpha(int rgb, int alpha0to255) { return (alpha0to255 << 24) | (rgb & 0xFFFFFF); }
 
     /**
-     * Abgerundetes Rechteck, gezeichnet in echter Bildschirm-Auflösung (nicht in groben GUI-Pixeln),
-     * damit Ecken bei großer GUI-Größe nicht treppig aussehen. Maße in GUI-Einheiten.
+     * Abgerundetes Rechteck in echter Bildschirm-Auflösung mit weichen (geglätteten) Ecken.
+     * Maße in GUI-Einheiten.
      */
     public static void roundHi(DrawContext c, float x, float y, float w, float h, float r, int color) {
-        float sf = (float) net.minecraft.client.MinecraftClient.getInstance().getWindow().getScaleFactor();
-        if (sf <= 0) sf = 1;
+        roundHi(c, x, y, w, h, r, color, 15);
+    }
+
+    /** Wie roundHi, aber nur die Ecken aus mask sind rund (1 = oben links, 2 = oben rechts, 4 = unten links, 8 = unten rechts). */
+    public static void roundHi(DrawContext c, float x, float y, float w, float h, float r, int color, int mask) {
+        float sf = guiScale();
         c.getMatrices().pushMatrix();
         c.getMatrices().scale(1f / sf, 1f / sf);
-        int X = Math.round(x * sf), Y = Math.round(y * sf), W = Math.round(w * sf), H = Math.round(h * sf);
+        int X = Math.round(x * sf), Y = Math.round(y * sf), W = Math.round(x * sf + w * sf) - X, H = Math.round(y * sf + h * sf) - Y;
         int R = Math.max(0, Math.min(Math.round(r * sf), Math.min(W, H) / 2));
-        for (int i = 0; i < R; i++) {
-            double dy = R - i - 0.5;
-            int inset = (int) Math.round(R - Math.sqrt(Math.max(0, R * (double) R - dy * dy)));
-            c.fill(X + inset, Y + i, X + W - inset, Y + i + 1, color);
-            c.fill(X + inset, Y + H - 1 - i, X + W - inset, Y + H - i, color);
+        if (W > 0 && H > 0) {
+            if (R <= 0 || mask == 0) c.fill(X, Y, X + W, Y + H, color);
+            else {
+                for (int i = 0; i < R; i++) {
+                    aaRow(c, X, Y + i, W, R, i, (mask & 1) != 0, (mask & 2) != 0, color);
+                    aaRow(c, X, Y + H - 1 - i, W, R, i, (mask & 4) != 0, (mask & 8) != 0, color);
+                }
+                if (H - 2 * R > 0) c.fill(X, Y + R, X + W, Y + H - R, color);
+            }
         }
-        if (H - 2 * R > 0) c.fill(X, Y + R, X + W, Y + H - R, color);
         c.getMatrices().popMatrix();
+    }
+
+    /** Abstand des Kreisbogens vom Rand in Höhe yy (0 = ganz außen). */
+    private static double arcInset(int R, double yy) {
+        double dy = R - yy;
+        return R - Math.sqrt(Math.max(0, (double) R * R - dy * dy));
+    }
+
+    /** Eine Pixelreihe einer Ecke: voller Teil + halbdurchsichtige Kantenpixel (Kantenglättung). */
+    private static void aaRow(DrawContext c, int X, int Y, int W, int R, int i, boolean left, boolean right, int color) {
+        int solid = (int) Math.ceil(arcInset(R, i) - 1e-6);
+        int from = (int) Math.floor(arcInset(R, i + 1));
+        int l = left ? solid : 0, r = right ? solid : 0;
+        if (W - l - r > 0) c.fill(X + l, Y, X + W - r, Y + 1, color);
+        int a = color >>> 24, rgb = color & 0xFFFFFF;
+        for (int j = from; j < solid; j++) {
+            int cnt = 0;
+            for (int sy = 0; sy < 4; sy++) {
+                double b = arcInset(R, i + (sy + 0.5) / 4);
+                for (int sx = 0; sx < 4; sx++) if (j + (sx + 0.5) / 4 >= b) cnt++;
+            }
+            if (cnt == 0) continue;
+            int col = (Math.round(a * cnt / 16f) << 24) | rgb;
+            if (left) c.fill(X + j, Y, X + j + 1, Y + 1, col);
+            if (right) c.fill(X + W - 1 - j, Y, X + W - j, Y + 1, col);
+        }
     }
 
     /** Rechteck mit abgerundeten Ecken. */
     public static void round(DrawContext c, int x, int y, int w, int h, int color) {
-        roundHi(c, x, y, w, h, Math.min(3, Math.min(w, h) / 2f), color);
+        roundHi(c, x, y, w, h, Math.min(5, Math.min(w, h) / 2f), color);
     }
 
     /** Box mit 1px Rand. */
     public static void box(DrawContext c, int x, int y, int w, int h, int bg, int border) {
-        round(c, x, y, w, h, border);
-        round(c, x + 1, y + 1, w - 2, h - 2, bg);
+        box(c, x, y, w, h, bg, border, Math.min(5, Math.min(w, h) / 2f));
+    }
+
+    /** Box mit 1px Rand und eigenem Eckenradius. */
+    public static void box(DrawContext c, float x, float y, float w, float h, int bg, int border, float r) {
+        roundHi(c, x, y, w, h, r, border);
+        roundHi(c, x + 1, y + 1, w - 2, h - 2, Math.max(0, r - 1), bg);
+    }
+
+    /** Weicher Schatten um ein abgerundetes Rechteck. */
+    public static void shadow(DrawContext c, float x, float y, float w, float h, float r, int size, int alpha) {
+        for (int i = size; i >= 1; i--) {
+            int a = Math.round(alpha * (1f - i / (float) (size + 1)) / size * 1.6f);
+            roundHi(c, x - i, y - i + 2, w + 2 * i, h + 2 * i, r + i, a << 24);
+        }
     }
 
     public static void toggle(DrawContext c, int x, int y, boolean on) {
@@ -98,16 +144,17 @@ public final class Ui {
 
     public static void slider(DrawContext c, int x, int y, int w, float frac) {
         frac = Math.max(0, Math.min(1, frac));
-        roundHi(c, x, y + 3, w, 2, 1, OFF);
+        roundHi(c, x, y + 2.5f, w, 3, 1.5f, OFF);
         float fx = x + w * frac;
-        roundHi(c, x, y + 3, fx - x, 2, 1, accent());
+        roundHi(c, x, y + 2.5f, fx - x, 3, 1.5f, accent());
+        roundHi(c, fx - 5, y - 1, 10, 10, 5, withAlpha(accent(), 0x55));
         roundHi(c, fx - 4, y, 8, 8, 4, 0xFFFFFFFF);
     }
 
     public static void button(DrawContext c, TextRenderer tr, int x, int y, int w, int h, String label, boolean hover, boolean primary) {
-        int bg = primary ? accent() : (hover ? 0xFF2A2D34 : 0xFF1D1F24);
+        int bg = primary ? accent() : (hover ? 0x2EFFFFFF : 0x1AFFFFFF);
         if (primary && hover) bg = brighten(bg);
-        if (primary) round(c, x, y, w, h, bg); else box(c, x, y, w, h, bg, FIELD_BORDER);
+        if (primary) roundHi(c, x, y, w, h, 6, bg); else box(c, x, y, w, h, bg, 0x14FFFFFF, 6);
         c.drawText(tr, label, x + (w - tr.getWidth(label)) / 2, y + (h - 8) / 2, primary ? textOn(bg) : TEXT, false);
     }
 

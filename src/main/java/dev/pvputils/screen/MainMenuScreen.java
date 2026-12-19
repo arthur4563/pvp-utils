@@ -466,19 +466,20 @@ public class MainMenuScreen extends Screen {
     }
 
     private void renderMenu(DrawContext ctx, int mx, int my, float delta) {
-        Ui.box(ctx, wx, wy, ww, wh, Ui.withAlpha(c().menuTint, Math.round(c().menuOpacity * 2.55f)), 0x30FFFFFF);
+        Ui.shadow(ctx, wx, wy, ww, wh, 12, 10, 0x70);
+        Ui.box(ctx, wx, wy, ww, wh, Ui.withAlpha(c().menuTint, Math.round(c().menuOpacity * 2.55f)), 0x26FFFFFF, 12);
 
         // ---------- Seitenleiste
-        ctx.fill(wx + 1, wy + 1, wx + side, wy + wh - 1, 0x40000000);
+        Ui.roundHi(ctx, wx + 1, wy + 1, side - 1, wh - 2, 11, 0x40000000, 1 | 4);
         ctx.fill(wx + side, wy + 1, wx + side + 1, wy + wh - 1, 0x18FFFFFF);
-        Ui.round(ctx, wx + 6 + (compact() ? 0 : 4), wy + 10, 18, 18, Ui.accent());
+        Ui.roundHi(ctx, wx + 6 + (compact() ? 0 : 4), wy + 10, 18, 18, 6, Ui.accent());
         ctx.drawText(textRenderer, "PU", wx + 15 + (compact() ? 0 : 4) - textRenderer.getWidth("PU") / 2, wy + 15, Ui.textOn(Ui.accent()), false);
         if (!compact()) {
         ctx.drawText(textRenderer, "PvP Utils", wx + 34, wy + 10, Ui.TEXT, false);
         ctx.drawText(textRenderer, "Version " + dev.pvputils.update.Updater.currentVersion(), wx + 34, wy + 20, 0xFF8B8F99, false);
         // Suchfeld
         int sx = wx + 8, sy = wy + 36, sw = side - 16;
-        Ui.box(ctx, sx, sy, sw, 16, 0x14FFFFFF, searchFocused ? Ui.accent() : 0x22FFFFFF);
+        Ui.box(ctx, sx, sy, sw, 16, 0x40000000, searchFocused ? Ui.accent() : 0x1AFFFFFF, 8);
         String st = search.isEmpty() && !searchFocused ? "Suchen…" : search + (searchFocused && (System.currentTimeMillis() / 500) % 2 == 0 ? "_" : "");
         ctx.drawText(textRenderer, Setting.fit(st, sw - 10), sx + 5, sy + 4, search.isEmpty() && !searchFocused ? 0xFF6B6F78 : Ui.TEXT, false);
         }
@@ -487,12 +488,14 @@ public class MainMenuScreen extends Screen {
             int ny = wy + navY + i * NAV_H;
             boolean sel = i == tab && search.isBlank(), hover = Ui.in(mx, my, wx + 6, ny, side - 12, NAV_H - 2);
             int mc = moduleColor(i);
-            if (sel) Ui.round(ctx, wx + 6, ny, side - 12, NAV_H - 2, Ui.withAlpha(mc, 0x30));
-            else if (hover) Ui.round(ctx, wx + 6, ny, side - 12, NAV_H - 2, 0x14FFFFFF);
+            if (sel) {
+                Ui.roundHi(ctx, wx + 6, ny, side - 12, NAV_H - 2, 7, Ui.withAlpha(mc, 0x2E));
+                Ui.roundHi(ctx, wx + 3, ny + 4, 2.5f, NAV_H - 10, 1.25f, 0xFF000000 | mc);
+            } else if (hover) Ui.roundHi(ctx, wx + 6, ny, side - 12, NAV_H - 2, 7, 0x12FFFFFF);
             // Icon auf einem kleinen Feld in der Modul-Farbe (Icon scharf skaliert)
             float isz = 16 * iconScale, tile = isz + 3;
             float tx0 = wx + (compact() ? 7 : 8), ty0 = ny + (NAV_H - 2 - tile) / 2f;
-            Ui.roundHi(ctx, tx0, ty0, tile, tile, 3, Ui.withAlpha(mc, sel ? 0x55 : 0x26));
+            Ui.roundHi(ctx, tx0, ty0, tile, tile, 5, Ui.withAlpha(mc, sel ? 0x55 : 0x22));
             ctx.getMatrices().pushMatrix();
             ctx.getMatrices().translate(Ui.snap(tx0 + 1.5f), Ui.snap(ty0 + 1.5f));
             ctx.getMatrices().scale(iconScale, iconScale);
@@ -524,7 +527,7 @@ public class MainMenuScreen extends Screen {
 
         // ---------- Vorschau-Spalte
         if (showPreview) {
-        ctx.fill(prevX, wy + 1, wx + ww - 1, wy + wh - 1, 0x40000000);
+        Ui.roundHi(ctx, prevX, wy + 1, wx + ww - 1 - prevX, wh - 2, 11, 0x40000000, 2 | 8);
         ctx.fill(prevX, wy + 1, prevX + 1, wy + wh - 1, 0x18FFFFFF);
         ctx.enableScissor(prevX + 1, wy + 1, wx + ww - 1, wy + wh - 1);
         renderPreview(ctx, prevX + 10, wy + 12, wx + ww - prevX - 20, mx, my);
@@ -543,7 +546,7 @@ public class MainMenuScreen extends Screen {
         int top = listY - (int) scroll;
         for (Card cd : cards) {
             if (top + cd.y() + cd.h() > listY && top + cd.y() < listY + listH)
-                Ui.box(ctx, listX - 8, top + cd.y(), listW + 16, cd.h(), 0x10FFFFFF, 0x1CFFFFFF);
+                Ui.box(ctx, listX - 8, top + cd.y(), listW + 16, cd.h(), 0x0DFFFFFF, 0x17FFFFFF, 9);
         }
         for (Row it : lay) {
             int y = top + it.y();
@@ -554,7 +557,7 @@ public class MainMenuScreen extends Screen {
         if (maxScroll > 0) {
             int barH = Math.max(20, (int) (listH * listH / (double) contentHeight()));
             int barY = listY + (int) ((listH - barH) * (scroll / maxScroll));
-            ctx.fill(listX + listW + 10, barY, listX + listW + 12, barY + barH, 0xFF3A3D45);
+            Ui.roundHi(ctx, listX + listW + 10, barY, 3, barH, 1.5f, 0x40FFFFFF);
         }
         if (TABS[tab].equals("Allgemein") && confirmReset) {
             ctx.drawText(textRenderer, "Nochmal klicken zum Bestätigen!", listX, wy + wh - 8, Ui.RED, false);
@@ -569,7 +572,7 @@ public class MainMenuScreen extends Screen {
         ModConfig cfg = c();
         switch (TABS[tab]) {
             case "Blast" -> {
-                Ui.box(ctx, x, y, w, 96, Ui.CARD, Ui.BORDER);
+                Ui.box(ctx, x, y, w, 96, 0x40000000, 0x17FFFFFF, 8);
                 ItemStack[] armor = previewArmor();
                 ctx.getMatrices().pushMatrix();
                 ctx.getMatrices().translate(Ui.snap(x + w / 2f - 10), Ui.snap(y + 6));
@@ -593,7 +596,7 @@ public class MainMenuScreen extends Screen {
             }
             case "Warnungen" -> {
                 int ph = 120;
-                Ui.box(ctx, x, y, w, ph, 0xFF2A3A24, Ui.BORDER);
+                Ui.box(ctx, x, y, w, ph, 0xFF2A3A24, 0x17FFFFFF, 8);
                 float a = dev.pvputils.warn.TotemWarning.pulse(cfg);
                 if (cfg.warnEnabled && cfg.warnVignette) dev.pvputils.warn.TotemWarning.drawVignette(ctx, x + 1, y + 1, w - 2, ph - 2, cfg.warnColor, a);
                 else if (cfg.armorWarnEnabled && cfg.armorWarnVignette) dev.pvputils.warn.TotemWarning.drawVignette(ctx, x + 1, y + 1, w - 2, ph - 2, cfg.armorWarnColor, a);
@@ -665,7 +668,7 @@ public class MainMenuScreen extends Screen {
             case "Item Lock" -> {
                 List<String> locked = cfg.lockedItems;
                 int rows = Math.max(1, (locked.size() + 5) / 6);
-                Ui.box(ctx, x, y, w, 8 + Math.min(rows, 6) * 20, Ui.CARD, Ui.BORDER);
+                Ui.box(ctx, x, y, w, 8 + Math.min(rows, 6) * 20, 0x40000000, 0x17FFFFFF, 8);
                 for (int i = 0; i < Math.min(locked.size(), 36); i++) {
                     int ix = x + 6 + (i % 6) * 20, iy = y + 6 + (i / 6) * 20;
                     ItemStack st = InvseeOverlay.iconFor(locked.get(i));
@@ -679,7 +682,7 @@ public class MainMenuScreen extends Screen {
                 ctx.drawText(textRenderer, "Verschieben geht.", x, ty + 22, 0xFFD4D4D8, false);
             }
             case "HUD" -> {
-                Ui.box(ctx, x, y, w, 80, 0xFF24331F, Ui.BORDER);
+                Ui.box(ctx, x, y, w, 80, 0xFF24331F, 0x17FFFFFF, 8);
                 int px = x + 4 + (int) ((w - 50) * Math.min(1, cfg.totemHudX / (double) Math.max(1, width - 60)));
                 int py = y + 4 + (int) (50 * Math.min(1, cfg.totemHudY / (double) Math.max(1, height - 40)));
                 Ui.round(ctx, px, py, 44, 22, Ui.withAlpha(0x0C0D10, 220));
