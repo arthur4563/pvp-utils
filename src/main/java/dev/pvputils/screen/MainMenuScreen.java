@@ -400,7 +400,35 @@ public class MainMenuScreen extends Screen {
     /** Für den automatischen Test: Suchtext setzen. */
     public void testSearch(String q) { search = q; scroll = 0; }
 
-    private int contentHeight() { return current().size() * Setting.H + 8; }
+    // ---------- Aufteilung: jede Gruppe (Überschrift) bekommt eine eigene Karte
+    private record Row(Setting s, int y, int h) {}
+    private record Card(int y, int h) {}
+    private static final int HEAD_H = 14, HEAD_GAP = 10, CARD_PAD = 2;
+    private final List<Row> lay = new ArrayList<>();
+    private final List<Card> cards = new ArrayList<>();
+    private int layH;
+
+    private void layout() {
+        lay.clear(); cards.clear();
+        List<Setting> l = current();
+        int y = 0, start = -1;
+        for (int i = 0; i < l.size(); i++) {
+            Setting st = l.get(i);
+            if (st instanceof Setting.Header) {
+                if (start >= 0) { y += CARD_PAD; cards.add(new Card(start, y - start)); start = -1; }
+                if (i > 0) y += HEAD_GAP;
+                lay.add(new Row(st, y, HEAD_H)); y += HEAD_H;
+            } else {
+                if (start < 0) { start = y; y += CARD_PAD; }
+                st.noLine = i == l.size() - 1 || l.get(i + 1) instanceof Setting.Header;
+                lay.add(new Row(st, y, Setting.H)); y += Setting.H;
+            }
+        }
+        if (start >= 0) { y += CARD_PAD; cards.add(new Card(start, y - start)); }
+        layH = y;
+    }
+
+    private int contentHeight() { layout(); return layH; }
 
     /** Spiel bleibt sichtbar: nur leicht abdunkeln, keine Unschärfe (Glas-Stil). */
     @Override
@@ -511,13 +539,15 @@ public class MainMenuScreen extends Screen {
         // ---------- Einstellungen (Karte, scrollbar)
         double maxScroll = Math.max(0, contentHeight() - listH);
         scroll = Math.max(0, Math.min(maxScroll, scroll));
-        int cardH = Math.min(listH, contentHeight());
-        Ui.box(ctx, listX - 8, listY, listW + 16, cardH, 0x10FFFFFF, 0x1CFFFFFF);
-        ctx.enableScissor(listX - 7, listY + 1, listX + listW + 7, listY + listH - 1);
-        int y = listY + 4 - (int) scroll;
-        for (Setting s : current()) {
-            if (y + Setting.H > listY && y < listY + listH) s.render(ctx, listX, y, listW, mx, my);
-            y += Setting.H;
+        ctx.enableScissor(listX - 8, listY, listX + listW + 8, listY + listH);
+        int top = listY - (int) scroll;
+        for (Card cd : cards) {
+            if (top + cd.y() + cd.h() > listY && top + cd.y() < listY + listH)
+                Ui.box(ctx, listX - 8, top + cd.y(), listW + 16, cd.h(), 0x10FFFFFF, 0x1CFFFFFF);
+        }
+        for (Row it : lay) {
+            int y = top + it.y();
+            if (y + it.h() > listY && y < listY + listH) it.s().render(ctx, listX, y, listW, mx, my);
         }
         ctx.disableScissor();
         if (searching && current().isEmpty()) ctx.drawText(textRenderer, "Nichts gefunden", listX, listY + 10, 0xFF8B8F99, false);
@@ -762,14 +792,16 @@ public class MainMenuScreen extends Screen {
         // Einstellungen
         unfocusAll();
         if (Ui.in(mx, my, listX - 8, listY, listW + 16, listH)) {
-            int y = listY + 4 - (int) scroll;
-            for (Setting s : current()) {
-                if (my >= y && my < y + Setting.H) {
+            layout();
+            int top = listY - (int) scroll;
+            for (Row it : lay) {
+                Setting s = it.s(); int y = top + it.y();
+                if (my >= y && my < y + it.h()) {
+                    if (s instanceof Setting.Header) return true;
                     if (!(s instanceof Setting.Button && s.label.equals("Alles zurücksetzen"))) confirmReset = false;
                     if (s.click(mx, my, listX, y, listW)) { active = s; ModConfig.save(); }
                     return true;
                 }
-                y += Setting.H;
             }
         }
         return super.mouseClicked(click, doubled);

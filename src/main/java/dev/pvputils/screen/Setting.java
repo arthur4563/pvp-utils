@@ -29,11 +29,14 @@ public abstract class Setting {
         return s + "…";
     }
 
+    /** Letzte Zeile einer Gruppe: keine Trennlinie darunter. */
+    public boolean noLine;
+
     public void render(DrawContext c, int x, int y, int w, int mx, int my) {
         int avail = w - controlWidth(w) - 8;
         c.drawText(tr(), fit(label, avail), x, y + 4, Ui.TEXT, false);
         c.drawText(tr(), fit(desc, avail), x, y + 14, Ui.MUTED, false);
-        c.fill(x, y + H - 1, x + w, y + H, 0x14FFFFFF);
+        if (!noLine) c.fill(x, y + H - 1, x + w, y + H, 0x14FFFFFF);
         renderControl(c, x, y, w, mx, my);
     }
 
@@ -53,9 +56,8 @@ public abstract class Setting {
     public static class Header extends Setting {
         public Header(String l) { super(l, ""); }
         @Override public void render(DrawContext c, int x, int y, int w, int mx, int my) {
-            c.drawText(tr(), label.toUpperCase(), x, y + 13, Ui.accent(), false);
-            int lx = x + tr().getWidth(label.toUpperCase()) + 8;
-            c.fill(lx, y + 17, x + w, y + 18, 0x14FFFFFF);
+            // Überschrift über der eigenen Karte der Gruppe
+            c.drawText(tr(), label.toUpperCase(), x, y + 3, Ui.accent(), false);
         }
         @Override protected void renderControl(DrawContext c, int x, int y, int w, int mx, int my) {}
     }
