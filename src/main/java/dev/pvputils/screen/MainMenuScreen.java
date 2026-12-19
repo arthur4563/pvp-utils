@@ -244,6 +244,10 @@ public class MainMenuScreen extends Screen {
             dev.pvputils.lock.ItemLock.toggle(s.isEmpty() ? client.player.getOffHandStack() : s);
         }));
         lock.add(new Setting.Toggle("Schloss-Symbol", "Kleines Schloss auf gesperrten Items", () -> c().lockShowIcon, v -> c().lockShowIcon = v));
+        lock.add(new Setting.Cycle("Schloss-Stil", "Wie das Symbol aussieht", dev.pvputils.lock.ItemLock.STYLES, () -> c().lockStyle, v -> c().lockStyle = v));
+        lock.add(new Setting.Colors("Schloss-Farbe", "Farbe vom Symbol",
+                new int[]{0xFBBF24, 0xF4F4F5, 0xF87171, 0x34D399, 0x22D3EE, 0x60A5FA, 0x8B5CF6, 0xEC4899}, () -> c().lockColor, v -> c().lockColor = v & 0xFFFFFF));
+        lock.add(new Setting.Cycle("Schloss-Position", "In welcher Ecke vom Item", dev.pvputils.lock.ItemLock.CORNERS, () -> c().lockCorner, v -> c().lockCorner = v));
         lock.add(new Setting.Toggle("Meldung", "Hinweis, wenn ein Drop verhindert wurde", () -> c().lockMessage, v -> c().lockMessage = v));
         lock.add(new Setting.Button("Sperr-Taste", "Standard: K – im Inventar über ein Item halten", "Steuerung…", false,
                 () -> client.setScreen(new KeybindsScreen(this, client.options))));
@@ -677,6 +681,18 @@ public class MainMenuScreen extends Screen {
                 }
                 if (locked.isEmpty()) ctx.drawText(textRenderer, "Noch nichts gesperrt", x + 6, y + 8, Ui.MUTED, false);
                 int ty = y + 14 + Math.min(rows, 6) * 20;
+                // alle Schloss-Stile zum Vergleichen, der gewählte ist markiert
+                ctx.drawText(textRenderer, "Schloss-Stile", x, ty, Ui.MUTED, false);
+                ty += 12;
+                ItemStack demo = new ItemStack(net.minecraft.item.Items.TOTEM_OF_UNDYING);
+                for (int i = 0; i < dev.pvputils.lock.ItemLock.STYLES.length; i++) {
+                    int ix = x + (i % 4) * 22, iy = ty + (i / 4) * 22;
+                    boolean sel = i == cfg.lockStyle;
+                    Ui.box(ctx, ix, iy, 20, 20, sel ? Ui.withAlpha(Ui.accent(), 0x40) : 0x40000000, sel ? Ui.accent() : 0x17FFFFFF, 5);
+                    ctx.drawItem(demo, ix + 2, iy + 2);
+                    dev.pvputils.lock.ItemLock.drawStyle(ctx, ix + 2, iy + 2, i);
+                }
+                ty += 48;
                 ctx.drawText(textRenderer, "Gesperrt: kein Droppen,", x, ty, 0xFFD4D4D8, false);
                 ctx.drawText(textRenderer, "egal welche Taste.", x, ty + 11, 0xFFD4D4D8, false);
                 ctx.drawText(textRenderer, "Verschieben geht.", x, ty + 22, 0xFFD4D4D8, false);

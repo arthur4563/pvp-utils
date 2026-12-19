@@ -97,6 +97,11 @@ public final class ModConfig {
     /** Gesperrte Item-Typen, z.B. "minecraft:elytra". */
     public List<String> lockedItems = new ArrayList<>();
     public boolean lockShowIcon = true;
+    /** Aussehen vom Schloss: 0 Klassisch, 1 Modern, 2 Mini, 3 Punkt, 4 Rahmen, 5 Kreuz, 6 Schild, 7 Kette */
+    public int lockStyle = 0;
+    public int lockColor = 0xFBBF24;
+    /** 0 oben links, 1 oben rechts, 2 unten links, 3 unten rechts */
+    public int lockCorner = 0;
     public boolean lockMessage = true;
 
     // ---------- Totem-Warnung ----------
@@ -262,6 +267,8 @@ public final class ModConfig {
     private void sanitize() {
         if (invseeItems == null) invseeItems = new ArrayList<>();
         if (lockedItems == null) lockedItems = new ArrayList<>();
+        lockStyle = Math.floorMod(lockStyle, dev.pvputils.lock.ItemLock.STYLES.length);
+        lockCorner = Math.floorMod(lockCorner, 4);
         if (invseeSeparatePos == null) invseeSeparatePos = new HashMap<>();
         if (totemItemId == null) totemItemId = "";
         if (warnText == null) warnText = "KEIN TOTEM!";
