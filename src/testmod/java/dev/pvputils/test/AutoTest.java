@@ -590,6 +590,7 @@ public class AutoTest implements ClientModInitializer {
             }
             case 98 -> {
                 // Standard-Farben fürs Vorzeigen
+                mc.options.tutorialStep = net.minecraft.client.tutorial.TutorialStep.NONE; mc.getTutorialManager().setStep(net.minecraft.client.tutorial.TutorialStep.NONE); mc.getToastManager().clear();
                 ModConfig.get().moduleColors = new java.util.ArrayList<>(ModConfig.DEFAULT_MODULE_COLORS);
                 ModConfig.get().menuOpacity = ModConfig.DEFAULT_MENU_OPACITY; ModConfig.get().menuDim = ModConfig.DEFAULT_MENU_DIM; ModConfig.get().menuTint = ModConfig.DEFAULT_MENU_TINT;
                 mc.options.getGuiScale().setValue(2); mc.onResolutionChanged();

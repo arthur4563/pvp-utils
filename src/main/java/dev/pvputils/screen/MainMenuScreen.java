@@ -773,15 +773,20 @@ public class MainMenuScreen extends Screen {
         ModConfig cfg = c();
         switch (TABS[tab]) {
             case "Blast" -> {
-                Ui.box(ctx, x, y, w, 96, previewBg(), Ui.fieldBorder(), 8);
+                // Die Item-Bilder haben unterschiedlich viel leeren Rand: so versetzt, dass die Abstände gleich sind
+                // (sichtbare Zeilen laut Textur: Helm 3–11, Brust 2–14, Hose 2–13, Schuhe 3–12, 2 Pixel Abstand).
+                int[] off = {0, 12, 27, 40};
+                float bs = Ui.crisp(1.3f);
+                int boxH = 90;
+                float contentTop = 3, contentH = 50;
+                Ui.box(ctx, x, y, w, boxH, previewBg(), Ui.fieldBorder(), 8);
                 ItemStack[] armor = previewArmor();
                 ctx.getMatrices().pushMatrix();
-                ctx.getMatrices().translate(Ui.snap(x + w / 2f - 10), Ui.snap(y + 6));
-                float bs = Ui.crisp(1.3f);
+                ctx.getMatrices().translate(Ui.snap(x + w / 2f - 8 * bs), Ui.snap(y + (boxH - contentH * bs) / 2f - contentTop * bs));
                 ctx.getMatrices().scale(bs, bs);
-                for (int i = 0; i < 4; i++) ctx.drawItem(armor[i], 0, i * 16);
+                for (int i = 0; i < 4; i++) ctx.drawItem(armor[i], 0, off[i]);
                 ctx.getMatrices().popMatrix();
-                y += 102;
+                y += boxH + 6;
                 ctx.drawText(textRenderer, "Gefärbt = Explosionsschutz", x, y, Ui.TEXT, false);
                 ctx.drawText(textRenderer, "Hose hat normalen Schutz", x, y + 11, Ui.MUTED, false);
             }
