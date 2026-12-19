@@ -137,6 +137,25 @@ public final class ModConfig {
     public int ringStart = 3, ringMax = 22;
     /** Höhe, Höhenabstand pro Kreis, Steigen pro Sekunde in 1/10 Blöcken */
     public int ringHeight = 0, ringGap = 0, ringRise = 0;
+    /** Perlen-Spur */
+    public boolean pearlTrail = true;
+    /** 0 Alle, 1 Gegner, 2 Eigene */
+    public int pearlTrailWho = 0;
+    public int pearlTrailColor = 0x2DD4BF;
+    public boolean pearlTrailRainbow = false;
+    public boolean pearlTrailGlow = true;
+    /** Länge in 1/10 s, Breite in 1/100 Blöcken */
+    public int pearlTrailLength = 15, pearlTrailWidth = 10;
+    /** 0 Band, 1 Punkte, 2 Doppelt, 3 Funken */
+    public int pearlTrailStyle = 0;
+    public boolean pearlTrailGradient = false;
+    public int pearlTrailColor2 = 0x8B5CF6;
+    public int pearlTrailOpacity = 100;
+    /** Schein-Größe in 1/10 (32 = 3.2x so breit wie die Spur) */
+    public int pearlTrailGlowSize = 32;
+    public boolean pearlTrailTaper = true, pearlTrailFade = true, pearlTrailLand = true;
+    /** HUD von PvP Utils ausblenden, solange Tab (Spielerliste) gedrückt ist */
+    public boolean hideOnTab = true;
     /** Größe der Items in der Hand (Ich-Perspektive), in % */
     public int handMainScale = 100;
     public int handOffScale = 100;
@@ -341,6 +360,12 @@ public final class ModConfig {
         handOffScale = Math.max(30, Math.min(200, handOffScale));
         handX = Math.max(-100, Math.min(100, handX)); handY = Math.max(-100, Math.min(100, handY)); handZ = Math.max(-100, Math.min(100, handZ));
         droppedScale = Math.max(25, Math.min(400, droppedScale));
+        pearlTrailWho = Math.floorMod(pearlTrailWho, 3);
+        pearlTrailStyle = Math.floorMod(pearlTrailStyle, dev.pvputils.fx.PearlTrails.STYLES.length);
+        pearlTrailOpacity = Math.max(10, Math.min(100, pearlTrailOpacity));
+        pearlTrailGlowSize = Math.max(10, Math.min(80, pearlTrailGlowSize));
+        pearlTrailLength = Math.max(3, Math.min(60, pearlTrailLength));
+        pearlTrailWidth = Math.max(2, Math.min(40, pearlTrailWidth));
         ringMode = Math.floorMod(ringMode, dev.pvputils.fx.PopEvents.MODES.length);
         ringWho = Math.floorMod(ringWho, dev.pvputils.fx.PopEvents.WHO.length);
         popFxMode = Math.floorMod(popFxMode, dev.pvputils.fx.PopEvents.MODES.length);

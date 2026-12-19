@@ -626,7 +626,7 @@ public class AutoTest implements ClientModInitializer {
                 ModConfig.get().droppedItems.clear(); ModConfig.get().droppedItems.add("minecraft:diamond_sword"); ModConfig.get().droppedSizes.put("minecraft:diamond_sword", 260);
                 MainMenuScreen m = new MainMenuScreen(null); mc.setScreen(m); m.testSelectTab(6); m.testSelectSub(0); wait = 20; }
             case 124 -> { shot(mc, "75_effekte_pop"); ((MainMenuScreen) mc.currentScreen).testSelectSub(1); wait = 12; }
-            case 125 -> { shot(mc, "76_effekte_ringe"); ((MainMenuScreen) mc.currentScreen).testSelectSub(3); wait = 6; }
+            case 125 -> { shot(mc, "76_effekte_ringe"); ((MainMenuScreen) mc.currentScreen).testSelectSub(4); wait = 6; }
             case 126 -> { shot(mc, "77_effekte_boden"); mc.setScreen(null);
                 mc.player.networkHandler.sendChatCommand("kill @e[type=item]");
                 mc.player.networkHandler.sendChatCommand("summon item ^1 ^1 ^3 {Item:{id:\"minecraft:diamond_sword\",count:1},PickupDelay:32767}");
@@ -645,14 +645,21 @@ public class AutoTest implements ClientModInitializer {
                 mc.player.networkHandler.sendChatCommand("item replace entity @s weapon.offhand with totem_of_undying");
                 mc.player.networkHandler.sendChatCommand("damage @s 1000 minecraft:mace_smash"); wait = 14; }
             case 132 -> { shot(mc, "80_pop_mace_ring"); ModConfig.get().ringWho = 0; mc.player.setPitch(0); wait = 30; }
-            case 133 -> {
+            case 133 -> { mc.player.setYaw(0); mc.player.setPitch(-10);
+                mc.player.networkHandler.sendChatCommand("summon ender_pearl ~-4 ~1.5 ~6 {Motion:[0.55,0.45,0.0]}"); wait = 14; }
+            case 134 -> { shot(mc, "84_perlen_spur"); mc.player.setPitch(0); mc.options.playerListKey.setPressed(true); wait = 3; }
+            case 135 -> { shot(mc, "85_tab_ausgeblendet"); mc.options.playerListKey.setPressed(false); wait = 2; }
+            case 136 -> { ModConfig.get().pearlTrailStyle = 2; ModConfig.get().pearlTrailGradient = true; ModConfig.get().pearlTrailLength = 30; mc.player.setPitch(-10);
+                mc.player.networkHandler.sendChatCommand("summon ender_pearl ~-4 ~1.5 ~6 {Motion:[0.55,0.45,0.0]}"); wait = 14; }
+            case 137 -> { shot(mc, "86_perlen_doppelt_verlauf"); ModConfig.get().pearlTrailStyle = 0; ModConfig.get().pearlTrailGradient = false; ModConfig.get().pearlTrailLength = 15; mc.player.setPitch(0); wait = 2; }
+            case 138 -> {
                 // FPS-Messung: Menü offen vs. zu
                 mc.options.getEnableVsync().setValue(false); mc.options.getMaxFps().setValue(260);
                 MainMenuScreen m = new MainMenuScreen(null); mc.setScreen(m); m.testSelectTab(8); m.testSearch("Menü-Farbe"); wait = 100;
             }
-            case 134 -> { System.out.println("[AUTOTEST] FPS Menü offen: " + mc.getCurrentFps()); shot(mc, "58_farbbalken"); mc.setScreen(null); wait = 100; }
-            case 135 -> { System.out.println("[AUTOTEST] FPS Menü zu: " + mc.getCurrentFps()); wait = 2; }
-            case 136 -> { System.out.println("[AUTOTEST] FERTIG"); mc.scheduleStop(); }
+            case 139 -> { System.out.println("[AUTOTEST] FPS Menü offen: " + mc.getCurrentFps()); shot(mc, "58_farbbalken"); mc.setScreen(null); wait = 100; }
+            case 140 -> { System.out.println("[AUTOTEST] FPS Menü zu: " + mc.getCurrentFps()); wait = 2; }
+            case 141 -> { System.out.println("[AUTOTEST] FERTIG"); mc.scheduleStop(); }
             default -> { if (step > 900) mc.scheduleStop(); }
         }
     }

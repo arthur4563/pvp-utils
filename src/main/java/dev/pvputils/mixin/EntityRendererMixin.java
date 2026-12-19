@@ -17,7 +17,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class EntityRendererMixin<T extends Entity, S extends EntityRenderState> {
     @Inject(method = "updateRenderState", at = @At("RETURN"))
     private void pvputils$effects(T entity, S state, float tickProgress, CallbackInfo ci) {
-        if (state.displayName == null || !(entity instanceof PlayerEntity p) || p == MinecraftClient.getInstance().player) return;
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (state.displayName == null || !(entity instanceof PlayerEntity p) || p == mc.player) return;
+        // Solange Tab gedrückt ist, auch die Symbole über dem Kopf weglassen
+        if (dev.pvputils.config.ModConfig.get().hideOnTab && mc.currentScreen == null && mc.options.playerListKey.isPressed()) return;
         Text suffix = EnemyEffects.nametagSuffix(p);
         if (suffix != null) state.displayName = state.displayName.copy().append(suffix);
         Text egap = dev.pvputils.egap.EGapTracker.nametagSuffix(p);

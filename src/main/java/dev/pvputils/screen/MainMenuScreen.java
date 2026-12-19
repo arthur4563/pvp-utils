@@ -42,8 +42,8 @@ public class MainMenuScreen extends Screen {
     private static final Item[] ICONS = {Items.NETHERITE_CHESTPLATE, Items.TOTEM_OF_UNDYING, Items.BELL, Items.SKELETON_SKULL,
             Items.ENDER_EYE, Items.TRIPWIRE_HOOK, Items.FIREWORK_ROCKET, Items.FILLED_MAP, Items.COMPARATOR};
     /** Welche Konfig-Felder "Zurücksetzen" pro Modul auf Standard setzt (Feldname beginnt mit …). */
-    private static final String[][] RESET_PREFIX = {{"blast"}, {"totem"}, {"warn", "armorWarn"}, {"eff", "egap"}, {"invsee"}, {"lock"}, {"popFx", "hand", "dropped", "ring"},
-            {"hud", "totemHud", "effHud", "egapHud"}, {"update", "accentColor", "round", "menu", "moduleColors", "smoothFont", "darkGlass"}};
+    private static final String[][] RESET_PREFIX = {{"blast"}, {"totem"}, {"warn", "armorWarn"}, {"eff", "egap"}, {"invsee"}, {"lock"}, {"popFx", "hand", "dropped", "ring", "pearl"},
+            {"hud", "totemHud", "effHud", "egapHud", "hideOnTab"}, {"update", "accentColor", "round", "menu", "moduleColors", "smoothFont", "darkGlass"}};
     /** Höhe einer Zeile in der Seitenleiste (bei wenig Höhe etwas kleiner). */
     private int NAV_H = 18;
     /** Größe der Item-Icons in der Seitenleiste (scharf: ganze Bildschirm-Pixel pro Icon-Pixel). */
@@ -296,6 +296,23 @@ public class MainMenuScreen extends Screen {
         fx.add(new Setting.Slider("Höhen-Abstand", "Jeder weitere Ring etwas höher", 0, 20, () -> c().ringGap, v -> c().ringGap = v, v -> String.format("%.1f", v / 10f)));
         fx.add(new Setting.Slider("Steigen", "Ringe steigen nach oben (pro Sekunde)", 0, 30, () -> c().ringRise, v -> c().ringRise = v, v -> String.format("%.1f/s", v / 10f)));
 
+        fx.add(new Setting.Header("Perlen-Spur"));
+        fx.add(new Setting.Toggle("Perlen-Spur", "Leuchtende Linie hinter geworfenen Enderperlen", () -> c().pearlTrail, v -> c().pearlTrail = v));
+        fx.add(new Setting.Cycle("Bei wem", "Alle Perlen, nur von Gegnern oder nur deine", dev.pvputils.fx.PearlTrails.WHO, () -> c().pearlTrailWho, v -> c().pearlTrailWho = v));
+        fx.add(new Setting.Cycle("Stil", "Band, Punkte, Doppel-Linie oder Funken", dev.pvputils.fx.PearlTrails.STYLES, () -> c().pearlTrailStyle, v -> c().pearlTrailStyle = v));
+        fx.add(new Setting.ColorPick("Farbe", "Farbe der Spur (an der Perle)", () -> c().pearlTrailColor, v -> c().pearlTrailColor = v & 0xFFFFFF));
+        fx.add(new Setting.Toggle("Farbverlauf", "Zum Ende hin in Farbe 2 übergehen", () -> c().pearlTrailGradient, v -> c().pearlTrailGradient = v));
+        fx.add(new Setting.ColorPick("Farbe 2", "Farbe am Ende der Spur", () -> c().pearlTrailColor2, v -> c().pearlTrailColor2 = v & 0xFFFFFF));
+        fx.add(new Setting.Toggle("Regenbogen", "Spur in allen Farben", () -> c().pearlTrailRainbow, v -> c().pearlTrailRainbow = v));
+        fx.add(new Setting.Slider("Länge", "Wie lange die Spur zu sehen ist", 3, 60, () -> c().pearlTrailLength, v -> c().pearlTrailLength = v, v -> String.format("%.1f s", v / 10f)));
+        fx.add(new Setting.Slider("Breite", "Wie dick die Spur ist", 2, 40, () -> c().pearlTrailWidth, v -> c().pearlTrailWidth = v, v -> String.format("%.2f", v / 100f)));
+        fx.add(new Setting.Slider("Deckkraft", "Wie kräftig die Spur ist", 10, 100, () -> c().pearlTrailOpacity, v -> c().pearlTrailOpacity = v, v -> v + " %"));
+        fx.add(new Setting.Toggle("Spitz zulaufen", "Spur wird zum Ende hin dünner", () -> c().pearlTrailTaper, v -> c().pearlTrailTaper = v));
+        fx.add(new Setting.Toggle("Ausblenden", "Spur wird zum Ende hin durchsichtiger", () -> c().pearlTrailFade, v -> c().pearlTrailFade = v));
+        fx.add(new Setting.Toggle("Leuchten", "Weicher Schein um die Spur", () -> c().pearlTrailGlow, v -> c().pearlTrailGlow = v));
+        fx.add(new Setting.Slider("Schein-Größe", "Wie breit der Schein ist", 10, 80, () -> c().pearlTrailGlowSize, v -> c().pearlTrailGlowSize = v, v -> String.format("%.1fx", v / 10f)));
+        fx.add(new Setting.Toggle("Landepunkt", "Kurzer Ring, wo die Perle landet", () -> c().pearlTrailLand, v -> c().pearlTrailLand = v));
+
         fx.add(new Setting.Header("Hand-Items"));
         fx.add(new Setting.Slider("Haupthand-Größe", "Item in der rechten/Haupthand", 30, 200, () -> c().handMainScale, v -> c().handMainScale = v, v -> v + " %"));
         fx.add(new Setting.Slider("Offhand-Größe", "Item in der Offhand (z.B. Totem)", 30, 200, () -> c().handOffScale, v -> c().handOffScale = v, v -> v + " %"));
@@ -316,6 +333,7 @@ public class MainMenuScreen extends Screen {
 
         // ---------------- HUD
         List<Setting> hud = new ArrayList<>();
+        hud.add(new Setting.Toggle("Bei Tab ausblenden", "Alle Anzeigen weg, solange du Tab (Spielerliste) hältst", () -> c().hideOnTab, v -> c().hideOnTab = v));
         hud.add(new Setting.Button("HUD-Editor", "Listen verschieben und größer/kleiner machen", "Öffnen", true, () -> client.setScreen(new HudEditorScreen(this))));
         hud.add(new Setting.Slider("Größe Pop-Liste", "Auch im HUD-Editor mit dem Mausrad", 50, 250, () -> c().totemHudScale, v -> c().totemHudScale = v / 5 * 5, v -> v + " %"));
         hud.add(new Setting.Slider("Größe Effekt-Liste", "Liste der Gegner-Effekte", 50, 250, () -> c().effHudScale, v -> c().effHudScale = v / 5 * 5, v -> v + " %"));
@@ -1067,6 +1085,28 @@ public class MainMenuScreen extends Screen {
                 ctx.drawText(textRenderer, dev.pvputils.fx.PopEvents.MODES[cfg.ringMode], x, ty, Ui.TEXT, false);
                 ctx.drawText(textRenderer, "Bei wem: " + dev.pvputils.fx.PopEvents.WHO[cfg.ringWho], x, ty + 11, Ui.MUTED, false);
                 } else if (fsub == 2) {
+                    // Perlen-Spur: kleiner Bogen mit Spur
+                    int sy0 = y, sh0 = 80;
+                    Ui.roundHi(ctx, x, sy0, w, sh0, 6, 0xFF6F9FE0);
+                    Ui.roundHi(ctx, x, sy0 + sh0 * 0.7f, w, sh0 * 0.3f, 6, 0xFF4E8A34, 4 | 8);
+                    long nowMs = System.currentTimeMillis();
+                    float ph = (nowMs % 1600) / 1600f;
+                    int n = 40;
+                    for (int k = 0; k < n; k++) {
+                        float u = ph - k * 0.012f * (cfg.pearlTrailLength / 15f);
+                        if (u < 0) break;
+                        float fx0 = x + 10 + u * (w - 20), fy0 = sy0 + sh0 * 0.7f - (float) Math.sin(u * Math.PI) * sh0 * 0.55f;
+                        float f = 1f - k / (float) n;
+                        if (cfg.pearlTrailStyle == 1 && k % 3 != 0) continue;
+                        int col = dev.pvputils.fx.PearlTrails.color(cfg, k / (float) n, nowMs);
+                        float r = cfg.pearlTrailTaper ? 1f + cfg.pearlTrailWidth / 10f * f : 1f + cfg.pearlTrailWidth / 10f;
+                        if (!cfg.pearlTrailFade) f = Math.max(f, 0.9f);
+                        f *= cfg.pearlTrailOpacity / 100f;
+                        if (cfg.pearlTrailGlow) Ui.roundHi(ctx, fx0 - r * 2, fy0 - r * 2, r * 4, r * 4, r * 2, Ui.withAlpha(col, Math.round(40 * f)));
+                        Ui.roundHi(ctx, fx0 - r, fy0 - r, r * 2, r * 2, r, Ui.withAlpha(col, Math.round(255 * f)));
+                    }
+                    ctx.drawText(textRenderer, "Bei wem: " + dev.pvputils.fx.PearlTrails.WHO[cfg.pearlTrailWho], x, sy0 + sh0 + 8, Ui.MUTED, false);
+                } else if (fsub == 3) {
                     ctx.drawText(textRenderer, "Haupthand: " + cfg.handMainScale + " %", x, y, Ui.TEXT, false);
                     ctx.drawText(textRenderer, "Offhand: " + cfg.handOffScale + " %", x, y + 11, Ui.TEXT, false);
                     ctx.drawText(textRenderer, "Schließ das Menü, um", x, y + 30, Ui.MUTED, false);
