@@ -306,6 +306,7 @@ public class MainMenuScreen extends Screen {
         fx.add(new Setting.Header("Boden-Items"));
         fx.add(new Setting.Button("Items wählen", "Welche Items eine eigene Größe bekommen", "Items wählen…", true,
                 () -> client.setScreen(new InvseeItemsScreen(this, 2))));
+        fx.add(new Setting.Toggle("2D-Items", "Flach und zu dir gedreht, ein Stück pro Stapel – mehr FPS", () -> c().droppedFlat, v -> c().droppedFlat = v));
         fx.add(new Setting.Slider("Alle anderen Items", "Größe für Items, die nicht in der Liste sind", 25, 400, () -> c().droppedScale, v -> c().droppedScale = v, v -> v + " %"));
         for (String key : new ArrayList<>(c().droppedItems)) {
             String nm = dev.pvputils.util.ItemKeys.name(dev.pvputils.util.ItemKeys.stackFor(key)).getString();

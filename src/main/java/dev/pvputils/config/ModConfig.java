@@ -143,6 +143,8 @@ public final class ModConfig {
     public int handX = 0, handY = 0, handZ = 0;
     /** Größe gedroppter Items, in % (für alle Items, die nicht in der Liste sind) */
     public int droppedScale = 100;
+    /** 2D-Items: flach, zur Kamera gedreht, ein Stück pro Stapel (schneller) */
+    public boolean droppedFlat = false;
     /** Ausgewählte Items mit eigener Größe */
     public List<String> droppedItems = new ArrayList<>();
     public java.util.Map<String, Integer> droppedSizes = new java.util.LinkedHashMap<>();

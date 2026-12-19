@@ -631,22 +631,23 @@ public class AutoTest implements ClientModInitializer {
                 mc.player.networkHandler.sendChatCommand("kill @e[type=item]");
                 mc.player.networkHandler.sendChatCommand("summon item ^1 ^1 ^3 {Item:{id:\"minecraft:diamond_sword\",count:1},PickupDelay:32767}");
                 mc.player.networkHandler.sendChatCommand("summon item ^-1 ^1 ^3 {Item:{id:\"minecraft:golden_apple\",count:1},PickupDelay:32767}"); wait = 40; }
-            case 127 -> { shot(mc, "78_boden_pro_item"); ModConfig.get().droppedItems.clear(); ModConfig.get().ringWho = 1; ModConfig.get().ringMode = 1;
+            case 127 -> { shot(mc, "78_boden_pro_item"); ModConfig.get().droppedFlat = true; wait = 6; }
+            case 128 -> { shot(mc, "81_boden_2d"); ModConfig.get().droppedFlat = false; ModConfig.get().droppedItems.clear(); ModConfig.get().ringWho = 1; ModConfig.get().ringMode = 1;
                 mc.player.setPitch(35);
                 mc.player.networkHandler.sendChatCommand("item replace entity @s weapon.offhand with totem_of_undying");
                 mc.player.networkHandler.sendChatCommand("damage @s 1000 minecraft:generic"); wait = 14; }
-            case 128 -> { shot(mc, "79_pop_normal_kein_ring");
+            case 129 -> { shot(mc, "79_pop_normal_kein_ring");
                 mc.player.networkHandler.sendChatCommand("item replace entity @s weapon.offhand with totem_of_undying");
                 mc.player.networkHandler.sendChatCommand("damage @s 1000 minecraft:mace_smash"); wait = 14; }
-            case 129 -> { shot(mc, "80_pop_mace_ring"); ModConfig.get().ringWho = 0; mc.player.setPitch(0); wait = 30; }
-            case 130 -> {
+            case 130 -> { shot(mc, "80_pop_mace_ring"); ModConfig.get().ringWho = 0; mc.player.setPitch(0); wait = 30; }
+            case 131 -> {
                 // FPS-Messung: Menü offen vs. zu
                 mc.options.getEnableVsync().setValue(false); mc.options.getMaxFps().setValue(260);
                 MainMenuScreen m = new MainMenuScreen(null); mc.setScreen(m); m.testSelectTab(8); m.testSearch("Menü-Farbe"); wait = 100;
             }
-            case 131 -> { System.out.println("[AUTOTEST] FPS Menü offen: " + mc.getCurrentFps()); shot(mc, "58_farbbalken"); mc.setScreen(null); wait = 100; }
-            case 132 -> { System.out.println("[AUTOTEST] FPS Menü zu: " + mc.getCurrentFps()); wait = 2; }
-            case 133 -> { System.out.println("[AUTOTEST] FERTIG"); mc.scheduleStop(); }
+            case 132 -> { System.out.println("[AUTOTEST] FPS Menü offen: " + mc.getCurrentFps()); shot(mc, "58_farbbalken"); mc.setScreen(null); wait = 100; }
+            case 133 -> { System.out.println("[AUTOTEST] FPS Menü zu: " + mc.getCurrentFps()); wait = 2; }
+            case 134 -> { System.out.println("[AUTOTEST] FERTIG"); mc.scheduleStop(); }
             default -> { if (step > 900) mc.scheduleStop(); }
         }
     }
