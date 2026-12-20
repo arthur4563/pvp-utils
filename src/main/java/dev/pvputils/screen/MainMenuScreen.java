@@ -31,19 +31,19 @@ import java.util.UUID;
 /** Hauptmenü "Seitenleiste": Module links, Einstellungen in der Mitte, Live-Vorschau rechts. */
 public class MainMenuScreen extends Screen {
     private static int lastTab = 0;
-    private static final String[] TABS = {"Blast", "Totem Pops", "Warnungen", "Gegner", "InvSee", "Item Lock", "Effekte", "HUD", "Allgemein"};
-    private static final String[] TITLES = {"Blast Checker", "Totem Pops", "Warnungen", "Gegner", "InvSee", "Item Lock", "Effekte", "HUD", "Allgemein"};
+    private static final String[] TABS = {"Blast", "Totem Pops", "Warnungen", "InvSee", "Item Lock", "Effekte", "HUD", "Allgemein"};
+    private static final String[] TITLES = {"Blast Checker", "Totem Pops", "Warnungen", "InvSee", "Item Lock", "Effekte", "HUD", "Allgemein"};
     private static final String[] DESCS = {
             "Färbt Rüstung mit Explosionsschutz ein", "Zählt Pops – auch mit dem Server-Totem",
-            "Kein Totem, Rüstung fast kaputt", "Effekte über dem Kopf und E-Gaps",
+            "Kein Totem, Rüstung fast kaputt",
             "Zeigt bei /invsee, was der Gegner hat", "Gesperrte Items kann man nicht droppen",
             "Pop-Effekte und Item-Größen",
             "Listen und Anzeigen verschieben", "Updates, Tasten und Konfig"};
-    private static final Item[] ICONS = {Items.NETHERITE_CHESTPLATE, Items.TOTEM_OF_UNDYING, Items.BELL, Items.SKELETON_SKULL,
+    private static final Item[] ICONS = {Items.NETHERITE_CHESTPLATE, Items.TOTEM_OF_UNDYING, Items.BELL,
             Items.ENDER_EYE, Items.TRIPWIRE_HOOK, Items.FIREWORK_ROCKET, Items.FILLED_MAP, Items.COMPARATOR};
     /** Welche Konfig-Felder "Zurücksetzen" pro Modul auf Standard setzt (Feldname beginnt mit …). */
-    private static final String[][] RESET_PREFIX = {{"blast"}, {"totem"}, {"warn", "armorWarn"}, {"eff", "egap"}, {"invsee"}, {"lock"}, {"popFx", "hand", "dropped", "ring", "pearl"},
-            {"hud", "totemHud", "effHud", "egapHud", "hideOnTab"}, {"update", "accentColor", "round", "menu", "moduleColors", "smoothFont", "darkGlass"}};
+    private static final String[][] RESET_PREFIX = {{"blast"}, {"totem"}, {"warn", "armorWarn"}, {"invsee"}, {"lock"}, {"popFx", "hand", "dropped", "ring", "pearl"},
+            {"hud", "totemHud", "hideOnTab"}, {"update", "accentColor", "round", "menu", "moduleColors", "smoothFont", "darkGlass"}};
     /** Höhe einer Zeile in der Seitenleiste (bei wenig Höhe etwas kleiner). */
     private int NAV_H = 18;
     /** Größe der Item-Icons in der Seitenleiste (scharf: ganze Bildschirm-Pixel pro Icon-Pixel). */
@@ -52,7 +52,7 @@ public class MainMenuScreen extends Screen {
     private boolean showPreview = true;
     /** Eigene Farbe pro Modul (einstellbar unter Allgemein → Farben). */
     /** Farb-Platz pro Tab (Effekte hat keinen eigenen und nimmt Lila). */
-    private static final int[] COLOR_SLOT = {0, 1, 2, 3, 4, 5, -1, 6, 7};
+    private static final int[] COLOR_SLOT = {0, 1, 2, 4, 5, -1, 6, 7};
     private int moduleColor(int i) { int k = COLOR_SLOT[i]; return k < 0 ? ModConfig.LILA : c().moduleColors.get(k) & 0xFFFFFF; }
     /** Breite der Seitenleiste: 118 normal, 30 kompakt (nur Icons) bei wenig Platz. */
     private int side = 118, navY = 58;
@@ -182,43 +182,6 @@ public class MainMenuScreen extends Screen {
                 v -> v == 0 ? "nur 1x" : v + " s"));
         tabs.add(warn);
 
-        // ---------------- Gegner-Effekte
-        List<Setting> eff = new ArrayList<>();
-        eff.add(new Setting.Header("Gegner-Effekte"));
-        eff.add(new Setting.Toggle("Effekte erkennen", "Effekte von Gegnern anzeigen", () -> c().effEnabled, v -> c().effEnabled = v));
-        eff.add(new Setting.Toggle("Über dem Kopf", "Symbole hinter dem Namen, z.B. ⚔⚡", () -> c().effNametag, v -> c().effNametag = v));
-        eff.add(new Setting.Toggle("HUD-Liste", "Spieler in der Nähe mit Effekt-Icons", () -> c().effHud, v -> c().effHud = v));
-        eff.add(new Setting.Cycle("Effekte", "Welche Effekte angezeigt werden", new String[]{"Wichtige", "Alle"},
-                () -> c().effShowAll ? 1 : 0, v -> c().effShowAll = v == 1));
-        eff.add(new Setting.Slider("Reichweite", "Effekte von Spielern bis so weit weg", 4, 128, () -> c().effRange, v -> c().effRange = v, v -> v + " m"));
-        eff.add(new Setting.Slider("Max. Spieler", "Einträge in der Liste", 1, 10, () -> c().effHudMax, v -> c().effHudMax = v, String::valueOf));
-        eff.add(new Setting.Button("Position", "Liste im HUD-Editor verschieben", "HUD-Editor", true, () -> client.setScreen(new HudEditorScreen(this))));
-
-        eff.add(new Setting.Header("E-Gap Tracker"));
-        eff.add(new Setting.Toggle("E-Gaps zählen", "Zählt gegessene verzauberte Goldäpfel", () -> c().egapEnabled, v -> c().egapEnabled = v));
-        eff.add(new Setting.TextInput("E-Gap-Item", "Leer = verzauberter Goldapfel", "E-Gap", () -> c().egapItemId, v -> c().egapItemId = v));
-        eff.add(new Setting.Button("Aus Hand übernehmen", "Server-E-Gap in die Hand nehmen", "Übernehmen", true, () -> {
-            if (client.player == null) return;
-            ItemStack st = client.player.getMainHandStack();
-            c().egapItemId = st.isEmpty() ? "" : Registries.ITEM.getId(st.getItem()).toString();
-        }));
-        eff.add(new Setting.Slider("E-Gap-Reichweite", "Nur E-Gaps von Spielern bis so weit weg", 0, 128, () -> c().egapRange, v -> c().egapRange = v,
-                v -> v == 0 ? "egal" : v + " m"));
-        eff.add(new Setting.Toggle("Goldäpfel auch", "Normale Goldäpfel extra zählen (G)", () -> c().egapCountGapples, v -> c().egapCountGapples = v));
-        eff.add(new Setting.Toggle("Über dem Kopf", "z.B. „E3 1:48“ hinter dem Namen", () -> c().egapNametag, v -> c().egapNametag = v));
-        eff.add(new Setting.Toggle("Absorptions-Timer", "Restzeit der Absorption, nach Totem-Pop „Pop“", () -> c().egapShowTimer, v -> c().egapShowTimer = v));
-        eff.add(new Setting.Toggle("HUD-Liste", "Liste „E-GAPS“ am Bildschirmrand", () -> c().egapHud, v -> c().egapHud = v));
-        eff.add(new Setting.Slider("Max. Einträge", "Spieler in der Liste", 1, 10, () -> c().egapHudMax, v -> c().egapHudMax = v, String::valueOf));
-        eff.add(new Setting.Toggle("Chat-Nachricht", "Nachricht, wenn jemand einen E-Gap isst", () -> c().egapChat, v -> c().egapChat = v));
-        eff.add(new Setting.TextInput("Nachricht", "{name} {count}, Farben mit &", "", () -> c().egapChatFormat, v -> c().egapChatFormat = v));
-        eff.add(new Setting.Toggle("Ton", "Rülps-Ton bei einem E-Gap", () -> c().egapSound, v -> c().egapSound = v));
-        eff.add(new Setting.Slider("Lautstärke", "Lautstärke vom Ton", 0, 100, () -> c().egapSoundVolume, v -> c().egapSoundVolume = v, v -> v + " %"));
-        eff.add(new Setting.Toggle("Eigene zählen", "Deine eigenen E-Gaps auch zählen", () -> c().egapSelf, v -> c().egapSelf = v));
-        eff.add(new Setting.Toggle("Reset bei Tod", "Zähler zurücksetzen, wenn jemand stirbt", () -> c().egapResetOnDeath, v -> c().egapResetOnDeath = v));
-        eff.add(new Setting.Slider("Reset nach Zeit", "Ohne E-Gap so lange → löschen", 0, 600, () -> c().egapResetSeconds, v -> c().egapResetSeconds = v / 10 * 10,
-                v -> v == 0 ? "aus" : v + " s"));
-        eff.add(new Setting.Button("Liste leeren", "Alle E-Gap-Zähler auf 0", "Leeren", false, dev.pvputils.egap.EGapTracker::clear));
-        tabs.add(eff);
 
         // ---------------- InvSee
         List<Setting> inv = new ArrayList<>();
@@ -338,8 +301,6 @@ public class MainMenuScreen extends Screen {
         hud.add(new Setting.Toggle("Bei Tab ausblenden", "Alle Anzeigen weg, solange du Tab (Spielerliste) hältst", () -> c().hideOnTab, v -> c().hideOnTab = v));
         hud.add(new Setting.Button("HUD-Editor", "Listen verschieben und größer/kleiner machen", "Öffnen", true, () -> client.setScreen(new HudEditorScreen(this))));
         hud.add(new Setting.Slider("Größe Pop-Liste", "Auch im HUD-Editor mit dem Mausrad", 50, 250, () -> c().totemHudScale, v -> c().totemHudScale = v / 5 * 5, v -> v + " %"));
-        hud.add(new Setting.Slider("Größe Effekt-Liste", "Liste der Gegner-Effekte", 50, 250, () -> c().effHudScale, v -> c().effHudScale = v / 5 * 5, v -> v + " %"));
-        hud.add(new Setting.Slider("Größe E-Gap-Liste", "Liste der E-Gaps", 50, 250, () -> c().egapHudScale, v -> c().egapHudScale = v / 5 * 5, v -> v + " %"));
         hud.add(new Setting.Toggle("Textschatten", "Schatten hinter dem HUD-Text", () -> c().hudTextShadow, v -> c().hudTextShadow = v));
         hud.add(new Setting.Slider("HUD-Hintergrund", "Deckkraft der HUD-Boxen", 0, 100, () -> c().hudBackground, v -> c().hudBackground = v, v -> v + " %"));
         hud.add(new Setting.Colors("Akzentfarbe", "Farbe für Menü und Titel", ACCENTS, () -> c().accentColor, v -> c().accentColor = v));
@@ -359,7 +320,6 @@ public class MainMenuScreen extends Screen {
         gen.add(new Setting.Toggle("Bei eigenem Tod", "Auch wenn du stirbst", () -> c().roundOnDeath, v -> c().roundOnDeath = v));
         gen.add(new Setting.TextInput("Chat-Wörter", "z.B. Duel started, Runde – mit Komma", "keine", () -> c().roundWords, v -> c().roundWords = v));
         gen.add(new Setting.Toggle("Pops leeren", "Totem-Pop-Zähler zurücksetzen", () -> c().roundPops, v -> c().roundPops = v));
-        gen.add(new Setting.Toggle("E-Gaps leeren", "E-Gap-Zähler zurücksetzen", () -> c().roundEgaps, v -> c().roundEgaps = v));
         gen.add(new Setting.Toggle("Meldung", "Kurzer Hinweis über der Hotbar", () -> c().roundMessage, v -> c().roundMessage = v));
         gen.add(new Setting.Button("Jetzt zurücksetzen", "Auch per Taste (unter Steuerung)", "Leeren", false, () -> dev.pvputils.round.RoundReset.reset("Menü")));
 
@@ -379,6 +339,7 @@ public class MainMenuScreen extends Screen {
         gen.add(new Setting.Header("Farben"));
         String[] names = {"Blast", "Totem Pops", "Warnungen", "Gegner", "InvSee", "Item Lock", "HUD", "Allgemein"};
         for (int i = 0; i < 8; i++) {
+            if (i == 3) continue; // früher "Gegner"
             final int idx = i;
             gen.add(new Setting.ColorPick("Farbe " + names[i], "Menü-Farbe für " + names[i], () -> c().moduleColors.get(idx), v -> c().moduleColors.set(idx, v)));
         }
@@ -416,7 +377,6 @@ public class MainMenuScreen extends Screen {
         master(() -> c().blastEnabled, v -> c().blastEnabled = v);
         master(() -> c().totemEnabled, v -> c().totemEnabled = v);
         master(() -> c().warnEnabled || c().armorWarnEnabled, v -> { c().warnEnabled = v; c().armorWarnEnabled = v; });
-        master(() -> c().effEnabled || c().egapEnabled, v -> { c().effEnabled = v; c().egapEnabled = v; });
         master(() -> c().invseeSummary, v -> c().invseeSummary = v);
         master(() -> c().lockEnabled, v -> c().lockEnabled = v);
         master(() -> c().popFxEnabled, v -> c().popFxEnabled = v);
@@ -958,35 +918,6 @@ public class MainMenuScreen extends Screen {
                 boolean tw = dev.pvputils.warn.TotemWarning.isActive(), aw = dev.pvputils.warn.ArmorWarning.isActive();
                 ctx.drawText(textRenderer, tw ? "Totem: FEHLT" : "Totem: ok", x, y, tw ? Ui.RED : okGreen(), false);
                 ctx.drawText(textRenderer, aw ? "Rüstung: unter " + cfg.armorWarnPercent + " %" : "Rüstung: ok", x, y + 11, aw ? 0xFFFB923C : okGreen(), false);
-            }
-            case "Gegner" -> {
-                List<dev.pvputils.effects.EnemyEffects.Row> rows = dev.pvputils.effects.EnemyEffects.nearby();
-                if (rows.isEmpty()) rows = dev.pvputils.effects.EnemyEffects.demo();
-                final List<dev.pvputils.effects.EnemyEffects.Row> effRows = rows; final int ex0 = x, ey0 = y;
-                hudColors(() -> dev.pvputils.effects.EnemyEffects.draw(ctx, textRenderer, ex0, ey0, effRows, cfg));
-                y += dev.pvputils.effects.EnemyEffects.height(rows.size()) + 10;
-                // Namensschild-Vorschau
-                Text tag = Text.literal("xyzoom");
-                if (cfg.effNametag) {
-                    var t = tag.copy().append(" ");
-                    for (var e : List.of(net.minecraft.entity.effect.StatusEffects.STRENGTH, net.minecraft.entity.effect.StatusEffects.SPEED,
-                            net.minecraft.entity.effect.StatusEffects.FIRE_RESISTANCE)) {
-                        t.append(Text.literal(dev.pvputils.effects.EnemyEffects.symbol(e)).withColor(dev.pvputils.effects.EnemyEffects.displayColor(e) & 0xFFFFFF));
-                    }
-                    tag = t.append(Text.literal(" E3").withColor(0xFF55FF)).append(Text.literal(" 1:48").withColor(0xFFDD55));
-                }
-                int tw2 = textRenderer.getWidth(tag);
-                ctx.fill(x + w / 2 - tw2 / 2 - 2, y, x + w / 2 + tw2 / 2 + 2, y + 11, Ui.light ? 0xD9202028 : 0x66000000);
-                ctx.drawText(textRenderer, tag, x + w / 2 - tw2 / 2, y + 2, 0xFFFFFFFF, false);
-                y += 18;
-                var eg = dev.pvputils.egap.EGapTracker.entries();
-                if (eg.isEmpty()) eg = dev.pvputils.egap.EGapTracker.demo();
-                if (eg.size() > 3) eg = eg.subList(0, 3);
-                final var egRows = eg; final int gx0 = x, gy0 = y;
-                hudColors(() -> dev.pvputils.egap.EGapTracker.draw(ctx, textRenderer, gx0, gy0, egRows, cfg));
-                y += dev.pvputils.egap.EGapTracker.height(eg.size()) + 8;
-                var info = textRenderer.wrapLines(Text.literal("Effekte: über Trank-Partikel (ohne Stufe/Dauer). E-Gaps: Essen + Stack wird kleiner."), w);
-                for (int i = 0; i < info.size(); i++) ctx.drawText(textRenderer, info.get(i), x, y + i * 10, Ui.MUTED, false);
             }
             case "InvSee" -> {
                 List<InvseeOverlay.Line> lines = new ArrayList<>();

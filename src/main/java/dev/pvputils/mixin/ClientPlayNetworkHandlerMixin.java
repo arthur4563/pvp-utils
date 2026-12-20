@@ -23,7 +23,7 @@ public abstract class ClientPlayNetworkHandlerMixin {
         if (entity == null) return;
         byte status = packet.getStatus();
         if (status == 35) { dev.pvputils.fx.PopEvents.onPop(entity); TotemPopTracker.onTotemSignal(entity); }
-        else if (status == 3) { dev.pvputils.fx.PopEvents.onDeath(entity); TotemPopTracker.onDeath(entity); dev.pvputils.egap.EGapTracker.onDeath(entity); }
+        else if (status == 3) { dev.pvputils.fx.PopEvents.onDeath(entity); TotemPopTracker.onDeath(entity); }
     }
 
     @Inject(method = "onEntityDamage", at = @At("TAIL"))

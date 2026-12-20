@@ -112,8 +112,8 @@ public class AutoTest implements ClientModInitializer {
             case 10 -> { shot(mc, "04_menu_blast"); click(mc, 1); wait = 10; }
             case 11 -> { shot(mc, "05_menu_totem"); click(mc, 2); wait = 10; }
             case 12 -> { shot(mc, "06_menu_warnungen"); click(mc, 3); wait = 10; }
-            case 13 -> { shot(mc, "07_menu_gegner"); click(mc, 4); wait = 10; }
-            case 14 -> { shot(mc, "08_menu_invsee"); mc.setScreen(new InvseeItemsScreen(null)); wait = 15; }
+            case 13 -> { shot(mc, "07_menu_invsee"); click(mc, 4); wait = 10; }
+            case 14 -> { shot(mc, "08_menu_itemlock"); mc.setScreen(new InvseeItemsScreen(null)); wait = 15; }
             case 15 -> { shot(mc, "09_invsee_items"); mc.setScreen(new HudEditorScreen(null)); wait = 15; }
             case 16 -> { shot(mc, "10_hud_editor"); mc.setScreen(null); wait = 5; }
             case 17 -> { openInvsee(mc); wait = 20; }
@@ -255,69 +255,21 @@ public class AutoTest implements ClientModInitializer {
                 fake.refreshPositionAndAngles(mc.player.getX() + look.x, mc.player.getY(), mc.player.getZ() + look.z, mc.player.getYaw() + 180, 0);
                 fake.setHeadYaw(mc.player.getYaw() + 180);
                 fake.setBodyYaw(mc.player.getYaw() + 180);
-                fake.getDataTracker().set(dev.pvputils.mixin.LivingEntityAccessor.pvputils$swirls(), java.util.List.of(
-                        new net.minecraft.entity.effect.StatusEffectInstance(net.minecraft.entity.effect.StatusEffects.STRENGTH, 600, 1).createParticle(),
-                        new net.minecraft.entity.effect.StatusEffectInstance(net.minecraft.entity.effect.StatusEffects.SPEED, 600, 1).createParticle(),
-                        new net.minecraft.entity.effect.StatusEffectInstance(net.minecraft.entity.effect.StatusEffects.FIRE_RESISTANCE, 600, 0).createParticle()));
                 mc.world.addEntity(fake);
                 mc.player.setPitch(5);
                 wait = 20;
             }
-            case 43 -> {
-                StringBuilder sb = new StringBuilder();
-                for (var e : dev.pvputils.effects.EnemyEffects.of(fake)) sb.append(e.getIdAsString()).append(" ");
-                log("Gegner-Effekte erkannt: " + sb + "(erwartet strength speed fire_resistance)");
-                log("HUD-Liste Einträge: " + dev.pvputils.effects.EnemyEffects.nearby().size() + " (erwartet 1)");
-                shot(mc, "19_gegner_effekte");
-                wait = 5;
-            }
-            case 44 -> {
-                fake.equipStack(net.minecraft.entity.EquipmentSlot.MAINHAND, new ItemStack(Items.ENCHANTED_GOLDEN_APPLE, 5));
-                eat(true);
-                wait = 35;
-            }
-            case 45 -> {
-                fake.equipStack(net.minecraft.entity.EquipmentSlot.MAINHAND, new ItemStack(Items.ENCHANTED_GOLDEN_APPLE, 4));
-                eat(false);
-                wait = 6;
-            }
-            case 46 -> {
-                log("Nach 1x fertig gegessen: E-Gaps = " + egaps() + " (erwartet 1)");
-                eat(true);
-                wait = 10;
-            }
-            case 47 -> { eat(false); wait = 8; }
-            case 48 -> {
-                log("Essen nach 0,5 s abgebrochen: E-Gaps = " + egaps() + " (erwartet 1)");
-                eat(true);
-                wait = 35;
-            }
-            case 49 -> {
-                fake.equipStack(net.minecraft.entity.EquipmentSlot.MAINHAND, new ItemStack(Items.ENCHANTED_GOLDEN_APPLE, 3));
-                wait = 35;
-            }
-            case 50 -> {
-                fake.equipStack(net.minecraft.entity.EquipmentSlot.MAINHAND, new ItemStack(Items.ENCHANTED_GOLDEN_APPLE, 2));
-                wait = 4;
-            }
-            case 51 -> {
-                eat(false);
-                log("2x weitergegessen (Taste gehalten): E-Gaps = " + egaps() + " (erwartet 3)");
-                fake.equipStack(net.minecraft.entity.EquipmentSlot.MAINHAND, new ItemStack(Items.DIAMOND_SWORD));
-                wait = 15;
-            }
-            case 52 -> {
-                shot(mc, "20_egap_tracker");
-                mc.getNetworkHandler().onEntityStatus(new EntityStatusS2CPacket(fake, (byte) 35));
-                wait = 10;
-            }
-            case 53 -> {
-                var e = dev.pvputils.egap.EGapTracker.get(fake.getUuid());
-                log("Nach Totem-Pop: Pop angezeigt? " + dev.pvputils.egap.EGapTracker.popped(e) + ", Absorption-Rest = "
-                        + dev.pvputils.egap.EGapTracker.absorptionLeft(e) + " (erwartet true / 0)");
-                shot(mc, "21_egap_pop");
-                wait = 5;
-            }
+            case 43 -> { wait = 1; }
+            case 44 -> { wait = 1; }
+            case 45 -> { wait = 1; }
+            case 46 -> { wait = 1; }
+            case 47 -> { wait = 1; }
+            case 48 -> { wait = 1; }
+            case 49 -> { wait = 1; }
+            case 50 -> { wait = 1; }
+            case 51 -> { wait = 1; }
+            case 52 -> { mc.getNetworkHandler().onEntityStatus(new EntityStatusS2CPacket(fake, (byte) 35)); wait = 10; }
+            case 53 -> { wait = 5; }
             case 54 -> {
                 ModConfig.get().totemItemId = "minecraft:heart_of_the_sea";
                 ModConfig.get().invseeItems = new java.util.ArrayList<>(java.util.List.of("minecraft:totem_of_undying", "minecraft:end_crystal",
@@ -464,12 +416,12 @@ public class AutoTest implements ClientModInitializer {
                 log("Ungültiger Code -> Warntext unverändert: " + ModConfig.get().warnText.equals(before));
                 MainMenuScreen m = new MainMenuScreen(null);
                 mc.setScreen(m);
-                m.testSelectTab(8);
+                m.testSelectTab(7);
                 wait = 15;
             }
             case 77 -> { shot(mc, "28_menu_allgemein"); wait = 5; }
             case 78 -> {
-                ModConfig.get().totemHudScale = 100; ModConfig.get().effHudScale = 100; ModConfig.get().egapHudScale = 100;
+                ModConfig.get().totemHudScale = 100;
                 mc.options.getGuiScale().setValue(2);
                 mc.onResolutionChanged();
                 HudEditorScreen ed = new HudEditorScreen(null);
@@ -479,8 +431,7 @@ public class AutoTest implements ClientModInitializer {
             case 79 -> {
                 HudEditorScreen ed = (HudEditorScreen) mc.currentScreen;
                 ed.testScroll(0, 5);   // Pop-Liste +50 %
-                ed.testScroll(2, -3);  // E-Gaps -30 %
-                log("Nach Mausrad: Pop-Liste " + ModConfig.get().totemHudScale + " %, E-Gaps " + ModConfig.get().egapHudScale + " % (erwartet 150 / 70)");
+                log("Nach Mausrad: Pop-Liste " + ModConfig.get().totemHudScale + " % (erwartet 150)");
                 wait = 10;
             }
             case 80 -> {
@@ -558,8 +509,8 @@ public class AutoTest implements ClientModInitializer {
                 m.testSelectTab(1);
                 wait = 10;
             }
-            case 90 -> { shot(mc, "36_glas_totem"); ((MainMenuScreen) mc.currentScreen).testSelectTab(3); wait = 8; }
-            case 91 -> { shot(mc, "37_glas_gegner"); ((MainMenuScreen) mc.currentScreen).testSelectTab(4); wait = 8; }
+            case 90 -> { shot(mc, "36_glas_totem"); ((MainMenuScreen) mc.currentScreen).testSelectTab(2); wait = 8; }
+            case 91 -> { shot(mc, "37_glas_warnungen"); ((MainMenuScreen) mc.currentScreen).testSelectTab(3); wait = 8; }
             case 92 -> { shot(mc, "38_glas_invsee"); ((MainMenuScreen) mc.currentScreen).testSearch("farbe"); ModConfig.get().moduleColors.set(1, 0xFF6BD8); wait = 8; }
             case 93 -> { shot(mc, "39_farben"); mc.currentScreen.close(); wait = 1; }
             case 94 -> { log("Kurz nach Schließen noch offen (Animation)? " + (mc.currentScreen != null) + " (erwartet true)"); wait = 10; }
@@ -598,19 +549,19 @@ public class AutoTest implements ClientModInitializer {
             }
             case 99 -> { shot(mc, "50_normal_blast"); ((MainMenuScreen) mc.currentScreen).testSelectTab(1); wait = 6; }
             case 100 -> { shot(mc, "51_normal_totem"); ((MainMenuScreen) mc.currentScreen).testSelectTab(2); wait = 6; }
-            case 101 -> { shot(mc, "52_normal_warnungen"); ((MainMenuScreen) mc.currentScreen).testSelectTab(3); wait = 6; }
-            case 102 -> { shot(mc, "53_normal_gegner"); if (!ModConfig.get().invseeItems.contains("minecraft:firework_rocket")) ModConfig.get().invseeItems.add("minecraft:firework_rocket"); ((MainMenuScreen) mc.currentScreen).testSelectTab(4); wait = 6; }
-            case 103 -> { shot(mc, "54_normal_invsee"); ((MainMenuScreen) mc.currentScreen).testSelectTab(5); wait = 6; }
-            case 104 -> { shot(mc, "55_normal_itemlock"); ((MainMenuScreen) mc.currentScreen).testSelectTab(6); wait = 6; }
-            case 105 -> { shot(mc, "56_effekte"); ((MainMenuScreen) mc.currentScreen).testSelectTab(8); wait = 6; }
+            case 101 -> { shot(mc, "52_normal_warnungen"); if (!ModConfig.get().invseeItems.contains("minecraft:firework_rocket")) ModConfig.get().invseeItems.add("minecraft:firework_rocket"); ((MainMenuScreen) mc.currentScreen).testSelectTab(3); wait = 6; }
+            case 102 -> { shot(mc, "54_normal_invsee"); ((MainMenuScreen) mc.currentScreen).testSelectTab(4); wait = 6; }
+            case 103 -> { shot(mc, "55_normal_itemlock"); ((MainMenuScreen) mc.currentScreen).testSelectTab(5); wait = 6; }
+            case 104 -> { shot(mc, "56_effekte"); ((MainMenuScreen) mc.currentScreen).testSelectTab(6); wait = 6; }
+            case 105 -> { shot(mc, "56_hud"); ((MainMenuScreen) mc.currentScreen).testSelectTab(7); wait = 6; }
             case 106 -> { shot(mc, "57_normal_allgemein"); mc.options.getGuiScale().setValue(0); mc.onResolutionChanged(); wait = 5; }
             case 107 -> { ModConfig.get().menuStyle = 1; mc.options.getGuiScale().setValue(2); mc.onResolutionChanged();
                 MainMenuScreen m = new MainMenuScreen(null); mc.setScreen(m); m.testSelectTab(1); wait = 10; }
-            case 108 -> { shot(mc, "60_m3_totem"); ((MainMenuScreen) mc.currentScreen).testSelectTab(8); wait = 6; }
-            case 109 -> { shot(mc, "61_m3_allgemein"); ((MainMenuScreen) mc.currentScreen).testSelectTab(5); wait = 6; }
+            case 108 -> { shot(mc, "60_m3_totem"); ((MainMenuScreen) mc.currentScreen).testSelectTab(7); wait = 6; }
+            case 109 -> { shot(mc, "61_m3_allgemein"); ((MainMenuScreen) mc.currentScreen).testSelectTab(4); wait = 6; }
             case 110 -> { shot(mc, "62_m3_itemlock"); ModConfig.get().menuStyle = 2; ((MainMenuScreen) mc.currentScreen).testSelectTab(1); wait = 6; }
-            case 111 -> { shot(mc, "63_m4_totem"); ((MainMenuScreen) mc.currentScreen).testSelectTab(8); wait = 6; }
-            case 112 -> { shot(mc, "64_m4_allgemein"); ((MainMenuScreen) mc.currentScreen).testSelectTab(5); wait = 6; }
+            case 111 -> { shot(mc, "63_m4_totem"); ((MainMenuScreen) mc.currentScreen).testSelectTab(7); wait = 6; }
+            case 112 -> { shot(mc, "64_m4_allgemein"); ((MainMenuScreen) mc.currentScreen).testSelectTab(4); wait = 6; }
             case 113 -> { shot(mc, "65_m4_itemlock"); ModConfig.get().darkGlassColor = 0x22D3EE; ((MainMenuScreen) mc.currentScreen).testSelectTab(1); wait = 6; }
             case 114 -> { shot(mc, "66_m4_tuerkis"); ModConfig.get().darkGlassColor = ModConfig.LILA; wait = 2; }
             case 115 -> { mc.setScreen(null); ModConfig.get().menuStyle = 1; ModConfig.get().popFxStyle = 2; dev.pvputils.fx.PopEffects.preview(); wait = 8; }
@@ -624,7 +575,7 @@ public class AutoTest implements ClientModInitializer {
             case 122 -> { shot(mc, "73_neon_ring"); ModConfig.get().ringRainbow = true; dev.pvputils.fx.NeonRings.preview(); wait = 18; }
             case 123 -> { shot(mc, "74_neon_regenbogen"); ModConfig.get().ringRainbow = false; ModConfig.get().ringCount = 1; ModConfig.get().ringGap = 0;
                 ModConfig.get().droppedItems.clear(); ModConfig.get().droppedItems.add("minecraft:diamond_sword"); ModConfig.get().droppedSizes.put("minecraft:diamond_sword", 260);
-                MainMenuScreen m = new MainMenuScreen(null); mc.setScreen(m); m.testSelectTab(6); m.testSelectSub(0); wait = 20; }
+                MainMenuScreen m = new MainMenuScreen(null); mc.setScreen(m); m.testSelectTab(5); m.testSelectSub(0); wait = 20; }
             case 124 -> { shot(mc, "75_effekte_pop"); ((MainMenuScreen) mc.currentScreen).testSelectSub(1); wait = 12; }
             case 125 -> { shot(mc, "76_effekte_ringe"); ((MainMenuScreen) mc.currentScreen).testSelectSub(4); wait = 6; }
             case 126 -> { shot(mc, "77_effekte_boden"); mc.setScreen(null);
@@ -634,7 +585,7 @@ public class AutoTest implements ClientModInitializer {
             case 127 -> { shot(mc, "78_boden_pro_item"); ModConfig.get().droppedFlat = true; wait = 6; }
             case 128 -> { shot(mc, "81_boden_2d"); ModConfig.get().droppedFlat = false; ModConfig.get().droppedItems.clear();
                 ModConfig.get().menuScale = 75; ModConfig.get().menuOffX = -60; ModConfig.get().menuOffY = 10;
-                MainMenuScreen m = new MainMenuScreen(null); mc.setScreen(m); m.testSelectTab(8); m.testSelectSub(3); m.testEdit(true); wait = 20; }
+                MainMenuScreen m = new MainMenuScreen(null); mc.setScreen(m); m.testSelectTab(7); m.testSelectSub(3); m.testEdit(true); wait = 20; }
             case 129 -> { shot(mc, "82_gui_editor"); ((MainMenuScreen) mc.currentScreen).testEdit(false); wait = 6; }
             case 130 -> { shot(mc, "83_menu_klein"); ModConfig.get().menuScale = 100; ModConfig.get().menuOffX = 0; ModConfig.get().menuOffY = 0; mc.setScreen(null);
                 ModConfig.get().ringWho = 1; ModConfig.get().ringMode = 1;
@@ -655,7 +606,7 @@ public class AutoTest implements ClientModInitializer {
             case 138 -> {
                 // FPS-Messung: Menü offen vs. zu
                 mc.options.getEnableVsync().setValue(false); mc.options.getMaxFps().setValue(260);
-                MainMenuScreen m = new MainMenuScreen(null); mc.setScreen(m); m.testSelectTab(8); m.testSearch("Menü-Farbe"); wait = 100;
+                MainMenuScreen m = new MainMenuScreen(null); mc.setScreen(m); m.testSelectTab(7); m.testSearch("Menü-Farbe"); wait = 100;
             }
             case 139 -> { System.out.println("[AUTOTEST] FPS Menü offen: " + mc.getCurrentFps()); shot(mc, "58_farbbalken"); mc.setScreen(null); wait = 100; }
             case 140 -> { System.out.println("[AUTOTEST] FPS Menü zu: " + mc.getCurrentFps()); wait = 2; }
@@ -665,15 +616,6 @@ public class AutoTest implements ClientModInitializer {
     }
 
     private net.minecraft.client.network.OtherClientPlayerEntity fake;
-
-    private void eat(boolean on) {
-        fake.getDataTracker().set(dev.pvputils.mixin.LivingEntityAccessor.pvputils$livingFlags(), (byte) (on ? 1 : 0));
-    }
-
-    private int egaps() {
-        var e = dev.pvputils.egap.EGapTracker.get(fake.getUuid());
-        return e == null ? 0 : e.egaps;
-    }
 
     private ItemStack potion(Item item, String potionPath, int count) {
         ItemStack st = new ItemStack(item, count);

@@ -222,40 +222,6 @@ public final class ModConfig {
     public int armorWarnVolume = 80;
     public int armorWarnRepeat = 0;
 
-    // ---------- Gegner-Effekte ----------
-    public boolean effEnabled = true;
-    public boolean effNametag = true;
-    public boolean effHud = true;
-    /** false = nur PvP-wichtige Effekte */
-    public boolean effShowAll = false;
-    public int effRange = 32;
-    public int effHudMax = 5;
-    /** -1 = rechts am Rand */
-    public int effHudX = -1;
-    public int effHudY = 60;
-
-    // ---------- E-Gap Tracker ----------
-    public boolean egapEnabled = true;
-    /** Leer = minecraft:enchanted_golden_apple (für Server mit eigenem Item). */
-    public String egapItemId = "";
-    public boolean egapCountGapples = false;
-    public boolean egapChat = true;
-    public String egapChatFormat = "&d{name} &7hat einen &dE-Gap &7gegessen &8(&e{count}&8)";
-    public String gapChatFormat = "&6{name} &7hat einen &6Goldapfel &7gegessen &8(&e{count}&8)";
-    public boolean egapNametag = true;
-    public boolean egapShowTimer = true;
-    public boolean egapHud = true;
-    public int egapHudMax = 5;
-    public int egapHudX = -1;
-    public int egapHudY = 130;
-    /** Nur E-Gaps von Spielern bis so viele Blöcke zählen, 0 = egal wie weit. */
-    public int egapRange = 0;
-    public boolean egapSound = false;
-    public int egapSoundVolume = 60;
-    public boolean egapSelf = false;
-    public boolean egapResetOnDeath = true;
-    public int egapResetSeconds = 0;
-
     // ---------- Updates ----------
     public boolean updateCheck = true;
     public boolean updateAuto = true;
@@ -269,7 +235,6 @@ public final class ModConfig {
     /** Wörter im Chat, die eine neue Runde anzeigen (mit Komma getrennt). */
     public String roundWords = "";
     public boolean roundPops = true;
-    public boolean roundEgaps = true;
     public boolean roundMessage = true;
 
     // ---------- Totem-Anzeige über der Hotbar ----------
@@ -282,8 +247,6 @@ public final class ModConfig {
 
     // ---------- HUD-Größen (Prozent) ----------
     public int totemHudScale = 100;
-    public int effHudScale = 100;
-    public int egapHudScale = 100;
 
     // ---------- Menü ----------
     public boolean smoothFont = true;
@@ -395,9 +358,6 @@ public final class ModConfig {
         if (invseeSeparatePos == null) invseeSeparatePos = new HashMap<>();
         if (totemItemId == null) totemItemId = "";
         if (warnText == null) warnText = "KEIN TOTEM!";
-        if (egapItemId == null) egapItemId = "";
-        if (egapChatFormat == null) egapChatFormat = new ModConfig().egapChatFormat;
-        if (gapChatFormat == null) gapChatFormat = new ModConfig().gapChatFormat;
         if (armorWarnText == null) armorWarnText = "RÜSTUNG FAST KAPUTT!";
         armorWarnSize = Math.max(100, Math.min(400, armorWarnSize));
         armorWarnHeight = Math.max(5, Math.min(90, armorWarnHeight));
@@ -413,8 +373,6 @@ public final class ModConfig {
         menuOffX = Math.max(-2000, Math.min(2000, menuOffX)); menuOffY = Math.max(-2000, Math.min(2000, menuOffY));
         totemHudScale = Math.max(50, Math.min(250, totemHudScale));
         totemCounterSize = Math.max(40, Math.min(120, totemCounterSize));
-        effHudScale = Math.max(50, Math.min(250, effHudScale));
-        egapHudScale = Math.max(50, Math.min(250, egapHudScale));
         roundTeleportDist = Math.max(20, Math.min(1000, roundTeleportDist));
         if (totemChatFormat == null) totemChatFormat = new ModConfig().totemChatFormat;
         if (totemDeathFormat == null) totemDeathFormat = new ModConfig().totemDeathFormat;

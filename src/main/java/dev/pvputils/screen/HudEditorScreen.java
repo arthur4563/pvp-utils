@@ -1,8 +1,6 @@
 package dev.pvputils.screen;
 
 import dev.pvputils.config.ModConfig;
-import dev.pvputils.effects.EnemyEffects;
-import dev.pvputils.egap.EGapTracker;
 import dev.pvputils.hud.PvpHud;
 import dev.pvputils.totem.TotemPopTracker;
 import dev.pvputils.ui.Ui;
@@ -19,18 +17,16 @@ import java.util.UUID;
  * Mausrad über einer Liste = Größe ändern, unten "−" / "+" für die ausgewählte Liste.
  */
 public class HudEditorScreen extends Screen {
-    private static final String[] NAMES = {"Pop-Liste", "Gegner-Effekte", "E-Gaps"};
+    private static final String[] NAMES = {"Pop-Liste"};
     private static final int MIN = 50, MAX = 250, STEP = 10;
 
     private final Screen parent;
     private boolean dragging;
-    /** 0 = Pop-Liste, 1 = Gegner-Effekte, 2 = E-Gaps */
+    /** 0 = Pop-Liste */
     private int target;
     private int selected;
     private double offX, offY;
     private final List<TotemPopTracker.Entry> demo;
-    private final List<EnemyEffects.Row> effDemo = EnemyEffects.demo();
-    private final List<EGapTracker.Entry> egDemo = EGapTracker.demo();
 
     public HudEditorScreen(Screen parent) {
         super(Text.literal("HUD-Editor"));
@@ -47,39 +43,27 @@ public class HudEditorScreen extends Screen {
 
     private boolean enabled(int i) {
         ModConfig c = c();
-        return switch (i) {
-            case 0 -> c.totemEnabled && c.totemHud;
-            case 1 -> c.effEnabled && c.effHud;
-            default -> c.egapEnabled && c.egapHud;
-        };
+        return i == 0 && c.totemEnabled && c.totemHud;
     }
 
     private int scalePct(int i) {
-        return switch (i) { case 0 -> c().totemHudScale; case 1 -> c().effHudScale; default -> c().egapHudScale; };
+        return c().totemHudScale;
     }
 
     private void setScalePct(int i, int v) {
         v = Math.max(MIN, Math.min(MAX, v));
-        switch (i) { case 0 -> c().totemHudScale = v; case 1 -> c().effHudScale = v; default -> c().egapHudScale = v; }
+        c().totemHudScale = v;
     }
 
     private float scale(int i) { return Ui.crisp(scalePct(i) / 100f); }
 
     /** Größe ohne Skalierung. */
     private int rawW(int i) {
-        return switch (i) {
-            case 0 -> PvpHud.popListWidth(textRenderer, demo);
-            case 1 -> EnemyEffects.width(textRenderer, effDemo);
-            default -> EGapTracker.width(textRenderer, egDemo);
-        };
+        return PvpHud.popListWidth(textRenderer, demo);
     }
 
     private int rawH(int i) {
-        return switch (i) {
-            case 0 -> PvpHud.popListHeight(Math.min(demo.size(), Math.max(1, c().totemHudMax)));
-            case 1 -> EnemyEffects.height(effDemo.size());
-            default -> EGapTracker.height(egDemo.size());
-        };
+        return PvpHud.popListHeight(Math.min(demo.size(), Math.max(1, c().totemHudMax)));
     }
 
     /** Größe auf dem Bildschirm. */
@@ -87,31 +71,21 @@ public class HudEditorScreen extends Screen {
     private int h(int i) { return Math.round(rawH(i) * scale(i)); }
 
     private int x(int i) {
-        return switch (i) {
-            case 0 -> c().totemHudX;
-            case 1 -> EnemyEffects.x(width, w(1));
-            default -> EGapTracker.x(width, w(2));
-        };
+        return c().totemHudX;
     }
 
     private int y(int i) {
-        return switch (i) { case 0 -> c().totemHudY; case 1 -> c().effHudY; default -> EGapTracker.y(); };
+        return c().totemHudY;
     }
 
     private void drawElement(DrawContext ctx, int i) {
         ModConfig c = c();
-        Ui.scaled(ctx, x(i), y(i), scale(i), () -> {
-            switch (i) {
-                case 0 -> PvpHud.drawPopList(ctx, textRenderer, 0, 0, demo, c);
-                case 1 -> EnemyEffects.draw(ctx, textRenderer, 0, 0, effDemo, c);
-                default -> EGapTracker.draw(ctx, textRenderer, 0, 0, egDemo, c);
-            }
-        });
+        Ui.scaled(ctx, x(i), y(i), scale(i), () -> PvpHud.drawPopList(ctx, textRenderer, 0, 0, demo, c));
     }
 
     /** Oberstes Element unter der Maus, -1 = keins. */
     private int hit(double mx, double my) {
-        for (int i = 2; i >= 0; i--) if (enabled(i) && Ui.in(mx, my, x(i), y(i), w(i), h(i))) return i;
+        for (int i = NAMES.length - 1; i >= 0; i--) if (enabled(i) && Ui.in(mx, my, x(i), y(i), w(i), h(i))) return i;
         return -1;
     }
 
@@ -145,7 +119,7 @@ public class HudEditorScreen extends Screen {
     public void render(DrawContext ctx, int mx, int my, float delta) {
         super.render(ctx, mx, my, delta);
         int hover = hit(mx, my);
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; i < NAMES.length; i++) {
             if (!enabled(i)) continue;
             drawElement(ctx, i);
             int x = x(i), y = y(i);
@@ -159,7 +133,7 @@ public class HudEditorScreen extends Screen {
                 ctx.fill(x - 3, y + h(i) - 1, x + 1, y + h(i) + 3, 0xFFFFFFFF);
                 ctx.fill(x + w(i) - 1, y + h(i) - 1, x + w(i) + 3, y + h(i) + 3, 0xFFFFFFFF);
             }
-            String pos = (i > 0 && (i == 1 ? c().effHudX : c().egapHudX) < 0 ? "rechts" : "X " + x) + " · Y " + y + " · " + scalePct(i) + " %";
+            String pos = "X " + x + " · Y " + y + " · " + scalePct(i) + " %";
             int ly = y + h(i) + 5;
             if (ly + 9 > height - 50) ly = y - 13;
             int lx = Math.min(x, width - textRenderer.getWidth(pos) - 3);
@@ -192,8 +166,8 @@ public class HudEditorScreen extends Screen {
         if (Ui.in(mx, my, b[3], ty + 4, 18, 18)) { setScalePct(selected, scalePct(selected) - STEP); ModConfig.save(); return true; }
         if (Ui.in(mx, my, b[4], ty + 4, 18, 18)) { setScalePct(selected, scalePct(selected) + STEP); ModConfig.save(); return true; }
         if (Ui.in(mx, my, b[5], ty + 4, b[9], 18)) {
-            c.totemHudX = 6; c.totemHudY = 6; c.effHudX = -1; c.effHudY = 60; c.egapHudX = -1; c.egapHudY = 130;
-            c.totemHudScale = 100; c.effHudScale = 100; c.egapHudScale = 100;
+            c.totemHudX = 6; c.totemHudY = 6;
+            c.totemHudScale = 100;
             ModConfig.save();
             return true;
         }
@@ -231,9 +205,7 @@ public class HudEditorScreen extends Screen {
         if (Math.abs(x - cx) < 6) x = cx;
         x = Math.max(0, Math.min(width - w, x));
         y = Math.max(0, Math.min(height - h, y));
-        if (target == 0) { c.totemHudX = x; c.totemHudY = y; }
-        else if (target == 1) { c.effHudX = x >= width - w - 8 ? -1 : x; c.effHudY = y; }
-        else { c.egapHudX = x >= width - w - 8 ? -1 : x; c.egapHudY = y; }
+        c.totemHudX = x; c.totemHudY = y;
         return true;
     }
 

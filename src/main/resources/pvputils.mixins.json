@@ -9,7 +9,6 @@
     "ClientPlayerEntityMixin",
     "CreativeInventoryScreenMixin",
     "EntityRenderManagerMixin",
-    "EntityRendererMixin",
     "EquipmentRendererMixin",
     "HandledScreenAccessor",
     "HandledScreenMixin",
@@ -18,7 +17,6 @@
     "ItemRenderStateMixin",
     "ItemRendererMixin",
     "LayerRenderStateAccessor",
-    "LivingEntityAccessor",
     "TextRendererMixin"
   ],
   "injectors": {

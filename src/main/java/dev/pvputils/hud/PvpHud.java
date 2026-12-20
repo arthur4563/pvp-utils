@@ -23,8 +23,6 @@ public final class PvpHud {
         TotemCounter.render(ctx);
         dev.pvputils.warn.TotemWarning.render(ctx);
         dev.pvputils.warn.ArmorWarning.render(ctx);
-        dev.pvputils.effects.EnemyEffects.render(ctx);
-        dev.pvputils.egap.EGapTracker.render(ctx);
         if (!c.totemEnabled) return;
         if (c.totemHud) {
             List<TotemPopTracker.Entry> list = TotemPopTracker.entries();

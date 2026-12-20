@@ -1,8 +1,6 @@
 package dev.pvputils.round;
 
 import dev.pvputils.config.ModConfig;
-import dev.pvputils.egap.EGapTracker;
-import dev.pvputils.effects.EnemyEffects;
 import dev.pvputils.hud.PvpHud;
 import dev.pvputils.totem.TotemPopTracker;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientWorldEvents;
@@ -65,8 +63,6 @@ public final class RoundReset {
         lastResetMs = now;
         ModConfig c = ModConfig.get();
         if (c.roundPops) { TotemPopTracker.clear(); PvpHud.popStickyW = 0; }
-        if (c.roundEgaps) EGapTracker.clear();
-        EnemyEffects.stickyW = 0;
         MinecraftClient mc = MinecraftClient.getInstance();
         if (c.roundMessage && mc.player != null) {
             mc.player.sendMessage(Text.literal("Neue Runde – Zähler zurückgesetzt").formatted(Formatting.AQUA)

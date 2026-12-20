@@ -77,7 +77,6 @@ public final class TotemPopTracker {
     }
 
     private static void pop(PlayerEntity player) {
-        dev.pvputils.egap.EGapTracker.onPop(player.getUuid());
         ModConfig c = ModConfig.get();
         if (!c.totemEnabled) return;
         MinecraftClient mc = MinecraftClient.getInstance();
