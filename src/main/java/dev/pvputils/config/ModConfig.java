@@ -149,7 +149,7 @@ public final class ModConfig {
     public boolean pearlTrailRainbow = false;
     public boolean pearlTrailGlow = true;
     /** Länge in 1/10 s, Breite in 1/100 Blöcken */
-    public int pearlTrailLength = 15, pearlTrailWidth = 10;
+    public int pearlTrailLength = 10, pearlTrailWidth = 10;
     /** 0 Band, 1 Punkte, 2 Doppelt, 3 Funken */
     public int pearlTrailStyle = 0;
     public boolean pearlTrailGradient = false;
@@ -332,7 +332,7 @@ public final class ModConfig {
         pearlTrailStyle = Math.floorMod(pearlTrailStyle, dev.pvputils.fx.PearlTrails.STYLES.length);
         pearlTrailOpacity = Math.max(10, Math.min(100, pearlTrailOpacity));
         pearlTrailGlowSize = Math.max(10, Math.min(80, pearlTrailGlowSize));
-        pearlTrailLength = Math.max(3, Math.min(60, pearlTrailLength));
+        pearlTrailLength = Math.max(1, Math.min(10, pearlTrailLength));
         pearlTrailWidth = Math.max(2, Math.min(40, pearlTrailWidth));
         ringMode = Math.floorMod(ringMode, dev.pvputils.fx.PopEvents.MODES.length);
         ringWho = Math.floorMod(ringWho, dev.pvputils.fx.PopEvents.WHO.length);

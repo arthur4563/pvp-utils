@@ -269,7 +269,7 @@ public class MainMenuScreen extends Screen {
         fx.add(new Setting.Toggle("Farbverlauf", "Zum Ende hin in Farbe 2 übergehen", () -> c().pearlTrailGradient, v -> c().pearlTrailGradient = v));
         fx.add(new Setting.ColorPick("Farbe 2", "Farbe am Ende der Spur", () -> c().pearlTrailColor2, v -> c().pearlTrailColor2 = v & 0xFFFFFF));
         fx.add(new Setting.Toggle("Regenbogen", "Spur in allen Farben", () -> c().pearlTrailRainbow, v -> c().pearlTrailRainbow = v));
-        fx.add(new Setting.Slider("Länge", "Wie lange die Spur zu sehen ist", 3, 60, () -> c().pearlTrailLength, v -> c().pearlTrailLength = v, v -> String.format("%.1f s", v / 10f)));
+        fx.add(new Setting.Slider("Länge", "Wie lange die Spur zu sehen ist (max. 1 s)", 1, 10, () -> c().pearlTrailLength, v -> c().pearlTrailLength = v, v -> String.format("%.1f s", v / 10f)));
         fx.add(new Setting.Slider("Breite", "Wie dick die Spur ist", 2, 40, () -> c().pearlTrailWidth, v -> c().pearlTrailWidth = v, v -> String.format("%.2f", v / 100f)));
         fx.add(new Setting.Slider("Deckkraft", "Wie kräftig die Spur ist", 10, 100, () -> c().pearlTrailOpacity, v -> c().pearlTrailOpacity = v, v -> v + " %"));
         fx.add(new Setting.Toggle("Spitz zulaufen", "Spur wird zum Ende hin dünner", () -> c().pearlTrailTaper, v -> c().pearlTrailTaper = v));

@@ -600,9 +600,9 @@ public class AutoTest implements ClientModInitializer {
                 mc.player.networkHandler.sendChatCommand("summon ender_pearl ~-4 ~1.5 ~6 {Motion:[0.55,0.45,0.0]}"); wait = 14; }
             case 134 -> { shot(mc, "84_perlen_spur"); mc.player.setPitch(0); mc.options.playerListKey.setPressed(true); wait = 3; }
             case 135 -> { shot(mc, "85_tab_ausgeblendet"); mc.options.playerListKey.setPressed(false); wait = 2; }
-            case 136 -> { ModConfig.get().pearlTrailStyle = 2; ModConfig.get().pearlTrailGradient = true; ModConfig.get().pearlTrailLength = 30; mc.player.setPitch(-10);
+            case 136 -> { ModConfig.get().pearlTrailStyle = 2; ModConfig.get().pearlTrailGradient = true; ModConfig.get().pearlTrailLength = 10; mc.player.setPitch(-10);
                 mc.player.networkHandler.sendChatCommand("summon ender_pearl ~-4 ~1.5 ~6 {Motion:[0.55,0.45,0.0]}"); wait = 14; }
-            case 137 -> { shot(mc, "86_perlen_doppelt_verlauf"); ModConfig.get().pearlTrailStyle = 0; ModConfig.get().pearlTrailGradient = false; ModConfig.get().pearlTrailLength = 15; mc.player.setPitch(0); wait = 2; }
+            case 137 -> { shot(mc, "86_perlen_doppelt_verlauf"); ModConfig.get().pearlTrailStyle = 0; ModConfig.get().pearlTrailGradient = false; ModConfig.get().pearlTrailLength = 10; mc.player.setPitch(0); wait = 2; }
             case 138 -> {
                 // FPS-Messung: Menü offen vs. zu
                 mc.options.getEnableVsync().setValue(false); mc.options.getMaxFps().setValue(260);
