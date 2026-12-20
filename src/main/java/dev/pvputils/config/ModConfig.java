@@ -82,7 +82,7 @@ public final class ModConfig {
     /** Hintergrund-Deckkraft 0-100. */
     public int invseeBackground = 85;
     public boolean invseeHideZero = true;
-    /** 0 nur Anzahl, 1 Stacks (1 Stack + 46), 2 beides (×110 · 1S+46), 3 kurz (1S+46) */
+    /** 0 nur Anzahl, 1 Stacks (1 Stack + 46), 2 beides (×110 · 64 + 46), 3 kurz (64 + 46) */
     public int invseeStackMode = 2;
     /** Alle Raketen (jede Flugdauer) zusammenzählen */
     public boolean invseeMergeRockets = true;

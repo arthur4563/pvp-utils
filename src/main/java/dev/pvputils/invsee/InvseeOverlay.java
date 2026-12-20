@@ -170,7 +170,8 @@ public final class InvseeOverlay {
         if (c.invseeStackMode == 0 || max <= 1 || n < max) return new String[]{"×" + n, ""};
         int st = n / max, rest = n % max;
         String stacks = st + (st == 1 ? " Stack" : " Stacks") + (rest > 0 ? " + " + rest : "");
-        String shortS = st + "S" + (rest > 0 ? "+" + rest : "");
+        // in Stack-Größen aufgeteilt: 110 = "64 + 46", 145 = "2×64 + 17"
+        String shortS = (st == 1 ? String.valueOf(max) : st + "×" + max) + (rest > 0 ? " + " + rest : "");
         return switch (c.invseeStackMode) {
             case 1 -> new String[]{stacks, ""};
             case 3 -> new String[]{shortS, ""};
