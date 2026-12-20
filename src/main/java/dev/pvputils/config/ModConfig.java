@@ -84,6 +84,8 @@ public final class ModConfig {
     public boolean invseeHideZero = true;
     /** 0 nur Anzahl, 1 Stacks (1 Stack + 46), 2 beides (×110 · 1S+46), 3 kurz (1S+46) */
     public int invseeStackMode = 2;
+    /** Alle Raketen (jede Flugdauer) zusammenzählen */
+    public boolean invseeMergeRockets = true;
     public boolean invseeShowBlast = true;
     /** Befehle, die als InvSee zählen (ohne /). */
     public String invseeCommands = "invsee,inv,openinv,see";

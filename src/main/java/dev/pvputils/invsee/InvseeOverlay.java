@@ -102,9 +102,14 @@ public final class InvseeOverlay {
         return t != null && !t.isBlank() && Registries.ITEM.getId(stack.getItem()).toString().equals(t.trim());
     }
 
+    /** Raketen-Eintrag (egal welche Flugdauer)? */
+    private static boolean isRocketEntry(String id) { return id.startsWith("minecraft:firework_rocket"); }
+
     public static boolean matches(String id, ItemStack stack) {
         if (stack.isEmpty()) return false;
         if (isTotemEntry(id)) return isAnyTotem(stack);
+        // alle Raketen zusammen, egal welche Flugdauer
+        if (ModConfig.get().invseeMergeRockets && isRocketEntry(id)) return stack.isOf(Items.FIREWORK_ROCKET);
         return dev.pvputils.util.ItemKeys.matches(id, stack);
     }
 
@@ -118,17 +123,23 @@ public final class InvseeOverlay {
             if (!s.isEmpty()) stacks.add(s);
         }
         List<Line> lines = new ArrayList<>();
-        boolean totemDone = false;
+        boolean totemDone = false, rocketDone = false;
         for (String id : c.invseeItems) {
             int n = 0;
             if (isTotemEntry(id)) {
                 if (totemDone) continue; // Totem und Server-Totem nur einmal (zusammen) anzeigen
                 totemDone = true;
             }
+            boolean mergedRocket = c.invseeMergeRockets && isRocketEntry(id);
+            if (mergedRocket) {
+                if (rocketDone) continue; // alle Raketen-Sorten in einer Zeile
+                rocketDone = true;
+            }
             for (ItemStack s : stacks) if (matches(id, s)) n += s.getCount();
             if (n == 0 && c.invseeHideZero) continue;
-            ItemStack icon = isTotemEntry(id) ? new ItemStack(Items.TOTEM_OF_UNDYING) : iconFor(id);
-            lines.add(new Line(id, icon, dev.pvputils.util.ItemKeys.name(icon), n));
+            ItemStack icon = isTotemEntry(id) ? new ItemStack(Items.TOTEM_OF_UNDYING) : mergedRocket ? new ItemStack(Items.FIREWORK_ROCKET) : iconFor(id);
+            Text name = mergedRocket ? Text.literal("Raketen") : dev.pvputils.util.ItemKeys.name(icon);
+            lines.add(new Line(id, icon, name, n));
         }
         return lines;
     }
@@ -170,7 +181,7 @@ public final class InvseeOverlay {
     private static int listWidth(TextRenderer tr, List<Line> lines, ModConfig c) {
         int w = Math.max(90, tr.getWidth(activeName == null ? "" : activeName) + 30);
         for (Line l : lines) {
-            int lw = 26 + tr.getWidth(countText(l, c)) + 10;
+            int lw = 26 + tr.getWidth(countText(l, c)) + 18;
             if (c.invseeItemNames) lw += tr.getWidth(l.name()) + 10;
             w = Math.max(w, lw);
         }
@@ -188,7 +199,7 @@ public final class InvseeOverlay {
     }
 
     private static int sepWidth(TextRenderer tr, Line l, ModConfig c) {
-        return 26 + tr.getWidth(countText(l, c)) + 8 + (c.invseeItemNames ? tr.getWidth(l.name()) + 8 : 0);
+        return 26 + tr.getWidth(countText(l, c)) + 14 + (c.invseeItemNames ? tr.getWidth(l.name()) + 8 : 0);
     }
 
     private static int[] sepPos(HandledScreen<?> screen, Line l, int index, int w) {
@@ -251,7 +262,7 @@ public final class InvseeOverlay {
         String n = parts[0] + parts[1];
         if (c.invseeItemNames) {
             int col = l.count() > 0 ? 0xFF86EFAC : Ui.MUTED;
-            int max = w - 22 - tr.getWidth(n) - 8;
+            int max = w - 22 - tr.getWidth(n) - 12;
             String name = l.name().getString();
             if (tr.getWidth(name) > max) {
                 while (name.length() > 1 && tr.getWidth(name + "…") > max) name = name.substring(0, name.length() - 1);
@@ -259,7 +270,7 @@ public final class InvseeOverlay {
             }
             ctx.drawText(tr, name, x + 22, y + 5, col, false);
         }
-        int nx = x + w - tr.getWidth(n) - 2;
+        int nx = x + w - tr.getWidth(n) - 5;
         ctx.drawText(tr, parts[0], nx, y + 5, l.count() > 0 ? Ui.GOLD : Ui.MUTED, false);
         if (!parts[1].isEmpty()) ctx.drawText(tr, parts[1], nx + tr.getWidth(parts[0]), y + 5, 0xFFB8BCC6, false);
     }

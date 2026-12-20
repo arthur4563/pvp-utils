@@ -726,6 +726,13 @@ public class AutoTest implements ClientModInitializer {
         inv.setStack(22, new ItemStack(Items.OBSIDIAN, 63));
         inv.setStack(23, new ItemStack(Items.COBWEB, 64));
         inv.setStack(24, new ItemStack(Items.EXPERIENCE_BOTTLE, 64));
+        int[][] rockets = {{1, 50}, {2, 30}, {3, 64}};
+        for (int i = 0; i < 3; i++) {
+            ItemStack r = new ItemStack(Items.FIREWORK_ROCKET, rockets[i][1]);
+            r.set(net.minecraft.component.DataComponentTypes.FIREWORKS, new net.minecraft.component.type.FireworksComponent(rockets[i][0], java.util.List.of()));
+            inv.setStack(27 + i, r);
+        }
+        if (!ModConfig.get().invseeItems.contains("minecraft:firework_rocket#flight=1")) ModConfig.get().invseeItems.add("minecraft:firework_rocket#flight=1");
         GenericContainerScreenHandler h = GenericContainerScreenHandler.createGeneric9x6(1, mc.player.getInventory(), inv);
         InvseeOverlay.onCommandSent("invsee xyzoom");
         mc.setScreen(new GenericContainerScreen(h, mc.player.getInventory(), Text.literal("Inventar von xyzoom")));
