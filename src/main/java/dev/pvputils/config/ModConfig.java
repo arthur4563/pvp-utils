@@ -82,6 +82,8 @@ public final class ModConfig {
     /** Hintergrund-Deckkraft 0-100. */
     public int invseeBackground = 85;
     public boolean invseeHideZero = true;
+    /** 0 nur Anzahl, 1 Stacks (1 Stack + 46), 2 beides (×110 · 1S+46), 3 kurz (1S+46) */
+    public int invseeStackMode = 2;
     public boolean invseeShowBlast = true;
     /** Befehle, die als InvSee zählen (ohne /). */
     public String invseeCommands = "invsee,inv,openinv,see";
@@ -353,6 +355,7 @@ public final class ModConfig {
         lockStyle = Math.floorMod(lockStyle, dev.pvputils.lock.ItemLock.STYLES.length);
         lockMaterial = Math.floorMod(lockMaterial, dev.pvputils.lock.ItemLock.MATERIALS.length);
         lockCorner = Math.floorMod(lockCorner, 4);
+        invseeStackMode = Math.floorMod(invseeStackMode, 4);
         popFxStyle = Math.floorMod(popFxStyle, dev.pvputils.fx.PopEffects.NAMES.length);
         popFxVolume = Math.max(0, Math.min(100, popFxVolume));
         popFxAmount = Math.max(25, Math.min(300, popFxAmount));

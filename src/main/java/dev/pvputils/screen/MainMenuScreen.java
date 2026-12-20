@@ -226,6 +226,7 @@ public class MainMenuScreen extends Screen {
         inv.add(new Setting.Button("Gezählte Items", "Welche Items gezählt werden", "Items wählen…", true,
                 () -> client.setScreen(new InvseeItemsScreen(this))));
         inv.add(new Setting.Toggle("Item-Namen", "Namen neben dem Icon", () -> c().invseeItemNames, v -> c().invseeItemNames = v));
+        inv.add(new Setting.Cycle("Stacks", "z.B. 110 Raketen = „1 Stack + 46“", dev.pvputils.invsee.InvseeOverlay.STACK_MODES, () -> c().invseeStackMode, v -> c().invseeStackMode = v));
         inv.add(new Setting.Cycle("Anzeige", "Eine Liste oder jedes Item einzeln", new String[]{"Liste", "Einzeln"},
                 () -> c().invseeSeparate ? 1 : 0, v -> c().invseeSeparate = v == 1));
         inv.add(new Setting.Slider("Hintergrund", "Deckkraft vom Hintergrund", 0, 100, () -> c().invseeBackground, v -> c().invseeBackground = v, v -> v + " %"));

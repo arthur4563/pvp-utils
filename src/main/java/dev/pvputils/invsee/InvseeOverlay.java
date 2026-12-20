@@ -145,10 +145,32 @@ public final class InvseeOverlay {
 
     // ------------------------------------------------------------ Zeichnen
 
+    public static final String[] STACK_MODES = {"Nur Anzahl", "Stacks", "Beides", "Kurz"};
+
+    /** Anzahl als Text, je nach Einstellung mit Stacks (z.B. 110 Raketen = "1 Stack + 46"). */
+    public static String countText(Line l, ModConfig c) {
+        String[] p = countParts(l, c);
+        return p[0] + p[1];
+    }
+
+    /** {Haupttext, Zusatz in grau} */
+    private static String[] countParts(Line l, ModConfig c) {
+        int n = l.count(), max = l.icon().getMaxCount();
+        if (c.invseeStackMode == 0 || max <= 1 || n < max) return new String[]{"×" + n, ""};
+        int st = n / max, rest = n % max;
+        String stacks = st + (st == 1 ? " Stack" : " Stacks") + (rest > 0 ? " + " + rest : "");
+        String shortS = st + "S" + (rest > 0 ? "+" + rest : "");
+        return switch (c.invseeStackMode) {
+            case 1 -> new String[]{stacks, ""};
+            case 3 -> new String[]{shortS, ""};
+            default -> new String[]{"×" + n, " · " + shortS};
+        };
+    }
+
     private static int listWidth(TextRenderer tr, List<Line> lines, ModConfig c) {
         int w = Math.max(90, tr.getWidth(activeName == null ? "" : activeName) + 30);
         for (Line l : lines) {
-            int lw = 26 + tr.getWidth("×" + l.count()) + 10;
+            int lw = 26 + tr.getWidth(countText(l, c)) + 10;
             if (c.invseeItemNames) lw += tr.getWidth(l.name()) + 10;
             w = Math.max(w, lw);
         }
@@ -166,7 +188,7 @@ public final class InvseeOverlay {
     }
 
     private static int sepWidth(TextRenderer tr, Line l, ModConfig c) {
-        return 26 + tr.getWidth("×" + l.count()) + 8 + (c.invseeItemNames ? tr.getWidth(l.name()) + 8 : 0);
+        return 26 + tr.getWidth(countText(l, c)) + 8 + (c.invseeItemNames ? tr.getWidth(l.name()) + 8 : 0);
     }
 
     private static int[] sepPos(HandledScreen<?> screen, Line l, int index, int w) {
@@ -225,7 +247,8 @@ public final class InvseeOverlay {
 
     private static void drawLine(DrawContext ctx, TextRenderer tr, int x, int y, int w, Line l, ModConfig c) {
         ctx.drawItem(l.icon(), x, y);
-        String n = "×" + l.count();
+        String[] parts = countParts(l, c);
+        String n = parts[0] + parts[1];
         if (c.invseeItemNames) {
             int col = l.count() > 0 ? 0xFF86EFAC : Ui.MUTED;
             int max = w - 22 - tr.getWidth(n) - 8;
@@ -236,7 +259,9 @@ public final class InvseeOverlay {
             }
             ctx.drawText(tr, name, x + 22, y + 5, col, false);
         }
-        ctx.drawText(tr, n, x + w - tr.getWidth(n) - 2, y + 5, l.count() > 0 ? Ui.GOLD : Ui.MUTED, false);
+        int nx = x + w - tr.getWidth(n) - 2;
+        ctx.drawText(tr, parts[0], nx, y + 5, l.count() > 0 ? Ui.GOLD : Ui.MUTED, false);
+        if (!parts[1].isEmpty()) ctx.drawText(tr, parts[1], nx + tr.getWidth(parts[0]), y + 5, 0xFFB8BCC6, false);
     }
 
     // ------------------------------------------------------------ Ziehen
