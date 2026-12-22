@@ -105,6 +105,7 @@ public class MainMenuScreen extends Screen {
 
         // ---------------- Totem
         List<Setting> totem = new ArrayList<>();
+        totem.add(new Setting.Header("Pops"));
         totem.add(new Setting.Toggle("Modul aktiv", "Totem-Pops zählen", () -> c().totemEnabled, v -> c().totemEnabled = v));
         totem.add(new Setting.Toggle("Totem automatisch", "Erkennt das Server-Totem bei jedem Pop selbst", () -> c().totemAuto, v -> c().totemAuto = v));
         totem.add(new Setting.Toggle("Meldung bei neuem Totem", "Chat-Hinweis, wenn ein neues Item erkannt wurde", () -> c().totemAutoMessage, v -> c().totemAutoMessage = v));
@@ -135,6 +136,30 @@ public class MainMenuScreen extends Screen {
         totem.add(new Setting.Slider("Reset nach Zeit", "Ohne Pop so lange → löschen", 0, 600, () -> c().totemResetSeconds, v -> c().totemResetSeconds = v / 10 * 10,
                 v -> v == 0 ? "aus" : v + " s"));
         totem.add(new Setting.Button("Liste leeren", "Alle Zähler auf 0", "Leeren", false, TotemPopTracker::clear));
+
+        totem.add(new Setting.Header("Highlighter"));
+        totem.add(new Setting.Toggle("Totem-Highlighter", "Hebt Totems hervor, auch das Server-Totem", () -> c().totemHl, v -> c().totemHl = v));
+        totem.add(new Setting.Cycle("Form", "Rahmen, Ecken, Kreis, Unterstrich oder keine", dev.pvputils.totem.TotemHighlight.SHAPES, () -> c().totemHlShape, v -> c().totemHlShape = v));
+        totem.add(new Setting.ColorPick("Farbe", "Farbe der Hervorhebung", () -> c().totemHlColor, v -> c().totemHlColor = v & 0xFFFFFF));
+        totem.add(new Setting.Toggle("Farbverlauf", "Nach unten in Farbe 2 übergehen", () -> c().totemHlGradient, v -> c().totemHlGradient = v));
+        totem.add(new Setting.ColorPick("Farbe 2", "Zweite Farbe für den Verlauf", () -> c().totemHlColor2, v -> c().totemHlColor2 = v & 0xFFFFFF));
+        totem.add(new Setting.Toggle("Regenbogen", "Alle Farben, bewegt sich", () -> c().totemHlRainbow, v -> c().totemHlRainbow = v));
+        totem.add(new Setting.Slider("Deckkraft", "Wie kräftig die Form ist", 10, 100, () -> c().totemHlOpacity, v -> c().totemHlOpacity = v, v -> v + " %"));
+        totem.add(new Setting.Slider("Füllung", "Farbige Fläche hinter dem Totem", 0, 100, () -> c().totemHlFill, v -> c().totemHlFill = v, v -> v == 0 ? "aus" : v + " %"));
+        totem.add(new Setting.Slider("Leuchten", "Schein vom Rand nach innen", 0, 100, () -> c().totemHlGlow, v -> c().totemHlGlow = v, v -> v == 0 ? "aus" : v + " %"));
+        totem.add(new Setting.Slider("Dicke", "Dicke der Form", 1, 8, () -> c().totemHlThickness, v -> c().totemHlThickness = v, v -> String.format("%.1f px", v / 2f)));
+        totem.add(new Setting.Slider("Rundung", "Wie rund die Ecken sind", 0, 8, () -> c().totemHlRadius, v -> c().totemHlRadius = v, v -> v + " px"));
+        totem.add(new Setting.Slider("Größe", "Größe im Slot", 12, 18, () -> c().totemHlSize, v -> c().totemHlSize = v, v -> v + " px"));
+        totem.add(new Setting.Cycle("Animation", "Pulsieren, Blinken oder Lauflicht", dev.pvputils.totem.TotemHighlight.ANIMS, () -> c().totemHlAnim, v -> c().totemHlAnim = v));
+        totem.add(new Setting.Slider("Tempo", "Tempo von Animation und Regenbogen", 1, 30, () -> c().totemHlSpeed, v -> c().totemHlSpeed = v, v -> String.format("%.1fx", v / 10f)));
+        totem.add(new Setting.Slider("Andere abdunkeln", "Macht alle anderen Items im Inventar dunkler", 0, 90, () -> c().totemHlDim, v -> c().totemHlDim = v, v -> v == 0 ? "aus" : v + " %"));
+        totem.add(new Setting.Toggle("Warnfarbe", "Andere Farbe, wenn du nur noch wenige Totems hast", () -> c().totemHlLow, v -> c().totemHlLow = v));
+        totem.add(new Setting.Slider("Warnen ab", "So viele Totems oder weniger", 1, 10, () -> c().totemHlLowCount, v -> c().totemHlLowCount = v, String::valueOf));
+        totem.add(new Setting.ColorPick("Farbe Warnung", "Farbe bei wenigen Totems", () -> c().totemHlLowColor, v -> c().totemHlLowColor = v & 0xFFFFFF));
+        totem.add(new Setting.Toggle("Im Inventar", "Dein eigenes Inventar", () -> c().totemHlInventory, v -> c().totemHlInventory = v));
+        totem.add(new Setting.Toggle("In Kisten", "Kisten, Shulker und andere Fenster", () -> c().totemHlChests, v -> c().totemHlChests = v));
+        totem.add(new Setting.Toggle("In der Hotbar", "Hotbar unten am Bildschirm", () -> c().totemHlHotbar, v -> c().totemHlHotbar = v));
+        totem.add(new Setting.Toggle("In der Offhand", "Offhand-Slot neben der Hotbar", () -> c().totemHlOffhand, v -> c().totemHlOffhand = v));
         tabs.add(totem);
 
         // ---------------- Totem-Warnung
@@ -881,6 +906,26 @@ public class MainMenuScreen extends Screen {
                 ctx.drawText(textRenderer, "Hose hat normalen Schutz", x, y + 11, Ui.MUTED, false);
             }
             case "Totem Pops" -> {
+                if (search.isBlank() && subIndex() == 1) {
+                    // Mini-Inventar mit Totems und anderen Items
+                    Item[] demoItems = {Items.TOTEM_OF_UNDYING, Items.END_CRYSTAL, Items.TOTEM_OF_UNDYING, Items.ENDER_PEARL, Items.OBSIDIAN,
+                            Items.TOTEM_OF_UNDYING, Items.NETHERITE_SWORD, Items.TOTEM_OF_UNDYING, Items.ENCHANTED_GOLDEN_APPLE, Items.TOTEM_OF_UNDYING};
+                    int gx = x + (w - 98) / 2;
+                    Ui.box(ctx, gx - 1, y, 100, 46, 0xFFC6C6C6, 0xFF555555, 4);
+                    for (int i = 0; i < demoItems.length; i++) {
+                        int ix = gx + 5 + (i % 5) * 18, iy = y + 6 + (i / 5) * 18;
+                        ctx.fill(ix - 1, iy - 1, ix + 17, iy + 17, 0xFF373737);
+                        ctx.fill(ix, iy, ix + 17, iy + 17, 0xFFFFFFFF);
+                        ctx.fill(ix, iy, ix + 16, iy + 16, 0xFF8B8B8B);
+                        boolean tot = demoItems[i] == Items.TOTEM_OF_UNDYING;
+                        if (cfg.totemHl && tot) dev.pvputils.totem.TotemHighlight.back(ctx, ix, iy);
+                        ctx.drawItem(new ItemStack(demoItems[i]), ix, iy);
+                        if (cfg.totemHl && tot) dev.pvputils.totem.TotemHighlight.front(ctx, ix, iy);
+                        else if (cfg.totemHl) dev.pvputils.totem.TotemHighlight.dim(ctx, ix, iy);
+                    }
+                    ctx.drawText(textRenderer, cfg.totemHl ? "So sieht es im Inventar aus." : "Highlighter ist aus.", x, y + 54, Ui.MUTED, false);
+                    return;
+                }
                 List<TotemPopTracker.Entry> demo = TotemPopTracker.entries();
                 if (demo.isEmpty()) demo = demoEntries();
                 final List<TotemPopTracker.Entry> popDemo = demo; final int px0 = x, py0 = y;

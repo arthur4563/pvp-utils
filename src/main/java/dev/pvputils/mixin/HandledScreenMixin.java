@@ -16,6 +16,17 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class HandledScreenMixin<T extends ScreenHandler> {
     @Shadow @Final protected T handler;
 
+    /** Totem-Highlighter: Füllung/Schein hinter dem Item, Form darüber. */
+    @Inject(method = "drawSlot", at = @At("HEAD"))
+    private void pvputils$totemBack(net.minecraft.client.gui.DrawContext ctx, Slot slot, int mx, int my, CallbackInfo ci) {
+        dev.pvputils.totem.TotemHighlight.slotBack(ctx, slot);
+    }
+
+    @Inject(method = "drawSlot", at = @At("RETURN"))
+    private void pvputils$totemFront(net.minecraft.client.gui.DrawContext ctx, Slot slot, int mx, int my, CallbackInfo ci) {
+        dev.pvputils.totem.TotemHighlight.slotFront(ctx, slot);
+    }
+
     /** Kein Platz im Inventar: Schließen würde gesperrte Items droppen. */
     @Inject(method = "close", at = @At("HEAD"), cancellable = true)
     private void pvputils$blockClose(CallbackInfo ci) {

@@ -96,6 +96,25 @@ public final class ModConfig {
     public int invseeListY = -1;
     public Map<String, int[]> invseeSeparatePos = new HashMap<>();
 
+    // ---------- Totem-Highlighter ----------
+    public boolean totemHl = true;
+    public boolean totemHlInventory = true, totemHlChests = true, totemHlHotbar = true, totemHlOffhand = true;
+    /** Form (siehe TotemHighlight.SHAPES) */
+    public int totemHlShape = 0;
+    public int totemHlColor = 0x34D399, totemHlColor2 = 0x8B5CF6;
+    public boolean totemHlGradient = false, totemHlRainbow = false;
+    /** Deckkraft von Form, Füllung und Schein in % */
+    public int totemHlOpacity = 100, totemHlFill = 25, totemHlGlow = 40;
+    /** Dicke in halben Pixeln, Rundung und Größe in Pixeln */
+    public int totemHlThickness = 2, totemHlRadius = 3, totemHlSize = 16;
+    /** Animation (siehe TotemHighlight.ANIMS), Tempo in 1/10 pro Sekunde */
+    public int totemHlAnim = 0, totemHlSpeed = 8;
+    /** Andere Items abdunkeln in %, 0 = aus */
+    public int totemHlDim = 0;
+    /** Andere Farbe, wenn man nur noch wenige Totems hat */
+    public boolean totemHlLow = false;
+    public int totemHlLowCount = 2, totemHlLowColor = 0xF87171;
+
     // ---------- Effekte ----------
     public boolean popFxEnabled = true;
     /** Index in PopEffects.NAMES (0 = Blitz) */
@@ -320,6 +339,17 @@ public final class ModConfig {
         lockStyle = Math.floorMod(lockStyle, dev.pvputils.lock.ItemLock.STYLES.length);
         lockMaterial = Math.floorMod(lockMaterial, dev.pvputils.lock.ItemLock.MATERIALS.length);
         lockCorner = Math.floorMod(lockCorner, 4);
+        totemHlShape = Math.floorMod(totemHlShape, dev.pvputils.totem.TotemHighlight.SHAPES.length);
+        totemHlAnim = Math.floorMod(totemHlAnim, dev.pvputils.totem.TotemHighlight.ANIMS.length);
+        totemHlOpacity = Math.max(10, Math.min(100, totemHlOpacity));
+        totemHlFill = Math.max(0, Math.min(100, totemHlFill));
+        totemHlGlow = Math.max(0, Math.min(100, totemHlGlow));
+        totemHlThickness = Math.max(1, Math.min(8, totemHlThickness));
+        totemHlRadius = Math.max(0, Math.min(8, totemHlRadius));
+        totemHlSize = Math.max(12, Math.min(18, totemHlSize));
+        totemHlSpeed = Math.max(1, Math.min(30, totemHlSpeed));
+        totemHlDim = Math.max(0, Math.min(90, totemHlDim));
+        totemHlLowCount = Math.max(1, Math.min(10, totemHlLowCount));
         invseeStackMode = Math.floorMod(invseeStackMode, 4);
         popFxStyle = Math.floorMod(popFxStyle, dev.pvputils.fx.PopEffects.NAMES.length);
         popFxVolume = Math.max(0, Math.min(100, popFxVolume));

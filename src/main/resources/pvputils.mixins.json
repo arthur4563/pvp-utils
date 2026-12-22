@@ -13,6 +13,7 @@
     "HandledScreenAccessor",
     "HandledScreenMixin",
     "HeldItemRendererMixin",
+    "InGameHudMixin",
     "ItemModelManagerMixin",
     "ItemRenderStateMixin",
     "ItemRendererMixin",

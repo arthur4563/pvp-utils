@@ -603,14 +603,20 @@ public class AutoTest implements ClientModInitializer {
             case 136 -> { ModConfig.get().pearlTrailStyle = 2; ModConfig.get().pearlTrailGradient = true; ModConfig.get().pearlTrailLength = 10; mc.player.setPitch(-10);
                 mc.player.networkHandler.sendChatCommand("summon ender_pearl ~-4 ~1.5 ~6 {Motion:[0.55,0.45,0.0]}"); wait = 14; }
             case 137 -> { shot(mc, "86_perlen_doppelt_verlauf"); ModConfig.get().pearlTrailStyle = 0; ModConfig.get().pearlTrailGradient = false; ModConfig.get().pearlTrailLength = 10; mc.player.setPitch(0); wait = 2; }
-            case 138 -> {
+            case 138 -> { mc.setScreen(new net.minecraft.client.gui.screen.ingame.InventoryScreen(mc.player)); wait = 10; }
+            case 139 -> { shot(mc, "90_highlight_standard"); ModConfig g = ModConfig.get(); g.totemHlGradient = true; g.totemHlShape = 1; g.totemHlThickness = 3; g.totemHlDim = 60; wait = 5; }
+            case 140 -> { shot(mc, "91_highlight_ecken_verlauf"); ModConfig g = ModConfig.get(); g.totemHlRainbow = true; g.totemHlShape = 2; g.totemHlDim = 0; wait = 5; }
+            case 141 -> { shot(mc, "92_highlight_kreis_regenbogen"); ModConfig g = ModConfig.get(); g.totemHlRainbow = false; g.totemHlGradient = false; g.totemHlShape = 0; g.totemHlThickness = 2;
+                MainMenuScreen m = new MainMenuScreen(null); mc.setScreen(m); m.testSelectTab(1); m.testSelectSub(1); wait = 20; }
+            case 142 -> { shot(mc, "93_highlight_menue"); ((MainMenuScreen) mc.currentScreen).testSelectSub(0); wait = 2; }
+            case 143 -> {
                 // FPS-Messung: Menü offen vs. zu
                 mc.options.getEnableVsync().setValue(false); mc.options.getMaxFps().setValue(260);
                 MainMenuScreen m = new MainMenuScreen(null); mc.setScreen(m); m.testSelectTab(7); m.testSearch("Menü-Farbe"); wait = 100;
             }
-            case 139 -> { System.out.println("[AUTOTEST] FPS Menü offen: " + mc.getCurrentFps()); shot(mc, "58_farbbalken"); mc.setScreen(null); wait = 100; }
-            case 140 -> { System.out.println("[AUTOTEST] FPS Menü zu: " + mc.getCurrentFps()); wait = 2; }
-            case 141 -> { System.out.println("[AUTOTEST] FERTIG"); mc.scheduleStop(); }
+            case 144 -> { System.out.println("[AUTOTEST] FPS Menü offen: " + mc.getCurrentFps()); shot(mc, "58_farbbalken"); mc.setScreen(null); wait = 100; }
+            case 145 -> { System.out.println("[AUTOTEST] FPS Menü zu: " + mc.getCurrentFps()); wait = 2; }
+            case 146 -> { System.out.println("[AUTOTEST] FERTIG"); mc.scheduleStop(); }
             default -> { if (step > 900) mc.scheduleStop(); }
         }
     }
