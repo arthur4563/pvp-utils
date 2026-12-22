@@ -36,8 +36,7 @@ public abstract class EntityRenderManagerMixin {
     private <E extends Entity> void pvputils$rememberItem(E entity, float tickDelta, CallbackInfoReturnable<EntityRenderState> cir) {
         EntityRenderState state = cir.getReturnValue();
         if (state == null) return;
-        if (entity instanceof ItemEntity item) PVPUTILS_SCALE.put(state, pvputils$scaleFor(item.getStack()) / 100f * dev.pvputils.tp.TpStudio.groundScale(item.getStack()));
-        else if (entity instanceof net.minecraft.entity.decoration.EndCrystalEntity) PVPUTILS_SCALE.put(state, dev.pvputils.tp.TpStudio.crystalScale());
+        if (entity instanceof ItemEntity item) PVPUTILS_SCALE.put(state, pvputils$scaleFor(item.getStack()) / 100f);
         else PVPUTILS_SCALE.remove(state);
     }
 

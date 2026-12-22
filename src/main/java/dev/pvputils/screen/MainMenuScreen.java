@@ -31,19 +31,18 @@ import java.util.UUID;
 /** Hauptmenü "Seitenleiste": Module links, Einstellungen in der Mitte, Live-Vorschau rechts. */
 public class MainMenuScreen extends Screen {
     private static int lastTab = 0;
-    private static final String[] TABS = {"Blast", "Totem Pops", "Warnungen", "InvSee", "Item Lock", "Effekte", "Texturen", "HUD", "Allgemein"};
-    private static final String[] TITLES = {"Blast Checker", "Totem Pops", "Warnungen", "InvSee", "Item Lock", "Effekte", "Texturen", "HUD", "Allgemein"};
+    private static final String[] TABS = {"Blast", "Totem Pops", "Warnungen", "InvSee", "Item Lock", "Effekte", "HUD", "Allgemein"};
+    private static final String[] TITLES = {"Blast Checker", "Totem Pops", "Warnungen", "InvSee", "Item Lock", "Effekte", "HUD", "Allgemein"};
     private static final String[] DESCS = {
             "Färbt Rüstung mit Explosionsschutz ein", "Zählt Pops – auch mit dem Server-Totem",
             "Kein Totem, Rüstung fast kaputt",
             "Zeigt bei /invsee, was der Gegner hat", "Gesperrte Items kann man nicht droppen",
             "Pop-Effekte und Item-Größen",
-            "Dein eigenes Texture Pack zusammenstellen",
             "Listen und Anzeigen verschieben", "Updates, Tasten und Konfig"};
     private static final Item[] ICONS = {Items.NETHERITE_CHESTPLATE, Items.TOTEM_OF_UNDYING, Items.BELL,
-            Items.ENDER_EYE, Items.TRIPWIRE_HOOK, Items.FIREWORK_ROCKET, Items.PAINTING, Items.FILLED_MAP, Items.COMPARATOR};
+            Items.ENDER_EYE, Items.TRIPWIRE_HOOK, Items.FIREWORK_ROCKET, Items.FILLED_MAP, Items.COMPARATOR};
     /** Welche Konfig-Felder "Zurücksetzen" pro Modul auf Standard setzt (Feldname beginnt mit …). */
-    private static final String[][] RESET_PREFIX = {{"blast"}, {"totem"}, {"warn", "armorWarn"}, {"invsee"}, {"lock"}, {"popFx", "hand", "dropped", "ring", "pearl"}, {"tpCats", "tpEnabled", "tpFavs"},
+    private static final String[][] RESET_PREFIX = {{"blast"}, {"totem"}, {"warn", "armorWarn"}, {"invsee"}, {"lock"}, {"popFx", "hand", "dropped", "ring", "pearl"},
             {"hud", "totemHud", "hideOnTab"}, {"update", "accentColor", "round", "menu", "moduleColors", "smoothFont", "darkGlass"}};
     /** Höhe einer Zeile in der Seitenleiste (bei wenig Höhe etwas kleiner). */
     private int NAV_H = 18;
@@ -53,7 +52,7 @@ public class MainMenuScreen extends Screen {
     private boolean showPreview = true;
     /** Eigene Farbe pro Modul (einstellbar unter Allgemein → Farben). */
     /** Farb-Platz pro Tab (Effekte hat keinen eigenen und nimmt Lila). */
-    private static final int[] COLOR_SLOT = {0, 1, 2, 4, 5, -1, -1, 6, 7};
+    private static final int[] COLOR_SLOT = {0, 1, 2, 4, 5, -1, 6, 7};
     private int moduleColor(int i) { int k = COLOR_SLOT[i]; return k < 0 ? ModConfig.LILA : c().moduleColors.get(k) & 0xFFFFFF; }
     /** Breite der Seitenleiste: 118 normal, 30 kompakt (nur Icons) bei wenig Platz. */
     private int side = 118, navY = 58;
@@ -322,18 +321,6 @@ public class MainMenuScreen extends Screen {
         }
         tabs.add(fx);
 
-        // ---------------- Texturen
-        List<Setting> tp = new ArrayList<>();
-        tp.add(new Setting.Button("Texturen-Studio", "Styles wählen, umfärben, mischen", "Öffnen", true, () -> client.setScreen(new TpStudioScreen(this))));
-        tp.add(new Setting.Toggle("Eigene Texturen", "Danach „Übernehmen“ drücken", () -> c().tpEnabled, v -> c().tpEnabled = v));
-        tp.add(new Setting.Button("Übernehmen", "Texturen neu laden (dauert ein paar Sekunden)", "Übernehmen", false, dev.pvputils.tp.TpStudio::apply));
-        tp.add(new Setting.Button("TP-Ordner", "Hier kommen Packs und Sammlungen rein", "Öffnen", false, () -> {
-            try { java.nio.file.Files.createDirectories(dev.pvputils.tp.TpLibrary.dir()); } catch (java.io.IOException ignored) {}
-            net.minecraft.util.Util.getOperatingSystem().open(dev.pvputils.tp.TpLibrary.dir());
-        }));
-        tp.add(new Setting.Button("Packs neu einlesen", "Nach dem Reinkopieren von neuen Packs", "Einlesen", false, () -> dev.pvputils.tp.TpLibrary.scanAsync(() -> {})));
-        tabs.add(tp);
-
         // ---------------- HUD
         List<Setting> hud = new ArrayList<>();
         hud.add(new Setting.Toggle("Bei Tab ausblenden", "Alle Anzeigen weg, solange du Tab (Spielerliste) hältst", () -> c().hideOnTab, v -> c().hideOnTab = v));
@@ -418,7 +405,6 @@ public class MainMenuScreen extends Screen {
         master(() -> c().invseeSummary, v -> c().invseeSummary = v);
         master(() -> c().lockEnabled, v -> c().lockEnabled = v);
         master(() -> c().popFxEnabled, v -> c().popFxEnabled = v);
-        master(() -> c().tpEnabled, v -> c().tpEnabled = v);
         master(null, null);
         master(null, null);
         for (List<Setting> l : tabs) l.removeIf(st -> st.label.equals("Modul aktiv"));
@@ -1113,16 +1099,6 @@ public class MainMenuScreen extends Screen {
                     }
                     if (cfg.droppedItems.isEmpty()) ctx.drawText(textRenderer, "Noch keine Items gewählt", x, iy + 4, Ui.MUTED, false);
                 }
-            }
-            case "Texturen" -> {
-                long n = cfg.tpCats.values().stream().filter(dev.pvputils.tp.TpCat::changed).count();
-                Ui.box(ctx, x, y, w, 46, previewBg(), Ui.fieldBorder(), 8);
-                ctx.drawItem(new ItemStack(Items.PAINTING), x + 6, y + 6);
-                ctx.drawText(textRenderer, n + (n == 1 ? " Kategorie" : " Kategorien"), x + 28, y + 6, Ui.TEXT, false);
-                ctx.drawText(textRenderer, "geändert", x + 28, y + 16, Ui.MUTED, false);
-                ctx.drawText(textRenderer, dev.pvputils.tp.TpLibrary.scanning() ? "Liest Packs…" : (dev.pvputils.tp.TpPresets.ids().size() * dev.pvputils.tp.TpCategories.all().size() + dev.pvputils.tp.TpLibrary.count()) + " Styles", x + 8, y + 32, Ui.MUTED, false);
-                if (dev.pvputils.tp.TpStudio.dirty()) ctx.drawText(textRenderer, "Noch nicht übernommen", x, y + 54, Ui.TEXT, false);
-                else if (!dev.pvputils.tp.TpStudio.status().isEmpty()) ctx.drawText(textRenderer, dev.pvputils.tp.TpStudio.status(), x, y + 54, okGreen(), false);
             }
             case "HUD" -> {
                 Ui.box(ctx, x, y, w, 80, 0xFF24331F, 0x17FFFFFF, 8);

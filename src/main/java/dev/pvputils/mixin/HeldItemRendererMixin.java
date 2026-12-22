@@ -24,7 +24,7 @@ public abstract class HeldItemRendererMixin {
         ModConfig c = ModConfig.get();
         boolean right = ctx == ItemDisplayContext.FIRST_PERSON_RIGHT_HAND;
         boolean main = (entity.getMainArm() == Arm.RIGHT) == right;
-        float s = (main ? c.handMainScale : c.handOffScale) / 100f * dev.pvputils.tp.TpStudio.handScale(stack);
+        float s = (main ? c.handMainScale : c.handOffScale) / 100f;
         float side = right ? 1 : -1;
         matrices.translate(side * c.handX / 200f, c.handY / 200f, c.handZ / 200f);
         if (s != 1f) matrices.scale(s, s, s);

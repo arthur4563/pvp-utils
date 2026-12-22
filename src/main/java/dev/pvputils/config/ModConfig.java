@@ -96,17 +96,6 @@ public final class ModConfig {
     public int invseeListY = -1;
     public Map<String, int[]> invseeSeparatePos = new HashMap<>();
 
-    // ---------- Texturen-Studio ----------
-    public boolean tpEnabled = true;
-    /** Einstellungen pro Kategorie, "*" = für alle */
-    public java.util.Map<String, dev.pvputils.tp.TpCat> tpCats = new java.util.HashMap<>();
-    /** Favoriten als "kategorie/style" */
-    public List<String> tpFavs = new ArrayList<>();
-    /** Speicherplätze: komplette Einstellungen als JSON */
-    public java.util.Map<String, String> tpSlots = new java.util.HashMap<>();
-    /** Stand, der gerade im erzeugten Pack steckt */
-    public String tpApplied = "";
-
     // ---------- Totem-Highlighter ----------
     public boolean totemHl = true;
     public boolean totemHlInventory = true, totemHlChests = true, totemHlHotbar = true, totemHlOffhand = true;
@@ -350,12 +339,6 @@ public final class ModConfig {
         lockStyle = Math.floorMod(lockStyle, dev.pvputils.lock.ItemLock.STYLES.length);
         lockMaterial = Math.floorMod(lockMaterial, dev.pvputils.lock.ItemLock.MATERIALS.length);
         lockCorner = Math.floorMod(lockCorner, 4);
-        if (tpCats == null) tpCats = new java.util.HashMap<>();
-        if (tpFavs == null) tpFavs = new ArrayList<>();
-        if (tpSlots == null) tpSlots = new java.util.HashMap<>();
-        if (tpApplied == null) tpApplied = "";
-        tpCats.values().removeIf(java.util.Objects::isNull);
-        tpCats.values().forEach(dev.pvputils.tp.TpCat::sanitizeAll);
         totemHlShape = Math.floorMod(totemHlShape, dev.pvputils.totem.TotemHighlight.SHAPES.length);
         totemHlAnim = Math.floorMod(totemHlAnim, dev.pvputils.totem.TotemHighlight.ANIMS.length);
         totemHlOpacity = Math.max(10, Math.min(100, totemHlOpacity));
