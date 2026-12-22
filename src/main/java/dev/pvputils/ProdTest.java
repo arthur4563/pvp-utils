@@ -30,12 +30,13 @@ final class ProdTest {
         try {
             switch (step++) {
                 case 0 -> { mc.setScreen(new MainMenuScreen(null)); wait = 10; }
-                case 1, 2, 3, 4, 5, 6, 7, 8 -> { ((MainMenuScreen) mc.currentScreen).testSelectTab(step - 2); wait = 5; }
-                case 9 -> { mc.setScreen(new InvseeItemsScreen(null)); wait = 10; }
-                case 10 -> { mc.setScreen(new InvseeItemsScreen(null, true)); wait = 10; }
-                case 11 -> { mc.setScreen(new HudEditorScreen(null)); wait = 10; }
-                case 12 -> { System.out.println("[PRODTEST] OK – alle Menüs geöffnet"); wait = 100; }
-                case 13 -> { System.out.println("[PRODTEST] Update-Status: " + dev.pvputils.update.Updater.statusLines() + " Jar: " + dev.pvputils.update.Updater.ownJar()); mc.scheduleStop(); }
+                case 1, 2, 3, 4, 5, 6, 7, 8, 9 -> { ((MainMenuScreen) mc.currentScreen).testSelectTab(step - 2); wait = 5; }
+                case 10 -> { mc.setScreen(new dev.pvputils.screen.TpStudioScreen(null)); wait = 30; }
+                case 11 -> { mc.setScreen(new InvseeItemsScreen(null)); wait = 10; }
+                case 12 -> { mc.setScreen(new InvseeItemsScreen(null, true)); wait = 10; }
+                case 13 -> { mc.setScreen(new HudEditorScreen(null)); wait = 10; }
+                case 14 -> { System.out.println("[PRODTEST] OK – alle Menüs geöffnet"); wait = 100; }
+                case 15 -> { System.out.println("[PRODTEST] Update-Status: " + dev.pvputils.update.Updater.statusLines() + " Jar: " + dev.pvputils.update.Updater.ownJar()); mc.scheduleStop(); }
                 default -> {}
             }
         } catch (Throwable t) {

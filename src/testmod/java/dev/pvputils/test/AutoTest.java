@@ -86,7 +86,7 @@ public class AutoTest implements ClientModInitializer {
 
     private void run(MinecraftClient mc) {
         switch (step++) {
-            case 0 -> { wait = 60; }
+            case 0 -> { wait = 60; String from = System.getenv("PVPU_TEST_FROM"); if (from != null) { step = Integer.parseInt(from); mc.options.getGuiScale().setValue(2); mc.onResolutionChanged(); mc.getToastManager().clear(); } }
             case 1 -> {
                 cmd(mc, "time set day");
                 cmd(mc, "gamerule doDaylightCycle false");
@@ -416,7 +416,7 @@ public class AutoTest implements ClientModInitializer {
                 log("Ungültiger Code -> Warntext unverändert: " + ModConfig.get().warnText.equals(before));
                 MainMenuScreen m = new MainMenuScreen(null);
                 mc.setScreen(m);
-                m.testSelectTab(7);
+                m.testSelectTab(8);
                 wait = 15;
             }
             case 77 -> { shot(mc, "28_menu_allgemein"); wait = 5; }
@@ -552,15 +552,15 @@ public class AutoTest implements ClientModInitializer {
             case 101 -> { shot(mc, "52_normal_warnungen"); if (!ModConfig.get().invseeItems.contains("minecraft:firework_rocket")) ModConfig.get().invseeItems.add("minecraft:firework_rocket"); ((MainMenuScreen) mc.currentScreen).testSelectTab(3); wait = 6; }
             case 102 -> { shot(mc, "54_normal_invsee"); ((MainMenuScreen) mc.currentScreen).testSelectTab(4); wait = 6; }
             case 103 -> { shot(mc, "55_normal_itemlock"); ((MainMenuScreen) mc.currentScreen).testSelectTab(5); wait = 6; }
-            case 104 -> { shot(mc, "56_effekte"); ((MainMenuScreen) mc.currentScreen).testSelectTab(6); wait = 6; }
-            case 105 -> { shot(mc, "56_hud"); ((MainMenuScreen) mc.currentScreen).testSelectTab(7); wait = 6; }
+            case 104 -> { shot(mc, "56_effekte"); ((MainMenuScreen) mc.currentScreen).testSelectTab(7); wait = 6; }
+            case 105 -> { shot(mc, "56_hud"); ((MainMenuScreen) mc.currentScreen).testSelectTab(8); wait = 6; }
             case 106 -> { shot(mc, "57_normal_allgemein"); mc.options.getGuiScale().setValue(0); mc.onResolutionChanged(); wait = 5; }
             case 107 -> { ModConfig.get().menuStyle = 1; mc.options.getGuiScale().setValue(2); mc.onResolutionChanged();
                 MainMenuScreen m = new MainMenuScreen(null); mc.setScreen(m); m.testSelectTab(1); wait = 10; }
-            case 108 -> { shot(mc, "60_m3_totem"); ((MainMenuScreen) mc.currentScreen).testSelectTab(7); wait = 6; }
+            case 108 -> { shot(mc, "60_m3_totem"); ((MainMenuScreen) mc.currentScreen).testSelectTab(8); wait = 6; }
             case 109 -> { shot(mc, "61_m3_allgemein"); ((MainMenuScreen) mc.currentScreen).testSelectTab(4); wait = 6; }
             case 110 -> { shot(mc, "62_m3_itemlock"); ModConfig.get().menuStyle = 2; ((MainMenuScreen) mc.currentScreen).testSelectTab(1); wait = 6; }
-            case 111 -> { shot(mc, "63_m4_totem"); ((MainMenuScreen) mc.currentScreen).testSelectTab(7); wait = 6; }
+            case 111 -> { shot(mc, "63_m4_totem"); ((MainMenuScreen) mc.currentScreen).testSelectTab(8); wait = 6; }
             case 112 -> { shot(mc, "64_m4_allgemein"); ((MainMenuScreen) mc.currentScreen).testSelectTab(4); wait = 6; }
             case 113 -> { shot(mc, "65_m4_itemlock"); ModConfig.get().darkGlassColor = 0x22D3EE; ((MainMenuScreen) mc.currentScreen).testSelectTab(1); wait = 6; }
             case 114 -> { shot(mc, "66_m4_tuerkis"); ModConfig.get().darkGlassColor = ModConfig.LILA; wait = 2; }
@@ -585,7 +585,7 @@ public class AutoTest implements ClientModInitializer {
             case 127 -> { shot(mc, "78_boden_pro_item"); ModConfig.get().droppedFlat = true; wait = 6; }
             case 128 -> { shot(mc, "81_boden_2d"); ModConfig.get().droppedFlat = false; ModConfig.get().droppedItems.clear();
                 ModConfig.get().menuScale = 75; ModConfig.get().menuOffX = -60; ModConfig.get().menuOffY = 10;
-                MainMenuScreen m = new MainMenuScreen(null); mc.setScreen(m); m.testSelectTab(7); m.testSelectSub(3); m.testEdit(true); wait = 20; }
+                MainMenuScreen m = new MainMenuScreen(null); mc.setScreen(m); m.testSelectTab(8); m.testSelectSub(3); m.testEdit(true); wait = 20; }
             case 129 -> { shot(mc, "82_gui_editor"); ((MainMenuScreen) mc.currentScreen).testEdit(false); wait = 6; }
             case 130 -> { shot(mc, "83_menu_klein"); ModConfig.get().menuScale = 100; ModConfig.get().menuOffX = 0; ModConfig.get().menuOffY = 0; mc.setScreen(null);
                 ModConfig.get().ringWho = 1; ModConfig.get().ringMode = 1;
@@ -609,14 +609,42 @@ public class AutoTest implements ClientModInitializer {
             case 141 -> { shot(mc, "92_highlight_kreis_regenbogen"); ModConfig g = ModConfig.get(); g.totemHlRainbow = false; g.totemHlGradient = false; g.totemHlShape = 0; g.totemHlThickness = 2;
                 MainMenuScreen m = new MainMenuScreen(null); mc.setScreen(m); m.testSelectTab(1); m.testSelectSub(1); wait = 20; }
             case 142 -> { shot(mc, "93_highlight_menue"); ((MainMenuScreen) mc.currentScreen).testSelectSub(0); wait = 2; }
-            case 143 -> {
+            case 143 -> { mc.setScreen(new dev.pvputils.screen.TpStudioScreen(null)); wait = 70; }
+            case 144 -> { log("Farb-Styles: " + dev.pvputils.tp.TpPresets.ids().size() + " x " + dev.pvputils.tp.TpCategories.all().size() + " Kategorien"); var st = (dev.pvputils.screen.TpStudioScreen) mc.currentScreen; st.testFilter(2); st.testSelect("crystal");
+                dev.pvputils.tp.TpStudio.cat("crystal").style = "farbe:2:cyan"; wait = 25; }
+            case 145 -> { shot(mc, "98_studio_farben"); ((dev.pvputils.screen.TpStudioScreen) mc.currentScreen).testSelect("*"); for (var k : dev.pvputils.tp.TpCategories.all()) dev.pvputils.tp.TpStudio.cat(k.key()).style = "farbe:4:pink"; wait = 40; }
+            case 146 -> { shot(mc, "99_studio_farben_alles"); ModConfig.get().tpCats.clear(); var st = (dev.pvputils.screen.TpStudioScreen) mc.currentScreen; st.testFilter(0); st.testSelect("crystal"); wait = 20; }
+            case 147 -> { shot(mc, "100_studio_kristall"); log("TP-Styles gefunden: " + dev.pvputils.tp.TpLibrary.count());
+                var l = new java.util.ArrayList<>(dev.pvputils.tp.TpLibrary.styles("crystal")); if (!l.isEmpty()) dev.pvputils.tp.TpStudio.cat("crystal").style = l.get(l.size() - 1).id;
+                dev.pvputils.tp.TpStudio.cat("crystal").hue = 60; wait = 25; }
+            case 148 -> { shot(mc, "101_studio_kristall_style"); var t = dev.pvputils.tp.TpStudio.cat("totem"); t.tintAmt = 80; t.tint = 0x22D3EE; t.outline = 1; t.hand = 160; t.alpha = 60;
+                dev.pvputils.tp.TpStudio.cat("egapple").style = "farbe:2:cyan"; dev.pvputils.tp.TpStudio.cat("hotbar").tintAmt = 100;
+                ((dev.pvputils.screen.TpStudioScreen) mc.currentScreen).testSelect("totem"); wait = 25; }
+            case 149 -> { shot(mc, "102_studio_totem"); ((dev.pvputils.screen.TpStudioScreen) mc.currentScreen).testSelect("*"); wait = 40; }
+            case 150 -> { shot(mc, "103_studio_alles"); ModConfig.get().menuStyle = 2; ((dev.pvputils.screen.TpStudioScreen) mc.currentScreen).testSelect("ore");
+                var l = new java.util.ArrayList<>(dev.pvputils.tp.TpLibrary.styles("ore")); if (!l.isEmpty()) dev.pvputils.tp.TpStudio.cat("ore").style = l.get(0).id; wait = 30; }
+            case 151 -> { shot(mc, "104_studio_dunkel"); ModConfig.get().menuStyle = 1; mc.currentScreen.close();
+                cmd(mc, "item replace entity @s weapon.offhand with totem_of_undying"); cmd(mc, "item replace entity @s hotbar.4 with enchanted_golden_apple"); wait = 200; }
+            case 152 -> { log("TP aktiv: " + mc.getResourcePackManager().getEnabledIds() + " · " + dev.pvputils.tp.TpStudio.status() + " · offen: " + dev.pvputils.tp.TpStudio.dirty());
+                cmd(mc, "summon end_crystal ^ ^ ^4"); wait = 30; }
+            case 153 -> { shot(mc, "105_studio_ingame"); ModConfig.get().tpCats.clear();
+                log("Normales Pack zerlegt (erwartet true/true/false): " + (dev.pvputils.tp.TpLibrary.style("totem", "pack:testpack normal") != null) + "/" + (dev.pvputils.tp.TpLibrary.style("obsidian", "pack:testpack normal") != null)
+                        + "/" + (dev.pvputils.tp.TpLibrary.style("pearl", "pack:testpack normal") != null));
+                for (String set : java.util.List.of("bankcrafter_yinyang_pack", "bankcrafter_purple_pack")) for (var k : dev.pvputils.tp.TpCategories.all())
+                    if (dev.pvputils.tp.TpLibrary.style(k.key(), set) != null) dev.pvputils.tp.TpStudio.cat(k.key()).style = set;
+                if (dev.pvputils.tp.TpLibrary.style("totem", "pack:testpack normal") != null) dev.pvputils.tp.TpStudio.cat("totem").style = "pack:testpack normal";
+                dev.pvputils.tp.TpStudio.apply(); wait = 170; }
+            case 154 -> { log("Komplett-Set: " + dev.pvputils.tp.TpStudio.status()); mc.setScreen(new net.minecraft.client.gui.screen.ingame.InventoryScreen(mc.player)); wait = 10; }
+            case 155 -> { shot(mc, "106_studio_set_ingame"); mc.setScreen(null); ModConfig.get().tpCats.clear(); dev.pvputils.tp.TpStudio.apply(); wait = 150; }
+            case 156 -> { log("TP nach Zurücksetzen: " + mc.getResourcePackManager().getEnabledIds()); wait = 2; }
+            case 157 -> {
                 // FPS-Messung: Menü offen vs. zu
                 mc.options.getEnableVsync().setValue(false); mc.options.getMaxFps().setValue(260);
-                MainMenuScreen m = new MainMenuScreen(null); mc.setScreen(m); m.testSelectTab(7); m.testSearch("Menü-Farbe"); wait = 100;
+                MainMenuScreen m = new MainMenuScreen(null); mc.setScreen(m); m.testSelectTab(8); m.testSearch("Menü-Farbe"); wait = 100;
             }
-            case 144 -> { System.out.println("[AUTOTEST] FPS Menü offen: " + mc.getCurrentFps()); shot(mc, "58_farbbalken"); mc.setScreen(null); wait = 100; }
-            case 145 -> { System.out.println("[AUTOTEST] FPS Menü zu: " + mc.getCurrentFps()); wait = 2; }
-            case 146 -> { System.out.println("[AUTOTEST] FERTIG"); mc.scheduleStop(); }
+            case 158 -> { System.out.println("[AUTOTEST] FPS Menü offen: " + mc.getCurrentFps()); shot(mc, "58_farbbalken"); mc.setScreen(null); wait = 100; }
+            case 159 -> { System.out.println("[AUTOTEST] FPS Menü zu: " + mc.getCurrentFps()); wait = 2; }
+            case 160 -> { System.out.println("[AUTOTEST] FERTIG"); mc.scheduleStop(); }
             default -> { if (step > 900) mc.scheduleStop(); }
         }
     }
