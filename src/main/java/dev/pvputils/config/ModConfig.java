@@ -5,9 +5,9 @@ import com.google.gson.GsonBuilder;
 import net.fabricmc.loader.api.FabricLoader;
 
 import java.io.Reader;
-import java.io.Writer;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -131,6 +131,10 @@ public final class ModConfig {
     public boolean popFxHideVanilla = false;
     /** 0 Gegner, 1 Alle, 2 Nur ich, 3 Von mir verursacht (siehe PopEvents.WHO) */
     public int popFxWho = 0;
+    /** Bei wem Kill-Effekte kommen (eigene Einstellung, wie popFxWho) */
+    public int popFxKillWho = 0;
+    /** Favoriten aus der Galerie; "Zufall" nimmt nur diese, wenn welche da sind */
+    public List<String> popFxFavPop = new ArrayList<>(), popFxFavKill = new ArrayList<>();
     /** Effekt bei Pops und bei Kills einzeln an/aus */
     public boolean popFxPop = true, popFxKill = true;
     /** Der Besiegte spielt mit seinem Skin im Kill-Effekt mit */
@@ -305,23 +309,39 @@ public final class ModConfig {
 
     public static ModConfig get() { return instance; }
 
+    /** Sicherungskopie vom letzten Start, bei dem alles lesbar war; kaputte Datei zum Nachschauen. */
+    private static final Path BACKUP = FILE.resolveSibling("pvputils.json.bak"), BROKEN = FILE.resolveSibling("pvputils.json.kaputt"), TEMP = FILE.resolveSibling("pvputils.json.tmp");
+    private static boolean loaded;
+
     public static void load() {
-        if (Files.exists(FILE)) {
-            try (Reader r = Files.newBufferedReader(FILE)) {
-                ModConfig c = GSON.fromJson(r, ModConfig.class);
-                if (c != null) instance = c;
-            } catch (Exception e) {
-                System.err.println("[PvP Utils] Konfig konnte nicht geladen werden: " + e);
-            }
+        ModConfig c = read(FILE);
+        if (c != null) {
+            instance = c;
+            try { Files.copy(FILE, BACKUP, StandardCopyOption.REPLACE_EXISTING); } catch (Exception e) { System.err.println("[PvP Utils] Sicherungskopie ging nicht: " + e); }
+        } else if (Files.exists(FILE)) {
+            // Datei kaputt: nie einfach mit Standard überschreiben, sondern aufheben und die Sicherungskopie nehmen
+            try { Files.copy(FILE, BROKEN, StandardCopyOption.REPLACE_EXISTING); } catch (Exception ignored) {}
+            if (!loaded && (c = read(BACKUP)) != null) { instance = c; System.out.println("[PvP Utils] Einstellungen aus der Sicherungskopie geholt"); }
         }
+        loaded = true;
         instance.sanitize();
         save();
     }
 
-    public static void save() {
+    /** null = Datei fehlt, ist leer oder kaputt */
+    private static ModConfig read(Path p) {
+        if (!Files.exists(p)) return null;
+        try (Reader r = Files.newBufferedReader(p)) { return GSON.fromJson(r, ModConfig.class); }
+        catch (Exception e) { System.err.println("[PvP Utils] " + p.getFileName() + " konnte nicht gelesen werden: " + e); return null; }
+    }
+
+    /** Erst in eine zweite Datei schreiben, dann austauschen: bei einem Absturz bleibt immer eine ganze Datei übrig. */
+    public static synchronized void save() {
         try {
             Files.createDirectories(FILE.getParent());
-            try (Writer w = Files.newBufferedWriter(FILE)) { GSON.toJson(instance, w); }
+            Files.writeString(TEMP, GSON.toJson(instance));
+            try { Files.move(TEMP, FILE, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE); }
+            catch (java.nio.file.AtomicMoveNotSupportedException e) { Files.move(TEMP, FILE, StandardCopyOption.REPLACE_EXISTING); }
         } catch (Exception e) {
             System.err.println("[PvP Utils] Konfig konnte nicht gespeichert werden: " + e);
         }
@@ -356,6 +376,13 @@ public final class ModConfig {
     private static String fxKey(String k, String def) {
         if (k != null && k.matches("\\d+")) k = OLD_FX[Math.min(OLD_FX.length - 1, k.length() > 3 ? 0 : Integer.parseInt(k))];
         return k != null && (k.equals(dev.pvputils.fx.PopEffects.RANDOM) || dev.pvputils.fx.FxLibrary.get(k) != null) ? k : def;
+    }
+
+    /** Nur Effekte, die es gibt, jeder einmal. */
+    private static List<String> favs(List<String> l) {
+        List<String> o = new ArrayList<>();
+        if (l != null) for (String k : l) if (k != null && dev.pvputils.fx.FxLibrary.get(k) != null && !o.contains(k)) o.add(k);
+        return o;
     }
 
     private void sanitize() {
@@ -400,6 +427,8 @@ public final class ModConfig {
         popFxMode = Math.floorMod(popFxMode, dev.pvputils.fx.PopEvents.MODES.length);
         popFxPopKind = Math.floorMod(popFxPopKind, 2);
         popFxWho = Math.floorMod(popFxWho, dev.pvputils.fx.PopEvents.WHO.length);
+        popFxKillWho = Math.floorMod(popFxKillWho, dev.pvputils.fx.PopEvents.WHO.length);
+        popFxFavPop = favs(popFxFavPop); popFxFavKill = favs(popFxFavKill);
         popFxHeight = Math.max(-10, Math.min(30, popFxHeight));
         ringThickness = Math.max(2, Math.min(40, ringThickness));
         ringGlowSize = Math.max(0, Math.min(80, ringGlowSize));
@@ -457,5 +486,7 @@ public final class ModConfig {
         if (configVersion < 6) { popFxPop = popFxMode != 2; popFxKill = popFxMode >= 2; popFxPopKind = popFxMode == 1 || popFxMode == 4 ? 1 : 0; configVersion = 6; }
         // Einmalig (Version 7): Größe für Pop und Kill getrennt
         if (configVersion < 7) { popFxKillSize = popFxSize; configVersion = 7; }
+        // Einmalig (Version 8): "Bei wem" für Pop und Kill getrennt
+        if (configVersion < 8) { popFxKillWho = popFxWho; configVersion = 8; }
     }
 }

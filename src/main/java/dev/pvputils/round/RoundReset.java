@@ -11,7 +11,7 @@ import net.minecraft.util.Formatting;
 import java.util.Locale;
 
 /**
- * Runden-Reset: leert Pop-Zähler und E-Gaps, wenn ein neues Duel anfängt.
+ * Runden-Reset: leert die Pop-Zähler, wenn ein neues Duel anfängt.
  * Erkennung: Weltwechsel, großer Teleport (Arena), eigener Tod oder ein Wort im Chat.
  */
 public final class RoundReset {

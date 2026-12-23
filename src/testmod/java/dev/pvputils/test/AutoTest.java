@@ -90,6 +90,60 @@ public class AutoTest implements ClientModInitializer {
         return s;
     }
 
+    private void check(String what, boolean ok) { log(what + ": " + (ok ? "OK" : "FEHLER")); }
+
+    /** Einstellungs-Datei kaputt, leer, gelöscht: nichts darf verloren gehen. */
+    private void checkConfig() {
+        String before = ModConfig.exportJson();
+        var f = net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve("pvputils.json");
+        var bad = f.resolveSibling("pvputils.json.kaputt");
+        try {
+            var loaded = ModConfig.class.getDeclaredField("loaded"); loaded.setAccessible(true);
+            ModConfig.reset(); ModConfig.get().popFxSize = 177; ModConfig.save(); ModConfig.load(); // guter Start: Sicherungskopie entsteht
+            for (String broken : new String[]{"", "{ \"popFxSize\": 1", "\0\0\0\0\0\0", "null", "{\"popFxSize\": \"abc\"}"}) {
+                java.nio.file.Files.writeString(f, broken); java.nio.file.Files.deleteIfExists(bad);
+                ModConfig.reset(); java.nio.file.Files.writeString(f, broken); loaded.set(null, false); // wie ein neuer Spielstart
+                ModConfig.load();
+                check("Kaputte Datei '" + broken.replace('\0', '0') + "' -> Sicherungskopie", ModConfig.get().popFxSize == 177 && java.nio.file.Files.readString(bad).equals(broken) && java.nio.file.Files.readString(f).contains("177"));
+            }
+            ModConfig.get().popFxSize = 188; java.nio.file.Files.writeString(f, "kaputt"); ModConfig.load(); // im laufenden Spiel neu laden
+            check("Neu laden mit kaputter Datei behält die Einstellungen", ModConfig.get().popFxSize == 188);
+            ModConfig.reset(); java.nio.file.Files.delete(f); loaded.set(null, false); ModConfig.load();
+            check("Datei gelöscht -> Standard", ModConfig.get().popFxSize == 100 && java.nio.file.Files.exists(f) && !java.nio.file.Files.exists(f.resolveSibling("pvputils.json.tmp")));
+            // alte Konfig von 2.8.0: "Bei wem" gilt danach für beide
+            java.nio.file.Files.writeString(f, "{\"configVersion\": 7, \"popFxWho\": 3, \"popFxFavKill\": [\"zug\", \"gibtsnicht\", \"zug\"]}"); ModConfig.load();
+            check("Umstellung von 2.8.0", ModConfig.get().popFxKillWho == 3 && ModConfig.get().popFxWho == 3 && ModConfig.get().popFxFavKill.equals(java.util.List.of("zug")));
+        } catch (Exception e) { e.printStackTrace(); check("Konfig-Test", false); }
+        ModConfig.importJson(before); ModConfig.save(); ModConfig.load();
+    }
+
+    /** Echte Schadens-Pakete: Kill-Effekt nur bei eigenen Kills, Pop-Effekt bei allen Gegnern. */
+    private void checkWho(MinecraftClient mc) throws Exception {
+        ModConfig c = ModConfig.get(); String before = ModConfig.exportJson();
+        c.popFxPop = c.popFxKill = c.popFxEnabled = true; c.popFxSound = false; c.popFxPopKind = 0; c.popFxWho = 0; c.popFxKillWho = 3;
+        var ds = mc.world.getDamageSources(); int id = 990000;
+        var other = new net.minecraft.client.network.OtherClientPlayerEntity(mc.world, new com.mojang.authlib.GameProfile(new java.util.UUID(5, 1), "Anderer")); other.setId(id++); mc.world.addEntity(other);
+        // Treffer: i = ich, a = anderer, s = er selbst, f = Sturz; danach t = Tod oder p = Pop; + = Effekt erwartet
+        for (String x : new String[]{"it+", "at-", "ait+", "iat-", "ift+", "ist+", "aft-", "ft-", "t-", "ip+", "ap+", "p+"}) {
+            var v = new net.minecraft.client.network.OtherClientPlayerEntity(mc.world, new com.mojang.authlib.GameProfile(new java.util.UUID(5, id), "Opfer")); v.setId(id++);
+            v.setPosition(mc.player.getEntityPos().add(0, 0, 6)); mc.world.addEntity(v); dev.pvputils.fx.PopEffects.clear();
+            for (char h : x.toCharArray()) switch (h) {
+                case 'i' -> dev.pvputils.fx.PopEvents.onDamage(new net.minecraft.network.packet.s2c.play.EntityDamageS2CPacket(v, ds.playerAttack(mc.player)));
+                case 'a' -> dev.pvputils.fx.PopEvents.onDamage(new net.minecraft.network.packet.s2c.play.EntityDamageS2CPacket(v, ds.playerAttack(other)));
+                case 's' -> dev.pvputils.fx.PopEvents.onDamage(new net.minecraft.network.packet.s2c.play.EntityDamageS2CPacket(v, ds.playerAttack(v)));
+                case 'f' -> dev.pvputils.fx.PopEvents.onDamage(new net.minecraft.network.packet.s2c.play.EntityDamageS2CPacket(v, ds.fall()));
+                case 't' -> dev.pvputils.fx.PopEvents.onDeath(v);
+                case 'p' -> dev.pvputils.fx.PopEvents.onPop(v);
+                default -> {}
+            }
+            Thread.sleep(45); dev.pvputils.fx.PopEvents.tick(mc);
+            check("Bei wem " + x, (dev.pvputils.fx.PopEffects.active() == 1) == x.endsWith("+"));
+            mc.world.removeEntity(v.getId(), net.minecraft.entity.Entity.RemovalReason.DISCARDED);
+        }
+        mc.world.removeEntity(other.getId(), net.minecraft.entity.Entity.RemovalReason.DISCARDED);
+        dev.pvputils.fx.PopEffects.clear(); ModConfig.importJson(before);
+    }
+
     /** Pop und Kill einzeln an/aus: zählt, ob wirklich ein Effekt startet. */
     private void checkFxSwitches(MinecraftClient mc) {
         ModConfig c = ModConfig.get();
@@ -134,10 +188,26 @@ public class AutoTest implements ClientModInitializer {
                 boolean hid = dev.pvputils.fx.PopEffects.hides(victim); victim.setHealth(20); victim.setPosition(victim.getEntityPos().add(9, 0, 0)); boolean alive = !dev.pvputils.fx.PopEffects.hides(victim);
                 log("Kill mit Skin vom Gegner: " + (ok && hid && alive ? "OK " : "FEHLER ") + ok + hid + alive + " " + dev.pvputils.fx.PopEffects.lastSkin());
                 dev.pvputils.fx.PopEffects.testAt = -1; dev.pvputils.fx.PopEffects.clear(); mc.world.removeEntity(victim.getId(), net.minecraft.entity.Entity.RemovalReason.DISCARDED); wait = 5; }
-            case 907 -> {  checkFxSwitches(mc); mc.options.hudHidden = false; mc.setScreen(new dev.pvputils.screen.FxGalleryScreen(null, false)); wait = 25; }
+            case 907 -> { if (System.getenv("PVPU_PROBE") != null) FxProbe.run(mc, this::log); checkConfig(); try { checkWho(mc); } catch (Exception e) { e.printStackTrace(); check("Bei wem", false); } checkFxSwitches(mc); mc.options.hudHidden = false; mc.setScreen(new dev.pvputils.screen.FxGalleryScreen(null, false)); wait = 25; }
             case 908 -> { shot(mc, "110_galerie_1"); log("FPS Galerie: " + mc.getCurrentFps()); dev.pvputils.fx.FxCanvas.quads = 0; mc.execute(() -> mc.execute(() -> log("Flächen in etwa 1 Bild: " + dev.pvputils.fx.FxCanvas.quads))); ((dev.pvputils.screen.FxGalleryScreen) mc.currentScreen).testKill(true); ((dev.pvputils.screen.FxGalleryScreen) mc.currentScreen).testScroll(envInt("PVPU_SCROLL", 0)); wait = 25; }
             case 909 -> { shot(mc, "111_galerie_2"); MainMenuScreen m = new MainMenuScreen(null); mc.setScreen(m); m.testSelectTab(5); m.testSelectSub(0); ModConfig.get().popFxPop = false; wait = 30; }
-            case 910 -> { shot(mc, "112_menu_effekte"); log("FERTIG"); mc.scheduleStop(); }
+            case 910 -> { shot(mc, "112_menu_effekte"); var g = new dev.pvputils.screen.FxGalleryScreen(null, true); mc.setScreen(g); ModConfig.get().popFxFavKill.clear(); wait = 5; }
+            // Favoriten mit echten Klicks auf die Sterne, dann Suche per Tastatur
+            case 911 -> { var g = (dev.pvputils.screen.FxGalleryScreen) mc.currentScreen; String style = ModConfig.get().popFxKillStyle;
+                for (int i : new int[]{1, 2, 4, 5}) { int[] p = g.testStar(i); g.mouseClicked(new net.minecraft.client.gui.Click(p[0], p[1], new net.minecraft.client.input.MouseInput(0, 0)), false); }
+                int[] p = g.testStar(2); g.mouseClicked(new net.minecraft.client.gui.Click(p[0], p[1], new net.minecraft.client.input.MouseInput(0, 0)), false);
+                var f = ModConfig.get().popFxFavKill; check("Sterne anklicken " + f, f.size() == 3 && ModConfig.get().popFxKillStyle.equals(style) && ModConfig.get().popFxFavPop.isEmpty());
+                java.util.Set<String> got = new java.util.HashSet<>(); String last = ""; boolean twice = false; ModConfig.get().popFxSound = false;
+                for (int i = 0; i < 60; i++) { dev.pvputils.fx.PopEffects.play(mc.world, mc.player.getEntityPos(), "zufall", true, null); String k = dev.pvputils.fx.PopEffects.lastKey(); twice |= k.equals(last); got.add(last = k); }
+                check("Zufall nur Favoriten, nie doppelt", got.equals(new java.util.HashSet<>(f)) && !twice); dev.pvputils.fx.PopEffects.clear(); wait = 10; }
+            case 912 -> { shot(mc, "113_galerie_sterne"); ((dev.pvputils.screen.FxGalleryScreen) mc.currentScreen).testFilter("", true); wait = 10; }
+            case 913 -> { shot(mc, "114_galerie_favoriten"); var g = (dev.pvputils.screen.FxGalleryScreen) mc.currentScreen; g.testFilter("", false);
+                for (char ch : "höl".toCharArray()) g.charTyped(new net.minecraft.client.input.CharInput(ch, 0)); check("Suche höl", g.testCount() == 1);
+                g.keyPressed(new net.minecraft.client.input.KeyInput(259, 0, 0)); g.keyPressed(new net.minecraft.client.input.KeyInput(259, 0, 0)); check("Suche h", g.testCount() > 5); wait = 10; }
+            case 914 -> { shot(mc, "115_galerie_suche"); var g = (dev.pvputils.screen.FxGalleryScreen) mc.currentScreen; g.testFilter("xyz", false); wait = 5; }
+            case 915 -> { shot(mc, "116_galerie_nichts"); mc.currentScreen.keyPressed(new net.minecraft.client.input.KeyInput(262, 0, 0)); mc.currentScreen.keyPressed(new net.minecraft.client.input.KeyInput(256, 0, 0)); check("Escape leert erst die Suche", mc.currentScreen instanceof dev.pvputils.screen.FxGalleryScreen g && g.testCount() > 60);
+                mc.options.getGuiScale().setValue(4); mc.onResolutionChanged(); wait = 10; }
+            case 916 -> { shot(mc, "117_galerie_gross"); mc.setScreen(null); log("FERTIG"); mc.scheduleStop(); }
             case 1 -> {
                 cmd(mc, "time set day");
                 cmd(mc, "gamerule doDaylightCycle false");

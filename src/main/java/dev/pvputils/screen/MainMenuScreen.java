@@ -259,7 +259,8 @@ public class MainMenuScreen extends Screen {
         fx.add(new Setting.Button("Pop testen", "Zeigt den Pop-Effekt vor dir", "Abspielen", false, () -> { client.setScreen(null); dev.pvputils.fx.PopEffects.preview(false); }));
         fx.add(new Setting.Button("Kill testen", "Zeigt den Kill-Effekt vor dir", "Abspielen", false, () -> { client.setScreen(null); dev.pvputils.fx.PopEffects.preview(true); }));
         fx.add(new Setting.Cycle("Welche Pops", "Alle oder nur Pops durch eine Mace", dev.pvputils.fx.PopEffects.POP_KINDS, () -> c().popFxPopKind, v -> c().popFxPopKind = v));
-        fx.add(new Setting.Cycle("Bei wem", "Gegner, alle, nur du oder Pops, die du machst", who, () -> c().popFxWho, v -> c().popFxWho = v));
+        fx.add(new Setting.Cycle("Pops bei wem", "Gegner, alle, nur du oder Pops, die du machst", who, () -> c().popFxWho, v -> c().popFxWho = v));
+        fx.add(new Setting.Cycle("Kills bei wem", "Gegner, alle, nur du oder nur Kills, die du machst", dev.pvputils.fx.PopEvents.KILL_WHO, () -> c().popFxKillWho, v -> c().popFxKillWho = v));
         fx.add(new Setting.Cycle("Farben", "Original, eigene oder Regenbogen", dev.pvputils.fx.PopEffects.COLORS, () -> c().popFxColorMode, v -> c().popFxColorMode = v));
         fx.add(new Setting.ColorPick("Farbe 1", "Hauptfarbe bei „Eigene“", () -> c().popFxColor1, v -> { c().popFxColor1 = v & 0xFFFFFF; c().popFxColorMode = 1; }));
         fx.add(new Setting.ColorPick("Farbe 2", "Zweite Farbe bei „Eigene“", () -> c().popFxColor2, v -> { c().popFxColor2 = v & 0xFFFFFF; c().popFxColorMode = 1; }));

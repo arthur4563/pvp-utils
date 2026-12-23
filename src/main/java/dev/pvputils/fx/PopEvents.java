@@ -21,8 +21,10 @@ import java.util.Map;
 public final class PopEvents {
     public static final String[] MODES = {"Bei jedem Pop", "Nur Mace-Pops", "Nur beim Tod", "Pop und Tod", "Mace-Pop und Tod"};
     public static final String[] WHO = {"Gegner", "Alle", "Nur ich", "Von mir verursacht"};
+    public static final String[] KILL_WHO = {"Gegner", "Alle", "Nur ich", "Nur meine Kills"};
 
-    private record Hit(long ms, int cause, boolean mace) {}
+    /** cause = wer zuletzt getroffen hat (seit causeMs) */
+    private record Hit(long ms, int cause, long causeMs, boolean mace) {}
     private record Pending(int id, Vec3d pos, boolean self, boolean death, long ms, Entity e) {}
     private static final Map<Integer, Hit> HITS = new HashMap<>();
     private static final List<Pending> PENDING = new ArrayList<>();
@@ -35,8 +37,12 @@ public final class PopEvents {
         if (mc.world == null) return;
         boolean mace = p.sourceType().matchesKey(DamageTypes.MACE_SMASH);
         if (!mace && mc.world.getEntityById(p.sourceCauseId()) instanceof LivingEntity le && le.getMainHandStack().isOf(Items.MACE)) mace = true;
-        HITS.put(p.entityId(), new Hit(System.currentTimeMillis(), p.sourceCauseId(), mace));
         if (HITS.size() > 200) HITS.clear();
+        long now = System.currentTimeMillis(), since = now; int cause = p.sourceCauseId();
+        // Sturz, Feuer oder eigener Crystal: zählt wie in Minecraft noch für den, der davor getroffen hat
+        Hit old = HITS.get(p.entityId());
+        if (old != null && !(cause != p.entityId() && mc.world.getEntityById(cause) instanceof PlayerEntity)) { cause = old.cause; since = old.causeMs; }
+        HITS.put(p.entityId(), new Hit(now, cause, since, mace));
     }
 
     public static void onPop(Entity e) { queue(e, false); }
@@ -64,7 +70,7 @@ public final class PopEvents {
             Hit h = HITS.get(p.id);
             boolean recent = h != null && Math.abs(p.ms - h.ms) < 1500;
             boolean mace = recent && h.mace;
-            boolean byMe = recent && mc.player != null && h.cause == mc.player.getId();
+            boolean byMe = h != null && mc.player != null && h.cause == mc.player.getId() && p.ms - h.causeMs < (p.death ? 5000 : 1500);
             if (mc.player != null && !p.self && p.pos.distanceTo(mc.player.getEntityPos()) > 64) continue;
             try { PopEffects.fire(p.pos, p.self, byMe, p.death, mace, p.e); } catch (Throwable ignored) {}
             try { NeonRings.fire(p.pos, p.self, byMe, p.death, mace); } catch (Throwable ignored) {}

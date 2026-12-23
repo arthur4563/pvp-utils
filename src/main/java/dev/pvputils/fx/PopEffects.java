@@ -32,7 +32,7 @@ public final class PopEffects {
     public static final String RANDOM = "zufall";
     public static final String[] POP_KINDS = {"Alle Pops", "Nur Mace-Pops"};
     public static final String[] COLORS = {"Original", "Eigene", "Regenbogen"};
-    private record Active(Vec3d pos, FxLibrary.Def def, long start, int seed, boolean kill, FxPerson.Who who, float yaw) {}
+    private record Active(Vec3d pos, FxLibrary.Def def, long start, int seed, boolean kill, FxPerson.Who who, float yaw, float amount) {}
     /** Geräusche, die erst mitten im Effekt kommen */
     private record Later(long when, Vec3d pos, FxLibrary.Snd snd) {}
     private static final List<Later> LATER = new ArrayList<>();
@@ -56,6 +56,11 @@ public final class PopEffects {
     public static boolean on(boolean kill) { ModConfig c = ModConfig.get(); return c.popFxEnabled && (kill ? c.popFxKill : c.popFxPop); }
     /** Laufende Effekte (für Tests) */
     public static int active() { return ACTIVE.size(); }
+    public static String lastKey() { return ACTIVE.isEmpty() ? null : ACTIVE.getLast().def.key(); }
+    /** Effekte, die im letzten Bild zu sehen waren (für Tests) */
+    public static int drawn;
+    /** Nur für Tests: nichts weglassen */
+    public static boolean testAll;
     /** Nur für Tests: Effekte an einer festen Stelle (0..1) anhalten, unter 0 = aus. */
     public static float testAt = -1;
     public static void clear() { ACTIVE.clear(); }
@@ -68,7 +73,7 @@ public final class PopEffects {
     public static void fire(Vec3d pos, boolean self, boolean byMe, boolean death, boolean mace, Entity victim) {
         ModConfig c = ModConfig.get();
         MinecraftClient mc = MinecraftClient.getInstance();
-        if (!on(death) || mc.world == null || !PopEvents.whoOk(c.popFxWho, self, byMe)) return;
+        if (!on(death) || mc.world == null || !PopEvents.whoOk(death ? c.popFxKillWho : c.popFxWho, self, byMe)) return;
         if (!death && c.popFxPopKind == 1 && !mace) return;
         FxPerson.Who who = null;
         if (death && c.popFxPerson && victim instanceof AbstractClientPlayerEntity p) { who = who(p.getSkin(), p.getBodyYaw(), light(mc.world, pos)); HIDDEN.add(new Hidden(p, p.getEntityPos(), System.currentTimeMillis())); }
@@ -101,17 +106,46 @@ public final class PopEffects {
     public static void play(ClientWorld w, Vec3d pos, String style, boolean kill, FxPerson.Who who) {
         ModConfig c = ModConfig.get();
         FxLibrary.Def d = FxLibrary.get(style);
-        if (d == null) { List<FxLibrary.Def> l = FxLibrary.pool(kill); d = l.get(RND.nextInt(l.size())); }
+        if (d == null) { // Zufall: nie zweimal hintereinander derselbe
+            List<FxLibrary.Def> l = new ArrayList<>(randomPool(kill));
+            if (l.size() > 1) l.remove(lastRandom);
+            d = lastRandom = l.get(RND.nextInt(l.size()));
+        }
         pos = pos.add(0, c.popFxHeight / 10.0, 0);
         if (d.fx() == null) { bolt(w, pos.x, pos.y, pos.z); if (who == null) return; }
         if (ACTIVE.size() >= 12) ACTIVE.remove(0);
-        ACTIVE.add(new Active(pos, d, System.currentTimeMillis(), RND.nextInt(1 << 20), kill, who, yawFrom(pos)));
+        ACTIVE.add(new Active(pos, d, System.currentTimeMillis(), RND.nextInt(1 << 20), kill, who, yawFrom(pos), detail(pos)));
         for (FxLibrary.Snd s : d.sounds()) if (s.at() <= 0) sound(w, pos, s); else LATER.add(new Later(System.currentTimeMillis() + (long) (s.at() * 1000 / (c.popFxSpeed / 100f)), pos, s));
     }
 
     private static void sound(ClientWorld w, Vec3d pos, FxLibrary.Snd s) {
         ModConfig c = ModConfig.get();
         if (c.popFxSound && c.popFxVolume > 0) w.playSoundClient(pos.x, pos.y, pos.z, s.s(), SoundCategory.MASTER, c.popFxVolume / 100f * s.vol(), s.pitch() * (.96f + RND.nextFloat() * .08f), false);
+    }
+
+    private static FxLibrary.Def lastRandom;
+    /** Favoriten der Galerie (für Pops und Kills getrennt). */
+    public static List<String> favorites(boolean kill) { ModConfig c = ModConfig.get(); return kill ? c.popFxFavKill : c.popFxFavPop; }
+    /** Was "Zufall" nehmen darf: die Favoriten, sonst alle passenden. */
+    static List<FxLibrary.Def> randomPool(boolean kill) {
+        List<FxLibrary.Def> l = new ArrayList<>();
+        for (String k : favorites(kill)) { FxLibrary.Def d = FxLibrary.get(k); if (d != null) l.add(d); }
+        return l.isEmpty() ? FxLibrary.pool(kill) : l;
+    }
+
+    /** Weit weg sieht man einzelne Teilchen kaum: dann weniger davon. */
+    private static float detail(Vec3d pos) {
+        double d = MinecraftClient.getInstance().gameRenderer.getCamera().getCameraPos().distanceTo(pos);
+        return d > 40 ? .45f : d > 24 ? .7f : 1;
+    }
+    /** Wie weit ein Effekt höchstens reicht (Blöcke um die Mitte, bei Größe 1; gemessen mit FxProbe). */
+    private static float reach(FxLibrary.Def d) {
+        return d.kind() == FxLibrary.Kind.SMALL ? 3 : switch (d.key()) { case "himmelsstrahl", "orbital", "meteor", "schwerter", "hammer", "atompilz" -> 14; default -> 7.5f; };
+    }
+    /** Ist eine Kugel um (x, y, z) im Bild? Position von der Kamera aus; im Zweifel ja. */
+    private static boolean inView(FxCanvas g, org.joml.Vector3fc f, float x, float y, float z, float r, float tanX, float tanY) {
+        float d = x * f.x() + y * f.y() + z * f.z(), h = Math.abs(x * g.right.x + y * g.right.y + z * g.right.z), v = Math.abs(x * g.up.x + y * g.up.y + z * g.up.z);
+        return h - d * tanX <= r * (float) Math.sqrt(1 + tanX * tanX) && v - d * tanY <= r * (float) Math.sqrt(1 + tanY * tanY);
     }
 
     /** Richtung vom Effekt zum Spieler. */
@@ -133,12 +167,12 @@ public final class PopEffects {
         if (g.who != null && g.ortho && FxPerson.split(d.key())) { g.half = 0; d.fx().draw(g); g.half = -1; FxPerson.draw(g, d.key()); g.half = 1; d.fx().draw(g); g.half = -1; return; }
         boolean p = g.who != null, after = p && g.ortho && FxPerson.after(d.key());
         if (p && !after) FxPerson.draw(g, d.key());
-        if (d.fx() != null) d.fx().draw(g);
+        if (d.fx() != null && g.sprites()) d.fx().draw(g);
         if (after) FxPerson.draw(g, d.key());
     }
 
     public static void render(WorldRenderContext ctx) {
-        frames++;
+        frames++; drawn = 0;
         if (ACTIVE.isEmpty()) return;
         ModConfig c = ModConfig.get();
         MinecraftClient mc = MinecraftClient.getInstance();
@@ -153,11 +187,20 @@ public final class PopEffects {
         g.e = ctx.matrices().peek();
         Quaternionf q = cam.getRotation();
         q.transform(new Vector3f(1, 0, 0), g.right); q.transform(new Vector3f(0, 1, 0), g.up);
+        // Was hinter dir oder neben dem Bild ist, gar nicht erst berechnen (Sichtfeld großzügig, z.B. beim Sprinten)
+        float tanY = (float) Math.tan(Math.toRadians(Math.min(160, mc.options.getFov().getValue() * 1.5f) / 2)), tanX = tanY * mc.getWindow().getFramebufferWidth() / Math.max(1, mc.getWindow().getFramebufferHeight());
+        List<Active> seen = new ArrayList<>();
+        for (Active a : ACTIVE) {
+            float s = size(a.def, a.kill), r = reach(a.def) * s;
+            if (testAll || inView(g, cam.getHorizontalPlane(), (float) (a.pos.x - cp.x), (float) (a.pos.y - cp.y) + 1.5f * s, (float) (a.pos.z - cp.z), r, tanX, tanY)) seen.add(a);
+        }
+        drawn = seen.size();
+        if (seen.isEmpty()) return;
         // zuerst alle Figuren (schreiben Tiefe), danach alle Effekte
         for (int pass = 0; pass < 2; pass++) {
         g.bodyPass = pass == 0;
         if (pass == 1) g.vc = ctx.consumers().getBuffer(RenderLayers.beaconBeam(FxCanvas.ATLAS, true));
-        for (Active a : ACTIVE) {
+        for (Active a : seen) {
             if (pass == 0 && a.who == null) continue;
             g.who = a.who;
             g.size = size(a.def, a.kill);
@@ -165,7 +208,7 @@ public final class PopEffects {
             g.personScale = 1 / g.size; g.yaw0 = a.yaw;
             g.cam.set(-g.ox / g.size, -g.oy / g.size, -g.oz / g.size);
             // bei vielen Effekten gleichzeitig etwas sparen
-            run(g, a.def, testAt >= 0 ? testAt * a.def.dur() : (now - a.start) / 1000f * speed, a.seed, c.popFxAmount / 100f * (ACTIVE.size() > 5 ? .6f : 1f));
+            run(g, a.def, testAt >= 0 ? testAt * a.def.dur() : (now - a.start) / 1000f * speed, a.seed, c.popFxAmount / 100f * a.amount * (seen.size() > 5 ? .6f : 1f));
         }
         }
     }
@@ -173,14 +216,21 @@ public final class PopEffects {
     /** Vorschau im Menü: läuft in Schleife. (cx, floor) = Boden-Mitte, scale = Pixel pro Block. */
     public static void draw2d(DrawContext ctx, String style, float cx, float floor, float scale, float amount, int offset, boolean kill) {
         long now = System.currentTimeMillis() + offset;
-        List<FxLibrary.Def> l = FxLibrary.pool(kill);
         FxLibrary.Def d = FxLibrary.get(style);
-        if (d == null) d = l.get(1 + (int) (now / 3200 % (l.size() - 1))); // Zufall: zeigt reihum alle
+        if (d == null) { List<FxLibrary.Def> l = randomPool(kill); int from = favorites(kill).isEmpty() ? 1 : 0; d = l.get(from + (int) (now / 3200 % (l.size() - from))); } // Zufall: zeigt reihum alle
         float speed = ModConfig.get().popFxSpeed / 100f, loop = d.dur() + .35f, t = now % 3_600_000L / 1000f * speed % loop;
         FxCanvas.Gui g = new FxCanvas.Gui(ctx, cx, floor, d.kind() == FxLibrary.Kind.SMALL ? scale * 1.35f : scale);
         if (kill && ModConfig.get().popFxPerson) { MinecraftClient mc = MinecraftClient.getInstance(); g.who = who(mc.player != null ? mc.player.getSkin() : DefaultSkinHelper.getSkinTextures(mc.getGameProfile()), -22, 0xF000F0); g.personScale = d.kind() == FxLibrary.Kind.SMALL ? .8f : .85f; }
         if (d.fx() == null) { if (g.who != null && t < d.dur()) run(g, d, t, 7 + offset, amount); bolt2d(g, t); return; }
         if (t < d.dur()) run(g, d, t, 7 + offset, amount * Math.min(1.2f, ModConfig.get().popFxAmount / 100f));
+    }
+
+    /** Stern für Favoriten, (x, y) = links oben. */
+    public static void star(DrawContext ctx, float x, float y, float size, int argb) {
+        FxCanvas.Sp s = FxCanvas.Sp.STAR; var m = ctx.getMatrices();
+        m.pushMatrix(); m.translate(x, y); m.scale(size / s.w, size / s.h);
+        ctx.drawTexture(net.minecraft.client.gl.RenderPipelines.GUI_TEXTURED, FxCanvas.ATLAS, 0, 0, s.x, s.y, s.w, s.h, s.w, s.h, 1024, (int) FxCanvas.TH, argb);
+        m.popMatrix();
     }
 
     /** Kleiner Blitz nur für die Vorschau. */

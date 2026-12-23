@@ -65,6 +65,9 @@ public abstract class FxCanvas {
     abstract void emitSkin(Vector3f o, Vector3f u, Vector3f v, Vector3f n, int tx, int ty, int tw, int th, int argb, float white, boolean lit);
     void skinBegin(boolean sink, boolean grey) {}
     void skinEnd(boolean sink) {}
+    /** Wird in diesem Durchgang die Figur bzw. der Effekt gezeichnet? (spart doppeltes Rechnen) */
+    boolean skins() { return true; }
+    boolean sprites() { return true; }
     /** Waagerechtes Stück zum Betrachter hin (auch in der Vorschau). */
     Vector3f near(float d) { if (ortho) return new Vector3f(0, 0, d); Vector3f v = new Vector3f(cam.x, 0, cam.z); float l = v.length(); return l < 1.6f && d > 0 ? new Vector3f() : v.mul(d / Math.max(.01f, l)); }
     /** Drehung, mit der die Figur zum Betrachter schaut. */
@@ -219,6 +222,8 @@ public abstract class FxCanvas {
         VertexConsumer vc; MatrixStack.Entry e; float ox, oy, oz, size;
         /** Erster Durchgang nur die Figur (schreibt Tiefe), zweiter nur der Effekt */
         boolean bodyPass; VertexConsumer body; net.minecraft.client.render.VertexConsumerProvider consumers;
+        @Override boolean skins() { return bodyPass; }
+        @Override boolean sprites() { return !bodyPass; }
         @Override void skinBegin(boolean sink, boolean grey) { if (bodyPass) body = consumers.getBuffer(net.minecraft.client.render.RenderLayers.entityTranslucent(grey ? GreySkin.of(who.skin()) : who.skin())); }
         @Override void emitSkin(Vector3f o, Vector3f u, Vector3f v, Vector3f n, int tx, int ty, int tw, int th, int c, float white, boolean lit) {
             if (!bodyPass) return;
@@ -232,9 +237,11 @@ public abstract class FxCanvas {
             quads++;
             float x0 = ox + x * size, y0 = oy + y * size, z0 = oz + z * size, a = px / 1024f, b = py / TH, a2 = (px + pw) / 1024f, b2 = (py + ph) / TH;
             ux *= size; uy *= size; uz *= size; vx *= size; vy *= size; vz *= size;
-            // beide Seiten, damit nichts von hinten verschwindet
-            v(x0, y0, z0, a, b, c); v(x0 + vx, y0 + vy, z0 + vz, a, b2, c); v(x0 + ux + vx, y0 + uy + vy, z0 + uz + vz, a2, b2, c); v(x0 + ux, y0 + uy, z0 + uz, a2, b, c);
-            v(x0 + ux, y0 + uy, z0 + uz, a2, b, c); v(x0 + ux + vx, y0 + uy + vy, z0 + uz + vz, a2, b2, c); v(x0 + vx, y0 + vy, z0 + vz, a, b2, c); v(x0, y0, z0, a, b, c);
+            // nur die Seite, die zur Kamera (0, 0, 0) zeigt; fast von der Kante gesehen sicherheitshalber beide
+            float nx = vy * uz - vz * uy, ny = vz * ux - vx * uz, nz = vx * uy - vy * ux, d = -(nx * x0 + ny * y0 + nz * z0), lim = .0009f * (nx * nx + ny * ny + nz * nz) * (x0 * x0 + y0 * y0 + z0 * z0);
+            boolean edge = d * d <= lim;
+            if (d > 0 || edge) { v(x0, y0, z0, a, b, c); v(x0 + vx, y0 + vy, z0 + vz, a, b2, c); v(x0 + ux + vx, y0 + uy + vy, z0 + uz + vz, a2, b2, c); v(x0 + ux, y0 + uy, z0 + uz, a2, b, c); }
+            if (d < 0 || edge) { v(x0 + ux, y0 + uy, z0 + uz, a2, b, c); v(x0 + ux + vx, y0 + uy + vy, z0 + uz + vz, a2, b2, c); v(x0 + vx, y0 + vy, z0 + vz, a, b2, c); v(x0, y0, z0, a, b, c); }
         }
         private void v(float x, float y, float z, float u, float v, int c) { vc.vertex(e, x, y, z).color(c).texture(u, v).overlay(OverlayTexture.DEFAULT_UV).light(0xF000F0).normal(e, 0, 1, 0); }
     }

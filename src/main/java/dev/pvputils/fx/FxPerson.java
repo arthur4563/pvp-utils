@@ -80,7 +80,7 @@ public final class FxPerson {
     void draw() { rows(0, 32); }
     /** Nur ein waagerechter Bereich (Pixel 0..32 von unten, in der Grundhaltung), z.B. für Schnitte. */
     void rows(int r0, int r1) {
-        if (a <= .02f || sx <= .01f || sy <= .001f) return;
+        if (a <= .02f || sx <= .01f || sy <= .001f || !g.skins()) return;
         g.skinBegin(sink, grey);
         for (int i = 0; i < 6; i++) {
             int[] p = PARTS[i]; int b0 = Math.max(0, r0 - p[1]), b1 = Math.min(p[4], r1 - p[1]);
@@ -95,6 +95,7 @@ public final class FxPerson {
     private interface Move { /** Verschiebung in d, Rückgabe = Größe (0 = weg) */ float at(int id, Vector3f center, Vector3f d, Quaternionf spin); }
     /** Figur in 4-Pixel-Würfel zerlegt, jeder bewegt sich nach move. */
     private void bits(Move move) {
+        if (!g.skins()) return;
         g.skinBegin(sink, grey);
         int id = 0;
         for (int i = 0; i < 6; i++) {

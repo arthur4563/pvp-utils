@@ -20,7 +20,9 @@ public class FxGalleryScreen extends Screen {
     private boolean kill;
     private double scroll;
     private int wx, wy, ww, wh, cols, cw, ch;
-    private static final int HEAD = 34, FOOT = 18, GAP = 6;
+    private static final int HEAD = 54, FOOT = 18, GAP = 6, SEARCH_W = 140;
+    private String search = "";
+    private boolean onlyFav;
 
     public FxGalleryScreen(Screen parent, boolean kill) { super(Text.literal("Effekt-Galerie")); this.parent = parent; this.kill = kill; }
 
@@ -39,7 +41,12 @@ public class FxGalleryScreen extends Screen {
         List<Card> l = new ArrayList<>();
         int y = 0, i = 0; FxLibrary.Kind k = null; boolean first = true;
         List<FxLibrary.Def> defs = FxLibrary.sorted(kill);
-        for (int n = -1; n < defs.size(); n++) {
+        List<String> fav = PopEffects.favorites(kill);
+        String q = search.trim().toLowerCase(java.util.Locale.ROOT);
+        defs.removeIf(d -> onlyFav && !fav.contains(d.key()) || !q.isEmpty() && !d.name().toLowerCase(java.util.Locale.ROOT).contains(q) && !d.key().contains(q));
+        contentH = 0;
+        if (defs.isEmpty()) return l;
+        for (int n = q.isEmpty() ? -1 : 0; n < defs.size(); n++) {
             FxLibrary.Def d = n < 0 ? null : defs.get(n);
             FxLibrary.Kind kd = d == null ? defs.get(0).kind() : d.kind();
             if (kd != k) { if (!first && i % cols != 0) y += ch + GAP; l.add(new Card(kd == FxLibrary.Kind.SMALL ? "Klein & kurz" : kd == FxLibrary.Kind.KILL ? "Kill-Effekte" : "Groß", wx + 12, y, true)); y += 14; i = 0; k = kd; first = false; }
@@ -56,6 +63,16 @@ public class FxGalleryScreen extends Screen {
         if (kill) { c().popFxKillStyle = key; c().popFxKillOwn = true; } else c().popFxStyle = key;
         ModConfig.save();
     }
+
+    private void toggleFav(String key) {
+        List<String> f = PopEffects.favorites(kill);
+        if (!f.remove(key)) f.add(key);
+        ModConfig.save();
+    }
+    private int favX() { return wx + 12 + SEARCH_W + 6; }
+    private String favText() { return "Nur Favoriten (" + PopEffects.favorites(kill).size() + ")"; }
+    private int favW() { return textRenderer.getWidth(favText()) + 30; }
+    private static final int GOLD = 0xFFFBBF24;
 
     @Override
     public void renderBackground(DrawContext ctx, int mx, int my, float delta) {
@@ -92,8 +109,22 @@ public class FxGalleryScreen extends Screen {
         if (client != null && client.world != null) Ui.button(ctx, textRenderer, testX(), wy + 8, doneX() - 6 - testX(), 17, "Im Spiel testen", Ui.in(mx, my, testX(), wy + 8, doneX() - 6 - testX(), 17), false);
         Ui.button(ctx, textRenderer, doneX(), wy + 8, wx + ww - 10 - doneX(), 17, "Fertig", Ui.in(mx, my, doneX(), wy + 8, wx + ww - 10 - doneX(), 17), true);
 
+        // zweite Zeile: Suche und Favoriten
+        int ry = wy + 31;
+        Ui.box(ctx, wx + 12, ry, SEARCH_W, 17, Ui.inputBg(), search.isEmpty() ? Ui.inputBorder() : Ui.accent(), 8);
+        String sq = search.isEmpty() ? "Suchen: einfach tippen" : Setting.fit(search, SEARCH_W - 30) + ((System.currentTimeMillis() / 500) % 2 == 0 ? "_" : "");
+        ctx.drawText(textRenderer, sq, wx + 19, ry + 5, search.isEmpty() ? Ui.MUTED : Ui.TEXT, false);
+        if (!search.isEmpty()) ctx.drawText(textRenderer, "x", wx + 12 + SEARCH_W - 12, ry + 4, Ui.MUTED, false);
+        if (onlyFav) Ui.roundHi(ctx, favX(), ry, favW(), 17, 8, Ui.accent()); else Ui.box(ctx, favX(), ry, favW(), 17, Ui.fieldBg(Ui.in(mx, my, favX(), ry, favW(), 17)), Ui.fieldBorder(), 8);
+        PopEffects.star(ctx, favX() + 6, ry + 2, 13, GOLD);
+        ctx.drawText(textRenderer, favText(), favX() + 22, ry + 5, onlyFav ? Ui.textOn(Ui.accent()) : Ui.TEXT, false);
+
         int top = wy + HEAD, bottom = wy + wh - FOOT;
         List<Card> l = cards();
+        if (l.isEmpty()) {
+            String n = !search.isBlank() ? "Kein Effekt mit „" + search.trim() + "“ gefunden" : "Noch keine Favoriten. Klick bei einem Effekt auf den Stern.";
+            ctx.drawText(textRenderer, n, wx + (ww - textRenderer.getWidth(n)) / 2, (top + bottom) / 2 - 4, Ui.MUTED, false);
+        }
         scroll = Math.max(0, Math.min(Math.max(0, contentH - GAP - (bottom - top)), scroll));
         String cur = PopEffects.styleFor(kill);
         ctx.enableScissor(wx + 1, top, wx + ww - 1, bottom);
@@ -111,11 +142,16 @@ public class FxGalleryScreen extends Screen {
             PopEffects.draw2d(ctx, k, x + cw / 2f, floor, s, hov ? .7f : .3f, i * 430, kill);
             ctx.disableScissor();
             Ui.roundHi(ctx, x + 1, y + ch - 17, cw - 2, 16, 8, on ? Ui.withAlpha(Ui.accent(), 0xE0) : 0xC0100E18, 4 | 8);
-            String n = Setting.fit(PopEffects.name(k), cw - 14);
+            int favs = PopEffects.favorites(kill).size();
+            String n = Setting.fit(k.equals(PopEffects.RANDOM) && favs > 0 ? "Zufall (Favoriten)" : PopEffects.name(k), cw - 14);
+            if (!k.equals(PopEffects.RANDOM)) {
+                boolean fav = PopEffects.favorites(kill).contains(k), sh = hov && Ui.in(mx, my, x + cw - 20, y, 20, 20);
+                PopEffects.star(ctx, x + cw - 18, y + 3, 15, fav ? GOLD : sh ? 0xE0FFFFFF : hov ? 0x90FFFFFF : 0x38FFFFFF);
+            }
             ctx.drawText(textRenderer, n, x + (cw - textRenderer.getWidth(n)) / 2, y + ch - 12, on ? Ui.textOn(Ui.accent()) : 0xFFEDEBF5, false);
         }
         ctx.disableScissor();
-        String f = !PopEffects.on(kill) ? (kill ? "Der Kill-Effekt" : "Der Pop-Effekt") + " ist gerade ausgeschaltet. Einschalten geht im Menü unter Effekte." : kill && !c().popFxKillOwn ? "Kills nehmen gerade denselben Effekt wie Pops. Klick auf einen, um einen eigenen zu wählen." : "Klick wählt aus. Farben, Größe und Tempo stellst du im Menü unter Effekte ein.";
+        String f = !PopEffects.on(kill) ? (kill ? "Der Kill-Effekt" : "Der Pop-Effekt") + " ist gerade ausgeschaltet. Einschalten geht im Menü unter Effekte." : kill && !c().popFxKillOwn ? "Kills nehmen gerade denselben Effekt wie Pops. Klick auf einen, um einen eigenen zu wählen." : "Klick wählt aus. Stern = Favorit: Dann nimmt „Zufall“ nur noch deine Favoriten.";
         ctx.drawText(textRenderer, Setting.fit(f, ww - 24), wx + 12, wy + wh - 13, Ui.MUTED, false);
     }
 
@@ -127,13 +163,18 @@ public class FxGalleryScreen extends Screen {
         try {
             if (Ui.in(mx, my, wx, wy, ww, HEAD)) {
                 for (int i = 0; i < 2; i++) { int[] t = tab(i); if (Ui.in(mx, my, t[0], wy + 8, t[1], 17) && kill != (i == 1)) { kill = i == 1; scroll = 0; } }
-                if (Ui.in(mx, my, doneX(), wy + 8, 100, 17)) close();
+                if (Ui.in(mx, my, wx + 12 + SEARCH_W - 18, wy + 31, 18, 17)) { search = ""; scroll = 0; }
+                else if (Ui.in(mx, my, favX(), wy + 31, favW(), 17)) { onlyFav = !onlyFav; scroll = 0; }
+                else if (Ui.in(mx, my, doneX(), wy + 8, 100, 17)) close();
                 else if (client.world != null && Ui.in(mx, my, testX(), wy + 8, doneX() - 6 - testX(), 17)) { client.setScreen(null); PopEffects.preview(kill); }
                 return true;
             }
             int top = wy + HEAD;
             if (my < top || my >= wy + wh - FOOT) return true;
-            for (Card c : cards()) if (!c.head && Ui.in(mx, my, c.x, top + c.y - (int) scroll, cw, ch)) { choose(c.key); break; }
+            for (Card c : cards()) if (!c.head && Ui.in(mx, my, c.x, top + c.y - (int) scroll, cw, ch)) {
+                if (!c.key.equals(PopEffects.RANDOM) && Ui.in(mx, my, c.x + cw - 20, top + c.y - (int) scroll, 20, 20)) toggleFav(c.key); else choose(c.key);
+                break;
+            }
         } finally { Ui.smoothActive = false; }
         return true;
     }
@@ -143,11 +184,19 @@ public class FxGalleryScreen extends Screen {
     @Override
     public boolean keyPressed(KeyInput in) {
         int d = in.key() == 262 ? 1 : in.key() == 263 ? -1 : in.key() == 264 ? cols : in.key() == 265 ? -cols : 0;
+        if (in.key() == 259) { if (!search.isEmpty()) { search = in.hasCtrlOrCmd() ? "" : search.substring(0, search.offsetByCodePoints(search.length(), -1)); scroll = 0; } return true; }
+        if (in.key() == 256 && !search.isEmpty()) { search = ""; scroll = 0; return true; }
         if (d == 0) return super.keyPressed(in);
         List<String> l = keys();
+        if (l.isEmpty()) return true;
         int i = Math.max(0, Math.min(l.size() - 1, l.indexOf(PopEffects.styleFor(kill)) + d));
         choose(l.get(i));
         for (Card c : cards()) if (c.key.equals(l.get(i))) scroll = c.y - (wh - HEAD - FOOT - ch) / 2.0;
+        return true;
+    }
+
+    @Override public boolean charTyped(net.minecraft.client.input.CharInput in) {
+        if (search.length() < 24 && !(search.isEmpty() && in.codepoint() == ' ')) { search += Character.toString(in.codepoint()); scroll = 0; }
         return true;
     }
 
@@ -155,4 +204,8 @@ public class FxGalleryScreen extends Screen {
     @Override public boolean shouldPause() { return false; }
     public void testScroll(double v) { scroll = v; }
     public void testKill(boolean k) { kill = k; }
+    public void testFilter(String s, boolean fav) { search = s; onlyFav = fav; scroll = 0; }
+    public int testCount() { return keys().size(); }
+    /** Mitte vom Stern der i-ten Karte */
+    public int[] testStar(int i) { int n = 0; for (Card c : cards()) if (!c.head && n++ == i) return new int[]{c.x + cw - 10, wy + HEAD + c.y - (int) scroll + 10}; return null; }
 }
