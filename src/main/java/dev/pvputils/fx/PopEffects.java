@@ -1,38 +1,41 @@
 package dev.pvputils.fx;
 
 import dev.pvputils.config.ModConfig;
-import net.minecraft.block.Blocks;
+import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.render.RenderLayers;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.LightningEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.particle.BlockStateParticleEffect;
-import net.minecraft.particle.DustParticleEffect;
-import net.minecraft.particle.ParticleEffect;
-import net.minecraft.particle.ParticleTypes;
 import net.minecraft.sound.SoundCategory;
-import net.minecraft.sound.SoundEvent;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.util.math.Vec3d;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 
-/** Pop-Effekte: nur bei dir sichtbar (Partikel, Blitz, Töne werden nur im eigenen Spiel erzeugt). */
+/** Pop- und Kill-Effekte: spielt die eigenen Effekte aus FxLibrary in der Welt ab (nur bei dir sichtbar). */
 public final class PopEffects {
-    public static final String[] NAMES = {"Blitz", "Explosion", "Feuerwerk", "Herzen", "Flammen-Ring", "Seelenfeuer",
-            "Blut", "Konfetti", "Totem-Regen", "Ender", "Noten", "Schnee", "Wolke", "Glitzer", "Wut", "Seelen",
-            "Hexen-Spirale", "Funken", "Schockwelle", "Tinte", "Kirschblüten", "Lava", "Sculk", "Leuchten",
-            "Verzauberung", "Krit-Regen", "Smaragd", "Diamant", "Zufall"};
-
+    public static final String RANDOM = "zufall";
+    public static final String[] COLORS = {"Original", "Eigene", "Regenbogen"};
+    private record Active(Vec3d pos, FxLibrary.Def def, long start, int seed, boolean kill) {}
+    private static final List<Active> ACTIVE = new ArrayList<>();
     private static final Random RND = new Random();
     private static final List<int[]> BOLTS = new ArrayList<>();
+    private static final FxCanvas.World CANVAS = new FxCanvas.World();
     private static int boltId = -100000;
 
     private PopEffects() {}
+
+    public static String name(String key) { FxLibrary.Def d = FxLibrary.get(key); return d == null ? "Zufall" : d.name(); }
+
+    /** Welcher Effekt läuft bei einem Pop bzw. Kill? */
+    public static String styleFor(boolean kill) { ModConfig c = ModConfig.get(); return kill && c.popFxKillOwn ? c.popFxKillStyle : c.popFxStyle; }
 
     /** Von PopEvents: ein Pop oder Tod ist passiert. */
     public static void fire(Vec3d pos, boolean self, boolean byMe, boolean death, boolean mace) {
@@ -40,94 +43,84 @@ public final class PopEffects {
         MinecraftClient mc = MinecraftClient.getInstance();
         if (!c.popFxEnabled || mc.world == null) return;
         if (!PopEvents.whoOk(c.popFxWho, self, byMe) || !PopEvents.modeOk(c.popFxMode, death, mace)) return;
-        play(mc.world, pos, c.popFxStyle, death);
+        play(mc.world, pos, styleFor(death), death);
     }
 
-    /** Zum Testen im Menü: vor dir. */
-    public static void preview() {
+    /** Zum Testen: vor dir. */
+    public static void preview(boolean kill) { preview(styleFor(kill), kill); }
+    public static void preview(String style, boolean kill) {
         MinecraftClient mc = MinecraftClient.getInstance();
         if (mc.player == null || mc.world == null) return;
-        Vec3d look = mc.player.getRotationVec(1f);
-        Vec3d pos = mc.player.getEntityPos().add(look.x * 4, 0, look.z * 4);
-        play(mc.world, pos, ModConfig.get().popFxStyle, false);
+        Vec3d look = Vec3d.fromPolar(0, mc.player.getYaw());
+        play(mc.world, mc.player.getEntityPos().add(look.multiply(5)), style, kill);
     }
 
-    public static void play(ClientWorld w, Vec3d pos, int style, boolean death) {
+    public static void play(ClientWorld w, Vec3d pos, String style, boolean kill) {
         ModConfig c = ModConfig.get();
-        int s = Math.floorMod(style, NAMES.length);
-        if (s == NAMES.length - 1) s = RND.nextInt(NAMES.length - 1);
-        float m = Math.max(0.25f, c.popFxAmount / 100f) * (death ? 1.6f : 1f);
-        double x = pos.x, y = pos.y + c.popFxHeight / 10.0, z = pos.z;
-        SoundEvent sound = null;
-        switch (s) {
-            case 0 -> { bolt(w, x, y, z); }
-            case 1 -> { add(w, ParticleTypes.EXPLOSION_EMITTER, x, y + 1, z, 0, 0, 0); burst(w, ParticleTypes.EXPLOSION, x, y + 1, z, n(6, m), 0.8); sound = SoundEvents.ENTITY_GENERIC_EXPLODE.value(); }
-            case 2 -> { for (int k = 0; k < 3; k++) sphere(w, ParticleTypes.FIREWORK, x, y + 2 + k * 0.4, z, n(40, m), 0.25 + k * 0.08); sound = SoundEvents.ENTITY_FIREWORK_ROCKET_LARGE_BLAST; }
-            case 3 -> { burst(w, ParticleTypes.HEART, x, y + 1.2, z, n(18, m), 0.7); sound = SoundEvents.ENTITY_PLAYER_LEVELUP; }
-            case 4 -> { for (int k = 0; k < 3; k++) ring(w, ParticleTypes.FLAME, x, y + 0.2 + k * 0.6, z, n(36, m), 0.8 + k * 0.2, 0.04); sound = SoundEvents.ITEM_FIRECHARGE_USE; }
-            case 5 -> { spiral(w, ParticleTypes.SOUL_FIRE_FLAME, x, y, z, n(70, m), 0.8); sound = SoundEvents.PARTICLE_SOUL_ESCAPE.value(); }
-            case 6 -> { burst(w, new BlockStateParticleEffect(ParticleTypes.BLOCK, Blocks.REDSTONE_BLOCK.getDefaultState()), x, y + 1, z, n(60, m), 0.5); sound = SoundEvents.BLOCK_STONE_BREAK; }
-            case 7 -> { for (int i = 0; i < n(80, m); i++) { int col = java.awt.Color.HSBtoRGB(RND.nextFloat(), 0.8f, 1f) & 0xFFFFFF; add(w, new DustParticleEffect(col, 1.2f), x + g(0.6), y + 1.5 + g(0.6), z + g(0.6), 0, 0, 0); } sound = SoundEvents.ENTITY_FIREWORK_ROCKET_TWINKLE; }
-            case 8 -> { burst(w, ParticleTypes.TOTEM_OF_UNDYING, x, y + 1, z, n(90, m), 0.9); }
-            case 9 -> { burst(w, ParticleTypes.PORTAL, x, y + 1, z, n(90, m), 1.2); burst(w, ParticleTypes.REVERSE_PORTAL, x, y + 1, z, n(40, m), 0.3); sound = SoundEvents.ENTITY_ENDERMAN_TELEPORT; }
-            case 10 -> { burst(w, ParticleTypes.NOTE, x, y + 1.5, z, n(16, m), 0.8); sound = SoundEvents.BLOCK_NOTE_BLOCK_BELL.value(); }
-            case 11 -> { burst(w, ParticleTypes.SNOWFLAKE, x, y + 1, z, n(70, m), 0.35); sound = SoundEvents.BLOCK_POWDER_SNOW_BREAK; }
-            case 12 -> { burst(w, ParticleTypes.CLOUD, x, y + 1, z, n(40, m), 0.25); sound = SoundEvents.ENTITY_BREEZE_WIND_BURST.value(); }
-            case 13 -> { sphere(w, ParticleTypes.END_ROD, x, y + 1, z, n(50, m), 0.18); sound = SoundEvents.BLOCK_AMETHYST_BLOCK_CHIME; }
-            case 14 -> { burst(w, ParticleTypes.ANGRY_VILLAGER, x, y + 1.5, z, n(12, m), 0.7); sound = SoundEvents.ENTITY_VILLAGER_NO; }
-            case 15 -> { for (int i = 0; i < n(25, m); i++) add(w, ParticleTypes.SOUL, x + g(0.6), y + RND.nextDouble() * 2, z + g(0.6), 0, 0.05, 0); sound = SoundEvents.PARTICLE_SOUL_ESCAPE.value(); }
-            case 16 -> { spiral(w, ParticleTypes.WITCH, x, y, z, n(80, m), 0.9); sound = SoundEvents.ENTITY_WITCH_CELEBRATE; }
-            case 17 -> { burst(w, ParticleTypes.ELECTRIC_SPARK, x, y + 1, z, n(80, m), 0.6); sound = SoundEvents.BLOCK_COPPER_BULB_TURN_ON; }
-            case 18 -> { add(w, ParticleTypes.SONIC_BOOM, x, y + 1, z, 0, 0, 0); ring(w, ParticleTypes.SONIC_BOOM, x, y + 1, z, n(6, m), 1.2, 0); sound = SoundEvents.ENTITY_WARDEN_SONIC_BOOM; }
-            case 19 -> { burst(w, ParticleTypes.SQUID_INK, x, y + 1, z, n(40, m), 0.25); sound = SoundEvents.ENTITY_SQUID_SQUIRT; }
-            case 20 -> { for (int i = 0; i < n(60, m); i++) add(w, ParticleTypes.CHERRY_LEAVES, x + g(1.2), y + 2 + RND.nextDouble(), z + g(1.2), 0, 0, 0); sound = SoundEvents.BLOCK_CHERRY_LEAVES_BREAK; }
-            case 21 -> { burst(w, ParticleTypes.LAVA, x, y + 1, z, n(30, m), 0.3); burst(w, ParticleTypes.FLAME, x, y + 1, z, n(30, m), 0.2); sound = SoundEvents.BLOCK_LAVA_POP; }
-            case 22 -> { for (int i = 0; i < n(30, m); i++) add(w, ParticleTypes.SCULK_SOUL, x + g(0.6), y + RND.nextDouble() * 2, z + g(0.6), 0, 0.05, 0); sound = SoundEvents.BLOCK_SCULK_SHRIEKER_SHRIEK; }
-            case 23 -> { sphere(w, ParticleTypes.GLOW, x, y + 1, z, n(60, m), 0.6); sound = SoundEvents.ENTITY_GLOW_SQUID_SQUIRT; }
-            case 24 -> { for (int i = 0; i < n(120, m); i++) add(w, ParticleTypes.ENCHANT, x + g(1.5), y + 2.5 + g(1), z + g(1.5), g(1), -1, g(1)); sound = SoundEvents.BLOCK_ENCHANTMENT_TABLE_USE; }
-            case 25 -> { burst(w, ParticleTypes.CRIT, x, y + 1, z, n(60, m), 0.8); burst(w, ParticleTypes.ENCHANTED_HIT, x, y + 1, z, n(40, m), 0.8); sound = SoundEvents.ENTITY_PLAYER_ATTACK_CRIT; }
-            case 26 -> { burst(w, ParticleTypes.HAPPY_VILLAGER, x, y + 1, z, n(50, m), 0.6); sound = SoundEvents.ENTITY_PLAYER_LEVELUP; }
-            case 27 -> { burst(w, new BlockStateParticleEffect(ParticleTypes.BLOCK, Blocks.DIAMOND_BLOCK.getDefaultState()), x, y + 1, z, n(60, m), 0.5); sound = SoundEvents.BLOCK_AMETHYST_CLUSTER_BREAK; }
-            default -> {}
-        }
-        if (sound != null && c.popFxSound && c.popFxVolume > 0)
-            w.playSoundClient(x, y, z, sound, SoundCategory.MASTER, c.popFxVolume / 100f, 0.9f + RND.nextFloat() * 0.2f, false);
+        FxLibrary.Def d = FxLibrary.get(style);
+        if (d == null) d = FxLibrary.all().get(RND.nextInt(FxLibrary.all().size()));
+        pos = pos.add(0, c.popFxHeight / 10.0, 0);
+        if (d.fx() == null) { bolt(w, pos.x, pos.y, pos.z); return; }
+        if (ACTIVE.size() >= 12) ACTIVE.remove(0);
+        ACTIVE.add(new Active(pos, d, System.currentTimeMillis(), RND.nextInt(1 << 20), kill));
+        if (c.popFxSound && c.popFxVolume > 0) for (FxLibrary.Snd s : d.sounds())
+            w.playSoundClient(pos.x, pos.y, pos.z, s.s(), SoundCategory.MASTER, c.popFxVolume / 100f * s.vol(), s.pitch() * (.96f + RND.nextFloat() * .08f), false);
     }
 
-    /** Partikel immer erzeugen, auch bei Partikel-Einstellung "Wenig" / "Minimal". */
-    private static void add(ClientWorld w, ParticleEffect p, double x, double y, double z, double vx, double vy, double vz) {
-        w.addParticleClient(p, true, true, x, y, z, vx, vy, vz);
+    /** Zeit, Farben und Menge für einen Effekt einstellen und zeichnen. */
+    private static void run(FxCanvas g, FxLibrary.Def d, float t, int seed, float amount) {
+        ModConfig c = ModConfig.get();
+        g.t = t; g.dur = d.dur(); g.p = t / d.dur(); g.seed = seed; g.amount = amount; g.alpha = c.popFxOpacity / 100f;
+        g.c1 = d.c1(); g.c2 = d.c2();
+        if (c.popFxColorMode == 1) { g.c1 = c.popFxColor1; g.c2 = c.popFxColor2; }
+        else if (c.popFxColorMode == 2) { float h = t * .35f + seed % 100 / 100f; g.c1 = java.awt.Color.HSBtoRGB(h % 1, .72f, 1) & 0xFFFFFF; g.c2 = java.awt.Color.HSBtoRGB((h + .3f) % 1, .72f, 1) & 0xFFFFFF; }
+        d.fx().draw(g);
     }
 
-    private static int n(int base, float m) { return Math.max(1, Math.round(base * m)); }
-    private static double g(double s) { return (RND.nextDouble() * 2 - 1) * s; }
-
-    private static void burst(ClientWorld w, ParticleEffect p, double x, double y, double z, int n, double speed) {
-        for (int i = 0; i < n; i++) add(w, p, x + g(0.3), y + g(0.4), z + g(0.3), g(speed), g(speed) + speed * 0.3, g(speed));
-    }
-
-    private static void sphere(ClientWorld w, ParticleEffect p, double x, double y, double z, int n, double speed) {
-        for (int i = 0; i < n; i++) {
-            double u = RND.nextDouble() * 2 - 1, t = RND.nextDouble() * Math.PI * 2, r = Math.sqrt(1 - u * u);
-            add(w, p, x, y, z, r * Math.cos(t) * speed, u * speed, r * Math.sin(t) * speed);
+    public static void render(WorldRenderContext ctx) {
+        if (ACTIVE.isEmpty()) return;
+        ModConfig c = ModConfig.get();
+        MinecraftClient mc = MinecraftClient.getInstance();
+        long now = System.currentTimeMillis();
+        float speed = c.popFxSpeed / 100f;
+        ACTIVE.removeIf(a -> (now - a.start) / 1000f * speed >= a.def.dur());
+        if (ACTIVE.isEmpty() || ctx.consumers() == null || mc.world == null) return;
+        var cam = mc.gameRenderer.getCamera();
+        Vec3d cp = cam.getCameraPos();
+        FxCanvas.World g = CANVAS;
+        g.vc = ctx.consumers().getBuffer(RenderLayers.beaconBeam(FxCanvas.ATLAS, true));
+        g.e = ctx.matrices().peek();
+        Quaternionf q = cam.getRotation();
+        q.transform(new Vector3f(1, 0, 0), g.right); q.transform(new Vector3f(0, 1, 0), g.up);
+        for (Active a : ACTIVE) {
+            g.size = c.popFxSize / 100f * (a.kill ? 1.2f : 1f);
+            g.ox = (float) (a.pos.x - cp.x); g.oy = (float) (a.pos.y - cp.y); g.oz = (float) (a.pos.z - cp.z);
+            g.cam.set(-g.ox / g.size, -g.oy / g.size, -g.oz / g.size);
+            // bei vielen Effekten gleichzeitig etwas sparen
+            run(g, a.def, (now - a.start) / 1000f * speed, a.seed, c.popFxAmount / 100f * (ACTIVE.size() > 5 ? .6f : 1f));
         }
     }
 
-    private static void ring(ClientWorld w, ParticleEffect p, double x, double y, double z, int n, double radius, double up) {
-        for (int i = 0; i < n; i++) {
-            double a = i * Math.PI * 2 / n;
-            add(w, p, x + Math.cos(a) * radius, y, z + Math.sin(a) * radius, Math.cos(a) * 0.05, up, Math.sin(a) * 0.05);
-        }
+    /** Vorschau im Menü: läuft in Schleife. (cx, floor) = Boden-Mitte, scale = Pixel pro Block. */
+    public static void draw2d(DrawContext ctx, String style, float cx, float floor, float scale, float amount, int offset) {
+        long now = System.currentTimeMillis() + offset;
+        List<FxLibrary.Def> l = FxLibrary.all();
+        FxLibrary.Def d = FxLibrary.get(style);
+        if (d == null) d = l.get(1 + (int) (now / 3200 % (l.size() - 1))); // Zufall: zeigt reihum alle
+        float speed = ModConfig.get().popFxSpeed / 100f, loop = d.dur() + .35f, t = now % 3_600_000L / 1000f * speed % loop;
+        FxCanvas.Gui g = new FxCanvas.Gui(ctx, cx, floor, scale);
+        if (d.fx() == null) { bolt2d(g, t); return; }
+        if (t < d.dur()) run(g, d, t, 7 + offset, amount * Math.min(1.2f, ModConfig.get().popFxAmount / 100f));
     }
 
-    private static void spiral(ClientWorld w, ParticleEffect p, double x, double y, double z, int n, double radius) {
-        for (int i = 0; i < n; i++) {
-            double t = i / (double) n, a = t * Math.PI * 6;
-            add(w, p, x + Math.cos(a) * radius * (1 - t * 0.5), y + t * 2.4, z + Math.sin(a) * radius * (1 - t * 0.5), 0, 0.02, 0);
-        }
+    /** Kleiner Blitz nur für die Vorschau. */
+    private static void bolt2d(FxCanvas g, float t) {
+        float a = Math.max(0, 1 - t * 1.6f), x = 0, y = 3.6f;
+        g.seed = (int) (t * 9);
+        for (int i = 0; i < 7 && a > 0; i++) { float nx = i == 6 ? 0 : g.rs(i, 1) * .45f, ny = y - .52f; g.laser(x, y, 0, nx, Math.max(0, ny), 0, .16f, 0xBFD9FF, a); x = nx; y = ny; }
     }
 
-    /** Blitz nur im eigenen Spiel (macht keinen Schaden, wird nach 1 Sekunde entfernt). */
+    /** Echter Minecraft-Blitz, nur im eigenen Spiel (macht keinen Schaden, wird nach 1 Sekunde entfernt). */
     private static void bolt(ClientWorld w, double x, double y, double z) {
         LightningEntity e = new LightningEntity(EntityType.LIGHTNING_BOLT, w);
         e.setCosmetic(true);
@@ -140,7 +133,7 @@ public final class PopEffects {
     }
 
     public static void tick(MinecraftClient mc) {
-        if (BOLTS.isEmpty()) return;
+        if (mc.world == null) ACTIVE.clear();
         for (int i = BOLTS.size() - 1; i >= 0; i--) {
             int[] b = BOLTS.get(i);
             if (--b[1] <= 0) {

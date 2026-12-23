@@ -34,7 +34,8 @@ import net.minecraft.world.rule.GameRules;
 import java.io.File;
 
 public class AutoTest implements ClientModInitializer {
-    private int step = 0, wait = 0, worldTicks = 0;
+    private int step = 0, wait = 0, worldTicks = 0, fxIdx = envInt("PVPU_FX_FROM", 0);
+    private static int envInt(String k, int d) { String v = System.getenv(k); return v == null ? d : Integer.parseInt(v); }
     private boolean started;
 
     @Override
@@ -86,7 +87,16 @@ public class AutoTest implements ClientModInitializer {
 
     private void run(MinecraftClient mc) {
         switch (step++) {
-            case 0 -> { wait = 60; }
+            case 0 -> { wait = 60; String from = System.getenv("PVPU_TEST_FROM"); if (from != null) { step = Integer.parseInt(from); mc.options.getGuiScale().setValue(2); mc.onResolutionChanged(); mc.getToastManager().clear(); } }
+            // ---- nur mit PVPU_TEST_FROM=900: Galerie und jeden Effekt einzeln fotografieren
+            case 900 -> { mc.setScreen(null); cmd(mc, "time set 13500"); cmd(mc, "gamerule advance_time false"); mc.player.setPitch(-6); mc.player.setYaw(0); mc.options.hudHidden = true; mc.options.getEnableVsync().setValue(false); wait = 20; }
+            case 901 -> { var d = dev.pvputils.fx.FxLibrary.all().get(fxIdx); dev.pvputils.fx.PopEffects.preview(d.key(), false); wait = d.fx() == null ? 2 : Math.round(d.dur() * 20 * .30f); }
+            case 902 -> { shot(mc, "fx_" + dev.pvputils.fx.FxLibrary.all().get(fxIdx).key() + "_a"); wait = Math.round(dev.pvputils.fx.FxLibrary.all().get(fxIdx).dur() * 20 * .36f); }
+            case 903 -> { shot(mc, "fx_" + dev.pvputils.fx.FxLibrary.all().get(fxIdx).key() + "_b"); wait = Math.round(dev.pvputils.fx.FxLibrary.all().get(fxIdx).dur() * 20 * .42f); if (++fxIdx < Math.min(envInt("PVPU_FX_TO", 999), dev.pvputils.fx.FxLibrary.all().size())) step = 901; }
+            case 904 -> { mc.options.hudHidden = false; mc.setScreen(new dev.pvputils.screen.FxGalleryScreen(null, false)); wait = 25; }
+            case 905 -> { shot(mc, "110_galerie_1"); log("FPS Galerie: " + mc.getCurrentFps()); dev.pvputils.fx.FxCanvas.quads = 0; mc.execute(() -> mc.execute(() -> log("Flächen in etwa 1 Bild: " + dev.pvputils.fx.FxCanvas.quads))); ((dev.pvputils.screen.FxGalleryScreen) mc.currentScreen).testScroll(400); wait = 25; }
+            case 906 -> { shot(mc, "111_galerie_2"); MainMenuScreen m = new MainMenuScreen(null); mc.setScreen(m); m.testSelectTab(5); m.testSelectSub(0); wait = 30; }
+            case 907 -> { shot(mc, "112_menu_effekte"); log("FERTIG"); mc.scheduleStop(); }
             case 1 -> {
                 cmd(mc, "time set day");
                 cmd(mc, "gamerule doDaylightCycle false");
@@ -564,14 +574,14 @@ public class AutoTest implements ClientModInitializer {
             case 112 -> { shot(mc, "64_m4_allgemein"); ((MainMenuScreen) mc.currentScreen).testSelectTab(4); wait = 6; }
             case 113 -> { shot(mc, "65_m4_itemlock"); ModConfig.get().darkGlassColor = 0x22D3EE; ((MainMenuScreen) mc.currentScreen).testSelectTab(1); wait = 6; }
             case 114 -> { shot(mc, "66_m4_tuerkis"); ModConfig.get().darkGlassColor = ModConfig.LILA; wait = 2; }
-            case 115 -> { mc.setScreen(null); ModConfig.get().menuStyle = 1; ModConfig.get().popFxStyle = 2; dev.pvputils.fx.PopEffects.preview(); wait = 8; }
-            case 116 -> { shot(mc, "67_fx_feuerwerk"); ModConfig.get().popFxStyle = 0; dev.pvputils.fx.PopEffects.preview(); wait = 3; }
-            case 117 -> { shot(mc, "68_fx_blitz"); ModConfig.get().popFxStyle = 4; dev.pvputils.fx.PopEffects.preview(); wait = 6; }
-            case 118 -> { shot(mc, "69_fx_flammen"); ModConfig.get().popFxStyle = 7; dev.pvputils.fx.PopEffects.preview(); wait = 8; }
+            case 115 -> { mc.setScreen(null); ModConfig.get().menuStyle = 1; ModConfig.get().popFxStyle = "feuerwerk"; dev.pvputils.fx.PopEffects.preview(false); wait = 8; }
+            case 116 -> { shot(mc, "67_fx_feuerwerk"); ModConfig.get().popFxStyle = "blitz"; dev.pvputils.fx.PopEffects.preview(false); wait = 3; }
+            case 117 -> { shot(mc, "68_fx_blitz"); ModConfig.get().popFxStyle = "phoenix"; dev.pvputils.fx.PopEffects.preview(false); wait = 6; }
+            case 118 -> { shot(mc, "69_fx_flammen"); ModConfig.get().popFxStyle = "juwelen"; dev.pvputils.fx.PopEffects.preview(false); wait = 8; }
             case 119 -> { shot(mc, "70_fx_konfetti"); ModConfig.get().handMainScale = 60; ModConfig.get().handOffScale = 170; wait = 30; }
             case 120 -> { shot(mc, "71_hand_groesse"); ModConfig.get().handMainScale = 100; ModConfig.get().handOffScale = 100; ModConfig.get().droppedScale = 300;
                 mc.player.networkHandler.sendChatCommand("summon item ^ ^1 ^3 {Item:{id:\"minecraft:diamond_sword\",count:1},PickupDelay:32767}"); wait = 40; }
-            case 121 -> { shot(mc, "72_drop_gross"); ModConfig.get().droppedScale = 100; ModConfig.get().popFxStyle = 0; ModConfig.get().ringCount = 3; ModConfig.get().ringGap = 3; dev.pvputils.fx.NeonRings.preview(); wait = 14; }
+            case 121 -> { shot(mc, "72_drop_gross"); ModConfig.get().droppedScale = 100; ModConfig.get().popFxStyle = "magie"; ModConfig.get().ringCount = 3; ModConfig.get().ringGap = 3; dev.pvputils.fx.NeonRings.preview(); wait = 14; }
             case 122 -> { shot(mc, "73_neon_ring"); ModConfig.get().ringRainbow = true; dev.pvputils.fx.NeonRings.preview(); wait = 18; }
             case 123 -> { shot(mc, "74_neon_regenbogen"); ModConfig.get().ringRainbow = false; ModConfig.get().ringCount = 1; ModConfig.get().ringGap = 0;
                 ModConfig.get().droppedItems.clear(); ModConfig.get().droppedItems.add("minecraft:diamond_sword"); ModConfig.get().droppedSizes.put("minecraft:diamond_sword", 260);

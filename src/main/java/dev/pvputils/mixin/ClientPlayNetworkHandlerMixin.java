@@ -35,4 +35,12 @@ public abstract class ClientPlayNetworkHandlerMixin {
     private void pvputils$onCommand(String command, CallbackInfo ci) {
         InvseeOverlay.onCommandSent(command);
     }
+
+    /** Auf Wunsch die normalen Totem-Partikel weglassen, damit nur der eigene Effekt zu sehen ist. */
+    @com.llamalad7.mixinextras.injector.v2.WrapWithCondition(method = "onEntityStatus", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/particle/ParticleManager;addEmitter(Lnet/minecraft/entity/Entity;Lnet/minecraft/particle/ParticleEffect;I)V"), require = 0)
+    private boolean pvputils$totemParticles(net.minecraft.client.particle.ParticleManager m, Entity e, net.minecraft.particle.ParticleEffect p, int age) {
+        dev.pvputils.config.ModConfig c = dev.pvputils.config.ModConfig.get();
+        return !(c.popFxEnabled && c.popFxHideVanilla);
+    }
 }

@@ -79,6 +79,7 @@ public final class PvpUtilsClient implements ClientModInitializer {
             });
         });
         net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents.AFTER_ENTITIES.register(dev.pvputils.fx.NeonRings::render);
+        net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents.AFTER_ENTITIES.register(dev.pvputils.fx.PopEffects::render);
         net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents.AFTER_ENTITIES.register(dev.pvputils.fx.PearlTrails::render);
         if (Boolean.getBoolean("pvputils.prodtest")) ProdTest.register();
         DrawItemStackOverlayCallback.EVENT.register((ctx, tr, stack, x, y) -> {

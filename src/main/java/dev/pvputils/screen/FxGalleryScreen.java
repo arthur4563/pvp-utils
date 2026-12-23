@@ -1,0 +1,141 @@
+package dev.pvputils.screen;
+
+import dev.pvputils.config.ModConfig;
+import dev.pvputils.fx.FxLibrary;
+import dev.pvputils.fx.PopEffects;
+import dev.pvputils.ui.Ui;
+import net.minecraft.client.gui.Click;
+import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.input.KeyInput;
+import net.minecraft.text.Style;
+import net.minecraft.text.Text;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/** Galerie: alle Pop- und Kill-Effekte live, Klick wählt aus. */
+public class FxGalleryScreen extends Screen {
+    private final Screen parent;
+    private boolean kill;
+    private double scroll;
+    private int wx, wy, ww, wh, cols, cw, ch;
+    private static final int HEAD = 34, FOOT = 18, GAP = 6;
+
+    public FxGalleryScreen(Screen parent, boolean kill) { super(Text.literal("Effekt-Galerie")); this.parent = parent; this.kill = kill; }
+
+    @Override
+    protected void init() {
+        ww = Math.min(width - 12, 760); wh = Math.min(height - 12, 430);
+        wx = (width - ww) / 2; wy = (height - wh) / 2;
+        cols = Math.max(2, Math.min(5, (ww - 14) / 140));
+        cw = (ww - 20 - (cols - 1) * GAP) / cols; ch = Math.min(128, Math.round(cw * .82f));
+    }
+
+    private static ModConfig c() { return ModConfig.get(); }
+    private List<String> keys() { List<String> l = new ArrayList<>(); for (FxLibrary.Def d : FxLibrary.all()) l.add(d.key()); l.add(PopEffects.RANDOM); return l; }
+
+    private void choose(String key) {
+        if (kill) { c().popFxKillStyle = key; c().popFxKillOwn = true; } else c().popFxStyle = key;
+        ModConfig.save();
+    }
+
+    @Override
+    public void renderBackground(DrawContext ctx, int mx, int my, float delta) {
+        if (client == null || client.world == null) { super.renderBackground(ctx, mx, my, delta); return; }
+        if (Math.floorMod(c().menuStyle, 3) > 0) applyBlur(ctx);
+        ctx.fill(0, 0, width, height, 0x40000000);
+    }
+
+    @Override
+    public void render(DrawContext ctx, int mx, int my, float delta) {
+        super.render(ctx, mx, my, delta);
+        int st = Math.floorMod(c().menuStyle, 3);
+        boolean light = st == 1;
+        Ui.smoothActive = c().smoothFont; Ui.light = light;
+        Ui.accentOverride = st == 2 ? c().darkGlassColor & 0xFFFFFF : ModConfig.LILA;
+        Ui.TEXT = light ? 0xFF1C1B22 : Ui.TEXT_DEFAULT; Ui.MUTED = light ? 0xFF5F6070 : 0xFFB9B4CC;
+        try { draw(ctx, mx, my); } finally { Ui.smoothActive = false; Ui.light = false; Ui.accentOverride = 0; Ui.TEXT = Ui.TEXT_DEFAULT; Ui.MUTED = Ui.MUTED_DEFAULT; }
+    }
+
+    private String[] tabs() { return new String[]{"Beim Pop", "Beim Kill"}; }
+    private int[] tab(int i) { int x = wx + 124; for (int k = 0; k < i; k++) x += textRenderer.getWidth(tabs()[k]) + 24; return new int[]{x, textRenderer.getWidth(tabs()[i]) + 20}; }
+    private int doneX() { return wx + ww - 10 - textRenderer.getWidth("Fertig") - 16; }
+    private int testX() { return doneX() - 6 - textRenderer.getWidth("Im Spiel testen") - 16; }
+
+    private void draw(DrawContext ctx, int mx, int my) {
+        Ui.shadow(ctx, wx, wy, ww, wh, 12, 10, 0x60);
+        Ui.box(ctx, wx, wy, ww, wh, Ui.light ? 0xD0F4F3F9 : 0xD8181622, Ui.light ? 0x99FFFFFF : 0x33A78BFA, 12);
+        ctx.drawText(textRenderer, c().smoothFont ? Text.literal("Effekt-Galerie").setStyle(Style.EMPTY.withFont(Ui.bigFont())) : Text.literal("Effekt-Galerie"), wx + 12, wy + 12, Ui.TEXT, false);
+        for (int i = 0; i < 2; i++) {
+            int[] t = tab(i); boolean on = kill == (i == 1);
+            if (on) Ui.roundHi(ctx, t[0], wy + 8, t[1], 17, 8, Ui.accent()); else Ui.box(ctx, t[0], wy + 8, t[1], 17, Ui.fieldBg(Ui.in(mx, my, t[0], wy + 8, t[1], 17)), Ui.fieldBorder(), 8);
+            ctx.drawText(textRenderer, tabs()[i], t[0] + 10, wy + 13, on ? Ui.textOn(Ui.accent()) : Ui.TEXT, false);
+        }
+        if (client != null && client.world != null) Ui.button(ctx, textRenderer, testX(), wy + 8, doneX() - 6 - testX(), 17, "Im Spiel testen", Ui.in(mx, my, testX(), wy + 8, doneX() - 6 - testX(), 17), false);
+        Ui.button(ctx, textRenderer, doneX(), wy + 8, wx + ww - 10 - doneX(), 17, "Fertig", Ui.in(mx, my, doneX(), wy + 8, wx + ww - 10 - doneX(), 17), true);
+
+        int top = wy + HEAD, bottom = wy + wh - FOOT;
+        List<String> l = keys();
+        int rows = (l.size() + cols - 1) / cols;
+        scroll = Math.max(0, Math.min(Math.max(0, rows * (ch + GAP) - GAP - (bottom - top)), scroll));
+        String cur = PopEffects.styleFor(kill);
+        ctx.enableScissor(wx + 1, top, wx + ww - 1, bottom);
+        for (int i = 0; i < l.size(); i++) {
+            int x = wx + 10 + i % cols * (cw + GAP), y = top + i / cols * (ch + GAP) - (int) scroll;
+            if (y + ch <= top || y >= bottom) continue;
+            String k = l.get(i);
+            boolean on = k.equals(cur), hov = my >= top && my < bottom && Ui.in(mx, my, x, y, cw, ch);
+            Ui.box(ctx, x, y, cw, ch, 0xFF171522, on ? Ui.accent() : hov ? Ui.withAlpha(Ui.accent(), 0xA0) : Ui.fieldBorder(), 9);
+            int floor = y + ch - 26;
+            Ui.roundHi(ctx, x + 1, floor - 8, cw - 2, y + ch - 1 - floor + 8, 8, 0xFF1F1C2E, 4 | 8);
+            ctx.enableScissor(x + 2, Math.max(top, y + 2), x + cw - 2, Math.min(bottom, y + ch - 2));
+            float s = (ch - 34) / 3.5f * (hov ? 1.12f : 1f);
+            PopEffects.draw2d(ctx, k, x + cw / 2f, floor, s, hov ? .7f : .3f, i * 430);
+            ctx.disableScissor();
+            Ui.roundHi(ctx, x + 1, y + ch - 17, cw - 2, 16, 8, on ? Ui.withAlpha(Ui.accent(), 0xE0) : 0xC0100E18, 4 | 8);
+            String n = Setting.fit(PopEffects.name(k), cw - 14);
+            ctx.drawText(textRenderer, n, x + (cw - textRenderer.getWidth(n)) / 2, y + ch - 12, on ? Ui.textOn(Ui.accent()) : 0xFFEDEBF5, false);
+        }
+        ctx.disableScissor();
+        String f = kill && !c().popFxKillOwn ? "Kills nehmen gerade denselben Effekt wie Pops. Klick auf einen, um einen eigenen zu wählen." : "Klick wählt aus. Farben, Größe und Tempo stellst du im Menü unter Effekte ein.";
+        ctx.drawText(textRenderer, Setting.fit(f, ww - 24), wx + 12, wy + wh - 13, Ui.MUTED, false);
+    }
+
+    @Override
+    public boolean mouseClicked(Click click, boolean doubled) {
+        if (click.button() != 0) return true;
+        double mx = click.x(), my = click.y();
+        Ui.smoothActive = c().smoothFont;
+        try {
+            if (Ui.in(mx, my, wx, wy, ww, HEAD)) {
+                for (int i = 0; i < 2; i++) { int[] t = tab(i); if (Ui.in(mx, my, t[0], wy + 8, t[1], 17)) kill = i == 1; }
+                if (Ui.in(mx, my, doneX(), wy + 8, 100, 17)) close();
+                else if (client.world != null && Ui.in(mx, my, testX(), wy + 8, doneX() - 6 - testX(), 17)) { client.setScreen(null); PopEffects.preview(kill); }
+                return true;
+            }
+            int top = wy + HEAD;
+            if (my < top || my >= wy + wh - FOOT) return true;
+            List<String> l = keys();
+            for (int i = 0; i < l.size(); i++) if (Ui.in(mx, my, wx + 10 + i % cols * (cw + GAP), top + i / cols * (ch + GAP) - (int) scroll, cw, ch)) { choose(l.get(i)); break; }
+        } finally { Ui.smoothActive = false; }
+        return true;
+    }
+
+    @Override public boolean mouseScrolled(double mx, double my, double h, double v) { scroll -= v * 32; return true; }
+
+    @Override
+    public boolean keyPressed(KeyInput in) {
+        int d = in.key() == 262 ? 1 : in.key() == 263 ? -1 : in.key() == 264 ? cols : in.key() == 265 ? -cols : 0;
+        if (d == 0) return super.keyPressed(in);
+        List<String> l = keys();
+        int i = Math.max(0, Math.min(l.size() - 1, l.indexOf(PopEffects.styleFor(kill)) + d));
+        choose(l.get(i));
+        scroll = i / cols * (ch + GAP) - (wh - HEAD - FOOT - ch) / 2.0;
+        return true;
+    }
+
+    @Override public void close() { client.setScreen(parent); }
+    @Override public boolean shouldPause() { return false; }
+    public void testScroll(double v) { scroll = v; }
+}

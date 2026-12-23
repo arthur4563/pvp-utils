@@ -117,8 +117,18 @@ public final class ModConfig {
 
     // ---------- Effekte ----------
     public boolean popFxEnabled = true;
-    /** Index in PopEffects.NAMES (0 = Blitz) */
-    public int popFxStyle = 0;
+    /** Schlüssel aus FxLibrary oder "zufall" */
+    public String popFxStyle = "magie";
+    /** Eigener Effekt beim Kill (sonst derselbe wie beim Pop) */
+    public boolean popFxKillOwn = true;
+    public String popFxKillStyle = "seele";
+    /** 0 Original, 1 eigene Farben, 2 Regenbogen */
+    public int popFxColorMode = 0;
+    public int popFxColor1 = 0x8B5CF6, popFxColor2 = 0x22D3EE;
+    /** Größe, Tempo und Deckkraft in % */
+    public int popFxSize = 100, popFxSpeed = 100, popFxOpacity = 100;
+    /** Die grün-gelben Totem-Partikel von Minecraft ausblenden */
+    public boolean popFxHideVanilla = false;
     /** 0 Gegner, 1 Alle, 2 Nur ich, 3 Von mir verursacht (siehe PopEvents.WHO) */
     public int popFxWho = 0;
     /** Wann (siehe PopEvents.MODES), 3 = Pop und Tod */
@@ -333,6 +343,14 @@ public final class ModConfig {
         save();
     }
 
+    /** Frühere Minecraft-Effekte (als Nummer gespeichert) → passender eigener Effekt. */
+    private static final String[] OLD_FX = {"blitz", "supernova", "feuerwerk", "herzschlag", "phoenix", "seele", "klingen", "juwelen", "kroenung", "schwarzesloch", "herzschlag", "eis", "tornado", "galaxie",
+            "totenkopf", "seele", "magie", "energie", "supernova", "riss", "sakura", "phoenix", "schwarzesloch", "himmelsstrahl", "magie", "klingen", "juwelen", "juwelen", "zufall"};
+    private static String fxKey(String k, String def) {
+        if (k != null && k.matches("\\d+")) k = OLD_FX[Math.min(OLD_FX.length - 1, k.length() > 3 ? 0 : Integer.parseInt(k))];
+        return k != null && (k.equals(dev.pvputils.fx.PopEffects.RANDOM) || dev.pvputils.fx.FxLibrary.get(k) != null) ? k : def;
+    }
+
     private void sanitize() {
         if (invseeItems == null) invseeItems = new ArrayList<>();
         if (lockedItems == null) lockedItems = new ArrayList<>();
@@ -351,7 +369,12 @@ public final class ModConfig {
         totemHlDim = Math.max(0, Math.min(90, totemHlDim));
         totemHlLowCount = Math.max(1, Math.min(10, totemHlLowCount));
         invseeStackMode = Math.floorMod(invseeStackMode, 4);
-        popFxStyle = Math.floorMod(popFxStyle, dev.pvputils.fx.PopEffects.NAMES.length);
+        popFxStyle = fxKey(popFxStyle, "magie");
+        popFxKillStyle = fxKey(popFxKillStyle, "seele");
+        popFxColorMode = Math.floorMod(popFxColorMode, 3);
+        popFxSize = Math.max(40, Math.min(250, popFxSize));
+        popFxSpeed = Math.max(40, Math.min(250, popFxSpeed));
+        popFxOpacity = Math.max(20, Math.min(100, popFxOpacity));
         popFxVolume = Math.max(0, Math.min(100, popFxVolume));
         popFxAmount = Math.max(25, Math.min(300, popFxAmount));
         handMainScale = Math.max(30, Math.min(200, handMainScale));

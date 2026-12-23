@@ -249,14 +249,24 @@ public class MainMenuScreen extends Screen {
         // ---------------- Effekte (Unterseiten: Pop-Effekte | Neon-Ringe | Hand | Boden-Items)
         String[] modes = dev.pvputils.fx.PopEvents.MODES, who = dev.pvputils.fx.PopEvents.WHO;
         List<Setting> fx = new ArrayList<>();
-        fx.add(new Setting.Header("Pop-Effekte"));
-        fx.add(new Setting.Toggle("Pop-Effekt", "Effekt, wenn jemand ein Totem poppt (nur bei dir sichtbar)", () -> c().popFxEnabled, v -> c().popFxEnabled = v));
-        fx.add(new Setting.Cycle("Effekt", "Blitz, Explosion, Feuerwerk, Herzen …", dev.pvputils.fx.PopEffects.NAMES, () -> c().popFxStyle, v -> c().popFxStyle = v));
-        fx.add(new Setting.Button("Testen", "Zeigt den Effekt vor dir", "Abspielen", true, dev.pvputils.fx.PopEffects::preview));
+        fx.add(new Setting.Header("Pop & Kill"));
+        fx.add(new Setting.Toggle("Effekte", "Bei Pops und Kills (nur bei dir sichtbar)", () -> c().popFxEnabled, v -> c().popFxEnabled = v));
+        fx.add(new Setting.Button("Effekt beim Pop", dev.pvputils.fx.FxLibrary.all().size() + " Effekte in der Live-Galerie", dev.pvputils.fx.PopEffects.name(c().popFxStyle), true, () -> client.setScreen(new FxGalleryScreen(this, false))));
+        fx.add(new Setting.Toggle("Eigener Kill-Effekt", "Aus = Kills sehen aus wie Pops", () -> c().popFxKillOwn, v -> c().popFxKillOwn = v));
+        fx.add(new Setting.Button("Effekt beim Kill", "Etwas größer als beim Pop", dev.pvputils.fx.PopEffects.name(c().popFxKillStyle), true, () -> client.setScreen(new FxGalleryScreen(this, true))));
+        fx.add(new Setting.Button("Pop testen", "Zeigt den Pop-Effekt vor dir", "Abspielen", false, () -> { client.setScreen(null); dev.pvputils.fx.PopEffects.preview(false); }));
+        fx.add(new Setting.Button("Kill testen", "Zeigt den Kill-Effekt vor dir", "Abspielen", false, () -> { client.setScreen(null); dev.pvputils.fx.PopEffects.preview(true); }));
         fx.add(new Setting.Cycle("Wann", "Jeder Pop, nur Mace-Pops, Tod …", modes, () -> c().popFxMode, v -> c().popFxMode = v));
         fx.add(new Setting.Cycle("Bei wem", "Gegner, alle, nur du oder Pops, die du machst", who, () -> c().popFxWho, v -> c().popFxWho = v));
-        fx.add(new Setting.Slider("Menge", "Wie viele Partikel", 25, 300, () -> c().popFxAmount, v -> c().popFxAmount = v, v -> v + " %"));
+        fx.add(new Setting.Cycle("Farben", "Original, eigene oder Regenbogen", dev.pvputils.fx.PopEffects.COLORS, () -> c().popFxColorMode, v -> c().popFxColorMode = v));
+        fx.add(new Setting.ColorPick("Farbe 1", "Hauptfarbe bei „Eigene“", () -> c().popFxColor1, v -> { c().popFxColor1 = v & 0xFFFFFF; c().popFxColorMode = 1; }));
+        fx.add(new Setting.ColorPick("Farbe 2", "Zweite Farbe bei „Eigene“", () -> c().popFxColor2, v -> { c().popFxColor2 = v & 0xFFFFFF; c().popFxColorMode = 1; }));
+        fx.add(new Setting.Slider("Größe", "Wie groß die Effekte sind", 40, 250, () -> c().popFxSize, v -> c().popFxSize = v, v -> v + " %"));
+        fx.add(new Setting.Slider("Tempo", "Wie schnell sie ablaufen", 40, 250, () -> c().popFxSpeed, v -> c().popFxSpeed = v, v -> v + " %"));
+        fx.add(new Setting.Slider("Menge", "Wie viele Teilchen", 25, 300, () -> c().popFxAmount, v -> c().popFxAmount = v, v -> v + " %"));
+        fx.add(new Setting.Slider("Deckkraft", "Wie kräftig sie leuchten", 20, 100, () -> c().popFxOpacity, v -> c().popFxOpacity = v, v -> v + " %"));
         fx.add(new Setting.Slider("Höhe", "Wo der Effekt erscheint", -10, 30, () -> c().popFxHeight, v -> c().popFxHeight = v, v -> String.format("%.1f", v / 10f)));
+        fx.add(new Setting.Toggle("Totem-Partikel aus", "Die grün-gelben Partikel von Minecraft weglassen", () -> c().popFxHideVanilla, v -> c().popFxHideVanilla = v));
         fx.add(new Setting.Toggle("Ton", "Passender Ton zum Effekt", () -> c().popFxSound, v -> c().popFxSound = v));
         fx.add(new Setting.Slider("Lautstärke", "Lautstärke vom Effekt-Ton", 0, 100, () -> c().popFxVolume, v -> c().popFxVolume = v, v -> v + " %"));
 
@@ -1022,15 +1032,17 @@ public class MainMenuScreen extends Screen {
             case "Effekte" -> {
                 int fsub = subIndex();
                 if (fsub == 0) {
-                Ui.box(ctx, x, y, w, 44, previewBg(), Ui.fieldBorder(), 8);
-                ItemStack rocket = new ItemStack(Items.FIREWORK_ROCKET);
-                ctx.drawItem(rocket, x + 6, y + 6);
-                ctx.drawText(textRenderer, "Pop-Effekt", x + 26, y + 6, Ui.MUTED, false);
-                ctx.drawText(textRenderer, cfg.popFxEnabled ? dev.pvputils.fx.PopEffects.NAMES[cfg.popFxStyle] : "Aus", x + 26, y + 17, Ui.TEXT, false);
-                ctx.drawText(textRenderer, dev.pvputils.fx.PopEvents.MODES[cfg.popFxMode], x + 6, y + 31, Ui.MUTED, false);
-                ctx.drawText(textRenderer, "„Abspielen“ zeigt den", x, y + 54, Ui.TEXT, false);
-                ctx.drawText(textRenderer, "Effekt direkt vor dir.", x, y + 65, Ui.TEXT, false);
-                ctx.drawText(textRenderer, "Bei wem: " + dev.pvputils.fx.PopEvents.WHO[cfg.popFxWho], x, y + 84, Ui.MUTED, false);
+                    // beide Effekte live
+                    int bh = Math.min(118, (wh - 90) / 2);
+                    for (int i = 0; i < 2; i++) {
+                        int by = y + i * (bh + 6);
+                        Ui.box(ctx, x, by, w, bh, 0xFF171522, Ui.fieldBorder(), 8);
+                        String st = dev.pvputils.fx.PopEffects.styleFor(i == 1);
+                        ctx.enableScissor(x + 1, by + 1, x + w - 1, by + bh - 1);
+                        if (cfg.popFxEnabled) dev.pvputils.fx.PopEffects.draw2d(ctx, st, x + w / 2f, by + bh - 14, (bh - 26) / 3.6f * Math.min(1.3f, cfg.popFxSize / 100f), .6f, i * 900);
+                        ctx.disableScissor();
+                        ctx.drawText(textRenderer, Setting.fit((i == 0 ? "Pop: " : "Kill: ") + (cfg.popFxEnabled ? dev.pvputils.fx.PopEffects.name(st) : "aus"), w - 12), x + 6, by + 5, 0xFFEDEBF5, false);
+                    }
                 } else if (fsub == 1) {
                 // Ring-Vorschau: kleine Szene mit Himmel, Wiese und Totem, Ringe laufen in Schleife
                 int sy0 = y, sh0 = 80;
