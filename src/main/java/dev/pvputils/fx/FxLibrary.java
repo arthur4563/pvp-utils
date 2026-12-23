@@ -16,13 +16,16 @@ public final class FxLibrary {
     public interface Fx { void draw(FxCanvas g); }
     public record Snd(SoundEvent s, float pitch, float vol) {}
     /** key bleibt immer gleich (wird gespeichert). fx null = echter Minecraft-Blitz. */
-    public record Def(String key, String name, float dur, int c1, int c2, Snd[] sounds, Fx fx) {}
+    public record Def(String key, String name, float dur, int c1, int c2, Snd[] sounds, Fx fx, Kind kind) {}
+    /** SMALL = klein und kurz (für Pops), BIG = groß, KILL = extra für Kills */
+    public enum Kind { SMALL, BIG, KILL }
+    private static Kind kind = Kind.BIG;
 
     private static final List<Def> ALL = new ArrayList<>();
     private static final float TAU = 6.2831855f;
 
     private static Snd s(SoundEvent e, double pitch, double vol) { return new Snd(e, (float) pitch, (float) vol); }
-    private static void add(String key, String name, double dur, int c1, int c2, Fx fx, Snd... snd) { ALL.add(new Def(key, name, (float) dur, c1, c2, snd, fx)); }
+    private static void add(String key, String name, double dur, int c1, int c2, Fx fx, Snd... snd) { ALL.add(new Def(key, name, (float) dur, c1, c2, snd, fx, kind)); }
 
     static {
         add("blitz", "Blitz", 1, 0xBFD9FF, 0xFFFFFF, null);
@@ -55,9 +58,50 @@ public final class FxLibrary {
         add("blasen", "Blasen", 3.4, 0x7FE3FF, 0xE6A8FF, FxLibrary::bubbles, s(SoundEvents.BLOCK_BUBBLE_COLUMN_UPWARDS_INSIDE, 1.2, 1), s(SoundEvents.ENTITY_PLAYER_SPLASH, 1.6, .3));
         add("phoenix", "Phönix", 3, 0xFF7A1F, 0xFFD23D, FxLibrary::phoenix, s(SoundEvents.ITEM_FIRECHARGE_USE, .7, 1), s(SoundEvents.ENTITY_PHANTOM_AMBIENT, 1.3, .7));
         add("energie", "Energiekugel", 2.6, 0x4B9BFF, 0xFFFFFF, FxLibrary::energy, s(SoundEvents.ENTITY_LIGHTNING_BOLT_IMPACT, 1.7, .5), s(SoundEvents.BLOCK_CONDUIT_ACTIVATE, 1.6, 1));
+
+        kind = Kind.KILL;
+        add("sensenmann", "Sensenmann", 3.2, 0xB9A7FF, 0x6BFF9E, FxLibrary::reaper, s(SoundEvents.ENTITY_WITHER_SPAWN, 1.7, .25), s(SoundEvents.ENTITY_PLAYER_ATTACK_SWEEP, .5, 1), s(SoundEvents.PARTICLE_SOUL_ESCAPE.value(), .5, 1));
+        add("ko", "K.O.", 2.4, 0xFFD23D, 0xFF3B30, FxLibrary::ko, s(SoundEvents.ENTITY_PLAYER_ATTACK_CRIT, .6, 1), s(SoundEvents.BLOCK_BELL_USE, 1.6, 1), s(SoundEvents.ENTITY_GENERIC_EXPLODE.value(), 1.7, .4));
+        add("meteor", "Meteor", 2.8, 0xFF7A1F, 0xFFD23D, FxLibrary::meteor, s(SoundEvents.ITEM_FIRECHARGE_USE, .5, 1), s(SoundEvents.ENTITY_GENERIC_EXPLODE.value(), .7, .8));
+        add("grabstein", "Grabstein", 3.6, 0x9FB4C8, 0x7CFFB2, FxLibrary::tomb, s(SoundEvents.BLOCK_GRAVEL_BREAK, .6, 1), s(SoundEvents.BLOCK_STONE_PLACE, .5, 1), s(SoundEvents.PARTICLE_SOUL_ESCAPE.value(), .8, 1));
+        add("drache", "Seelendrache", 3.6, 0x35E0FF, 0xB06BFF, FxLibrary::dragon, s(SoundEvents.ENTITY_ENDER_DRAGON_GROWL, 1.5, .35), s(SoundEvents.ENTITY_PHANTOM_FLAP, .6, 1));
+        add("hammer", "Donnerhammer", 2.6, 0x8FD3FF, 0xFFE98A, FxLibrary::hammer, s(SoundEvents.ITEM_MACE_SMASH_GROUND_HEAVY, .8, 1), s(SoundEvents.ENTITY_LIGHTNING_BOLT_IMPACT, 1.3, .6));
+        add("orbital", "Orbital-Laser", 2.8, 0xFF2D3D, 0xFFB057, FxLibrary::orbital, s(SoundEvents.BLOCK_BEACON_POWER_SELECT, 2, .8), s(SoundEvents.ENTITY_WARDEN_SONIC_BOOM, 1.4, .6));
+        add("atompilz", "Atompilz", 3.6, 0xFF8A2B, 0xFFE08A, FxLibrary::nuke, s(SoundEvents.ENTITY_GENERIC_EXPLODE.value(), .5, 1), s(SoundEvents.ENTITY_LIGHTNING_BOLT_THUNDER, .5, .3));
+        add("geisterhaende", "Geisterhände", 3.2, 0xA24BFF, 0x5CF2FF, FxLibrary::hands, s(SoundEvents.ENTITY_EVOKER_PREPARE_ATTACK, .7, .8), s(SoundEvents.PARTICLE_SOUL_ESCAPE.value(), .4, 1));
+        add("vulkan", "Vulkan", 3.2, 0xFF4A12, 0xFFC93D, FxLibrary::volcano, s(SoundEvents.ENTITY_GENERIC_EXPLODE.value(), .6, .6), s(SoundEvents.BLOCK_LAVA_POP, .7, 1), s(SoundEvents.BLOCK_LAVA_EXTINGUISH, .6, .4));
+        add("zeitstopp", "Zeitstopp", 3.2, 0xFFD98A, 0x5CC8FF, FxLibrary::time, s(SoundEvents.BLOCK_BELL_RESONATE, 1.4, 1), s(SoundEvents.BLOCK_COMPARATOR_CLICK, 1.2, 1), s(SoundEvents.BLOCK_GLASS_BREAK, .6, .5));
+        add("glitch", "Glitch", 2.4, 0x00F0FF, 0xFF2BD6, FxLibrary::glitch, s(SoundEvents.BLOCK_NOTE_BLOCK_BIT.value(), .5, 1), s(SoundEvents.BLOCK_BEACON_DEACTIVATE, 2, 1));
+        add("rosen", "Rosenranken", 3.4, 0xFF2F55, 0x3FAE5A, FxLibrary::roses, s(SoundEvents.BLOCK_AZALEA_LEAVES_BREAK, .7, 1), s(SoundEvents.BLOCK_AMETHYST_BLOCK_CHIME, .9, 1));
+        add("vampir", "Vampir", 3, 0xE0112B, 0x2A1030, FxLibrary::vampire, s(SoundEvents.ENTITY_BAT_TAKEOFF, .7, .8), s(SoundEvents.ENTITY_WITHER_AMBIENT, 1.8, .3));
+
+        kind = Kind.SMALL;
+        add("puls", "Puls-Ring", .9, 0x8B5CF6, 0x22D3EE, FxLibrary::sPulse, s(SoundEvents.BLOCK_AMETHYST_BLOCK_CHIME, 1.4, .8));
+        add("funken", "Funken", .8, 0xFFD23D, 0xFF8A1F, FxLibrary::sSparks, s(SoundEvents.ENTITY_FIREWORK_ROCKET_TWINKLE, 1.6, .7));
+        add("schild", "Schutzschild", 1.2, 0x4BC8FF, 0xFFFFFF, FxLibrary::sShield, s(SoundEvents.ITEM_SHIELD_BLOCK.value(), 1.3, .7));
+        add("orbit", "Orbit", 1.3, 0x35E0FF, 0xFF5FA2, FxLibrary::sOrbit, s(SoundEvents.BLOCK_AMETHYST_BLOCK_RESONATE, 1.6, .8));
+        add("herzchen", "Herzchen", 1.3, 0xFF3D78, 0xFF9DBE, FxLibrary::sHearts, s(SoundEvents.ENTITY_EXPERIENCE_ORB_PICKUP, 1.5, .4));
+        add("sternchen", "Sternchen", 1.4, 0xFFE14D, 0xFFFFFF, FxLibrary::sStars, s(SoundEvents.BLOCK_NOTE_BLOCK_CHIME.value(), 1.6, .6));
+        add("runenring", "Runenring", 1.3, 0xB06BFF, 0xFF7AD9, FxLibrary::sRunes, s(SoundEvents.BLOCK_ENCHANTMENT_TABLE_USE, 1.4, .8));
+        add("spirale", "Mini-Spirale", 1.2, 0x3DFFB0, 0x35B8FF, FxLibrary::sSpiral, s(SoundEvents.ENTITY_BREEZE_WIND_BURST.value(), 1.9, .3));
+        add("hexpanzer", "Hex-Panzer", 1.1, 0x22E5FF, 0x4B7BFF, FxLibrary::sHex, s(SoundEvents.BLOCK_BEACON_ACTIVATE, 2, .5));
+        add("kratzer", "Kratzer", .8, 0xFF2D3D, 0xFFFFFF, FxLibrary::sClaw, s(SoundEvents.ENTITY_PLAYER_ATTACK_SWEEP, 1.6, .8));
+        add("konfetti", "Mini-Konfetti", 1.5, 0xFF4FD8, 0x3DE8FF, FxLibrary::sConfetti, s(SoundEvents.ENTITY_FIREWORK_ROCKET_BLAST, 1.6, .5));
+        add("heilung", "Heilung", 1.3, 0x4BFF7A, 0xD6FFE0, FxLibrary::sHeal, s(SoundEvents.BLOCK_AMETHYST_BLOCK_CHIME, 1.8, .8));
+        add("klee", "Glücksklee", 1.4, 0x3BD15A, 0xFFE14D, FxLibrary::sClover, s(SoundEvents.ENTITY_PLAYER_LEVELUP, 1.9, .25));
+        add("melodie", "Melodie", 1.4, 0x7CFF6B, 0x4BC8FF, FxLibrary::sNotes, s(SoundEvents.BLOCK_NOTE_BLOCK_BELL.value(), 1.2, .7), s(SoundEvents.BLOCK_NOTE_BLOCK_BELL.value(), 1.8, .5));
     }
 
     private FxLibrary() {}
+
+    /** Reihenfolge für die Galerie: bei Pops die kleinen zuerst, bei Kills die Kill-Effekte. */
+    public static List<Def> sorted(boolean kill) {
+        List<Def> l = new ArrayList<>();
+        for (Kind k : kill ? new Kind[]{Kind.KILL, Kind.BIG, Kind.SMALL} : new Kind[]{Kind.SMALL, Kind.BIG, Kind.KILL}) for (Def d : ALL) if (d.kind == k) l.add(d);
+        return l;
+    }
+    /** Für "Zufall": bei Pops nur kleine, bei Kills nur große. */
+    public static List<Def> pool(boolean kill) { List<Def> l = new ArrayList<>(ALL); l.removeIf(d -> kill == (d.kind == Kind.SMALL)); return l; }
 
     public static List<Def> all() { return ALL; }
     public static Def get(String key) { for (Def d : ALL) if (d.key.equals(key)) return d; return null; }
@@ -491,5 +535,263 @@ public final class FxLibrary {
             for (int i = 0, n = g.n(12); i < n; i++) zap(g, i + (int) (g.t * 24) * 13, 0, y, 0, 1 + out(ex) * 2.4f, i % 3 == 0 ? 0xFFFFFF : g.c1, a);
             for (int i = 0, n = g.n(14); i < n; i++) { Vector3f d = dir(i, n); float o = out(ex) * 2.2f; g.bill(Sp.BOLT, d.x * o, y + d.y * o * .8f, d.z * o, .24f, .24f, i, g.lite(.3f), a); }
         }
+    }
+
+    // ------------------------------------------------------------ Kill-Effekte
+
+    /** Aufprall: Ringe am Boden, Lichtblitz und Brocken. */
+    private static void impact(FxCanvas g, float t0, float life, float r, int c, int c2) {
+        float q = (g.t - t0) / life; if (q <= 0 || q >= 1) return;
+        g.bill(Sp.GLOW, 0, .5f, 0, r * .8f * (1 - q), c2, 1 - q); g.flat(Sp.SHOCK, 0, .06f, 0, r * 1.25f * out(q), 0, c, 1 - q); g.flat(Sp.SHOCK, 0, .08f, 0, r * .8f * out(q), 2, c2, 1 - q);
+        for (int i = 0, n = g.n(26); i < n; i++) { float a = g.r(i, 70) * TAU, v = (.4f + g.r(i, 71)) * r * .8f, h = 1.2f + g.r(i, 72) * 2.2f, s = (.05f + .07f * g.r(i, 73)) * (1 - q * .6f); g.cube(cos(a) * v * out(q), Math.max(s, .1f + h * q * 1.8f - h * 2.2f * q * q), sin(a) * v * out(q), s, s, s, rot(q * 9 * g.rs(i, 74), q * 9, i), mix(0x2A2422, c, .25f + .4f * g.r(i, 75)), cl((1 - q) * 3), true); }
+    }
+
+    private static void reaper(FxCanvas g) {
+        float f = g.fade(.4f, .7f), y = 1.35f + sin(g.t * 2) * .07f + (1 - out(g.seg(0, .7f))) * -.9f, sw = g.seg(1.25f, 1.6f), wind = g.seg(.7f, 1.25f), ang = wind * .75f - out(sw) * 2.5f; Vector3f r = g.right;
+        g.flat(Sp.CIRCLE, 0, .05f, 0, 1.7f * out(g.seg(0, .5f)), g.t * .5f, g.c1, f * .8f);
+        for (int i = 0, n = g.n(20); i < n; i++) { float a = g.r(i, 1) * TAU + g.t * .6f, d = .5f + g.r(i, 2) * 1.2f; g.bill(Sp.SMOKE, cos(a) * d, .22f + .25f * g.r(i, 3), sin(a) * d, .55f, .4f, i + g.t * .3f, mix(0x15101F, g.c1, .3f * g.r(i, 4)), f * .55f); }
+        g.bill(Sp.GLOW, 0, y, 0, 1.9f, g.c1, f * .4f); g.bill(Sp.REAPER, 0, y, 0, 1.4f, 1.4f, sin(g.t * 1.6f) * .03f, mix(g.c1, 0x55506A, .45f), f);
+        for (int s = -1; s <= 1; s += 2) { float x = s * .13f; g.dot(r.x * x + g.up.x * .66f, y + .66f * g.up.y, r.z * x + g.up.z * .66f, .11f + .02f * sin(g.t * 15), g.c2, f); } // Augen
+        float hx = .92f, bx = 0; Vector3f v = g.front(.25f); float ox = v.x, oz = v.z;
+        g.bill(Sp.SCYTHE, r.x * (hx + bx) + ox, y + .22f, r.z * (hx + bx) + oz, -1.15f, 1.15f, ang * .55f, mix(0xD8DCEB, g.c1, .25f), f);
+        if (sw > 0 && g.t < 2.1f) { float q = g.seg(1.25f, 2.1f); g.flat(Sp.SLASH, 0, .95f, 0, 2.2f * out(q), 3.6f - q * 5, g.c2, 1 - q); g.flat(Sp.SLASH, 0, 1, 0, 2.05f * out(q), 3.6f - q * 5, 0xFFFFFF, 1 - q); g.flat(Sp.SHOCK, 0, .98f, 0, 2.5f * out(q), 0, g.c2, (1 - q) * .6f); }
+        for (int i = 0, n = g.n(24); i < n; i++) { float t0 = 1.35f + g.r(i, 5) * .5f, q = (g.t - t0) / 1.2f; if (q < 0 || q > 1) continue; float a = g.r(i, 6) * TAU + q * 2, d = .3f + q * .9f; g.bill(Sp.FLAME, cos(a) * d, .6f + q * 2.2f, sin(a) * d, .1f * (1 - q * .5f), .2f * (1 - q * .5f), sin(q * 8 + i) * .4f, g.c2, sin(q * 3.14f)); }
+    }
+
+    private static void ko(FxCanvas g) {
+        float hit = .3f, in = g.seg(0, hit), f = cl((g.dur - g.t) / .45f), a = g.t - hit, k = in < 1 ? 1 + 1.5f * (1 - in * in) : 1 + .16f * (float) Math.exp(-a * 7) * cos(a * 30), sh = in < 1 ? 0 : (float) Math.exp(-a * 5) * .09f, y = 1.55f + sin(g.t * 55) * sh, x = cos(g.t * 47) * sh; Vector3f r = g.right, u = g.up;
+        if (in >= 1) {
+            float q = g.seg(hit, hit + .7f);
+            for (int i = 0; i < 18; i++) { float w = i / 18f * TAU + .1f, l0 = .75f + out(q) * .5f, l1 = l0 + .55f + .5f * g.r(i, 1); float dx = cos(w) * 1.35f, dy = sin(w) * .85f; g.beam(Sp.PILLAR, r.x * dx * l1 + u.x * dy * l1, y + dy * u.y * l1, r.z * dx * l1 + u.z * dy * l1, r.x * dx * l0, y + dy * l0, r.z * dx * l0, .09f, g.col(i % 2), f * (1 - q * .55f)); }
+            if (q < 1) { g.bill(Sp.SHOCK, 0, y, 0, 2.7f * out(q), g.c2, 1 - q); g.flat(Sp.SHOCK, 0, .05f, 0, 2.8f * out(q), 0, g.c1, 1 - q); }
+            for (int i = 0; i < 6; i++) { float w = i * 1.05f + .5f, d = 1.35f + .15f * sin(g.t * 4 + i); g.bill(Sp.STAR, r.x * cos(w) * d, y + sin(w) * d * .72f, r.z * cos(w) * d, .17f, .17f, g.t * 2 + i, g.c1, f * out(q)); }
+        }
+        g.bill(Sp.GLOW, 0, y, 0, 1.7f, 1.1f, 0, g.c2, f * .5f * in);
+        for (int i = 4; i >= 0; i--) { Vector3f v = g.front(.12f + (4 - i) * .05f); g.bill(Sp.KO, r.x * (x + i * .022f) + v.x, y - i * .028f, r.z * (x + i * .022f) + v.z, 1.32f * k, .66f * k, .1f, i == 0 ? g.c1 : mix(g.c2, 0, .35f), f * in); } // mit Tiefe
+        burst(g, hit, 1.5f, 2.3f, 26, .2f, .8f);
+    }
+
+    private static void meteor(FxCanvas g) {
+        float h = .75f, q = g.seg(0, h);
+        if (q < 1) {
+            float e = q * q, x = (1 - e) * 4.2f, y = .3f + (1 - e) * 7.5f;
+            g.flat(Sp.TARGET, 0, .05f, 0, 1.3f - q * .4f, g.t * 3, g.c1, .9f); g.flat(Sp.GLOW, 0, .04f, 0, 1.8f * q, 0, g.c1, q);
+            for (int i = 16; i > 0; i--) { float b = i * .13f, w = .62f * (1 - i / 20f); g.bill(Sp.FLAME, x + b * .5f * 1.1f + g.rs(i + (int) (g.t * 30), 1) * .1f, y + b * 1.05f, g.rs(i + (int) (g.t * 30), 2) * .1f, w, w * 1.5f, -.45f, g.col(1 - i / 16f), 1 - i / 18f); }
+            g.bill(Sp.GLOW, x, y, 0, 1.2f, g.c1, .9f); g.bill(Sp.ROCK, x, y, 0, .62f, .62f, g.t * 7, mix(g.c1, 0xFFFFFF, .35f), 1); return;
+        }
+        float f = g.fade(.01f, .7f); impact(g, h, 1.3f, 2.9f, g.c1, g.c2);
+        for (int i = 0; i < 9; i++) { float a = i / 9f * TAU + g.r(i, 3), l = .9f + g.r(i, 4) * .8f, m = l * .5f, k = out(g.seg(h, h + .3f)), b = a + g.rs(i, 5) * .35f; g.beam(0, .06f, 0, cos(a) * m * k, .06f, sin(a) * m * k, .11f, g.c1, f); g.beam(cos(a) * m * k, .06f, sin(a) * m * k, cos(b) * l * k, .06f, sin(b) * l * k, .07f, g.col(.4f), f); } // glühende Risse
+        g.flat(Sp.GLOW, 0, .05f, 0, 1.3f, 0, g.c1, f); g.bill(Sp.ROCK, 0, .22f, 0, .55f, .5f, .6f, mix(g.c1, 0x6A4A3A, .45f), f);
+        for (int i = 0, n = g.n(24); i < n; i++) { float w = (g.r(i, 6) + g.t * .75f) % 1, a = g.r(i, 7) * TAU, d = g.r(i, 8) * .9f; if (i % 3 == 0) g.bill(Sp.SMOKE, cos(a) * d, .3f + w * 2.6f, sin(a) * d, .35f + w * .6f, .35f + w * .6f, i + w, 0x3A3330, f * .6f * sin(w * 3.14f)); else g.bill(Sp.FLAME, cos(a) * d, .15f + w * 1.1f, sin(a) * d, .2f * (1 - w), .36f * (1 - w), 0, g.col(1 - w), f * (1 - w)); }
+    }
+
+    private static void tomb(FxCanvas g) {
+        float up = out(g.seg(.15f, .75f)), f = g.fade(.15f, .7f), y = -1.05f + up * 1.85f, sh = g.t < .8f ? sin(g.t * 70) * .025f : 0, w = 1.05f; Vector3f c = g.cam;
+        float yaw = g.ortho ? .35f : (float) Math.atan2(c.x, c.z); Vector3f u = new Vector3f(cos(yaw), 0, -sin(yaw)), n = new Vector3f(sin(yaw), 0, cos(yaw)); int st = mix(g.c1, 0xFFFFFF, .3f);
+        g.flat(Sp.GLOW, 0, .03f, 0, 1.9f, 0, g.c2, f * .5f);
+        for (int i = 4; i >= 0; i--) if (up > 0) { float z = .2f - i * .07f; // Stein mit Dicke; der Teil unter der Erde wird abgeschnitten
+            float vis = cl((y + w) / (2 * w)), cy = y + w - vis * w; g.partRows(Sp.TOMB, vis, sh + n.x * z, cy, n.z * z, new Vector3f(u).mul(w), new Vector3f(0, -w * vis, 0), i == 0 ? st : mix(st, 0, .5f), f); }
+        for (int i = 0, m = g.n(20); i < m; i++) { float a = g.r(i, 1) * TAU, q = g.seg(.15f + g.r(i, 2) * .4f, .9f + g.r(i, 2) * .4f); if (q > 0 && q < 1) { float d = .5f + q * .6f; g.cube(cos(a) * d, Math.max(.05f, q * 1.5f * g.r(i, 3) - q * q * 1.3f), sin(a) * d, .05f, .05f, .05f, rot(q * 5, i, 0), 0x5A4632, 1 - q * q, true); } }
+        for (int i = 0, m = g.n(18); i < m; i++) { float a = g.r(i, 4) * TAU + g.t * .25f, d = .7f + g.r(i, 5) * 1.1f; g.bill(Sp.SMOKE, cos(a) * d, .2f, sin(a) * d, .6f, .3f, i, mix(g.c1, 0xFFFFFF, .4f), f * .35f); } // Nebel
+        for (int s = -1; s <= 1; s += 2) for (int k = 0; k < 2; k++) { float x = s * (.78f + k * .26f), z = .42f + k * .1f, px = u.x * x + n.x * z, pz = u.z * x + n.z * z, h = .3f - k * .1f; g.beam(px, 0, pz, px, h, pz, .09f, 0xEFE6D0, f * up); g.bill(Sp.FLAME, px, h + .1f, pz, .07f, .13f + .02f * sin(g.t * 20 + s + k), 0, 0xFFB03A, f * up); g.bill(Sp.GLOW, px, h + .1f, pz, .3f, 0xFFB03A, f * up * .5f); }
+        float q = g.seg(1.1f, 3.5f); if (q > 0) { float gy = 1.5f + q * 2.2f, al = sin(q * 3.14f) * f; g.bill(Sp.GLOW, sin(g.t * 2.5f) * .15f, gy, 0, .95f, g.c2, al * .5f); g.bill(Sp.GHOST, sin(g.t * 2.5f) * .15f, gy, 0, .72f, .72f, sin(g.t * 2.5f) * .12f, g.lite(.4f), al); g.flat(Sp.RING, sin(g.t * 2.5f) * .15f, gy + .8f, 0, .26f, 0, 0xFFE28A, al); }
+    }
+
+    private static Vector3f path(float s) { float a = s * 2.5f, rr = .55f + .75f * sin(cl(s / 3.4f) * 3.14f); return new Vector3f(cos(a) * rr, .15f + s * .95f, sin(a) * rr); }
+    private static void dragon(FxCanvas g) {
+        float f = g.fade(.2f, .8f), head = .5f + g.t * 1.02f; int n = 34;
+        g.flat(Sp.CIRCLE, 0, .05f, 0, 1.6f * out(g.seg(0, .5f)), -g.t, g.c2, f * .8f); g.pillar(0, 0, 0, .8f, 4, g.c2, f * .22f);
+        Vector3f prev = null;
+        for (int i = n; i >= 0; i--) { // Körper von hinten nach vorne
+            float s = head - .1f - i * .085f; if (s < 0) { prev = null; continue; }
+            Vector3f p = path(s); float w = .27f * (float) Math.sqrt(cl((n - i) / (float) n * 1.6f)) + .03f; int c = g.col(i / (float) n);
+            if (prev != null) { g.beam(prev.x, prev.y, prev.z, p.x, p.y, p.z, w * 1.6f, c, f * .75f); g.beam(prev.x, prev.y, prev.z, p.x, p.y, p.z, w * .8f, mix(c, 0xFFFFFF, .45f), f * .9f); if (i % 2 == 0) g.bill(Sp.SHARD, p.x, p.y + w * .85f, p.z, .1f, .2f, 0, mix(c, 0xFFFFFF, .25f), f); } // Rückenzacken
+            if (i % 3 == 0) g.bill(Sp.GLOW, p.x, p.y, p.z, w * 2.2f, c, f * .35f);
+            prev = p;
+        }
+        Vector3f p = path(head), d = path(head + .06f).sub(p).normalize(), cr = new Vector3f(g.right); float dx = d.dot(cr), dy = d.dot(g.up); boolean l = dx < 0; float an = (float) Math.atan2(l ? -dy : dy, Math.abs(dx) + .35f);
+        g.bill(Sp.GLOW, p.x, p.y, p.z, .95f, g.c1, f * .6f); g.billPart(Sp.DRAGON, 0, 1, p.x, p.y + .05f, p.z, l ? -.56f : .56f, .56f, an, mix(g.c1, 0xFFFFFF, .4f), f);
+        for (int i = 0, m = g.n(18); i < m; i++) { float q = (g.r(i, 1) + g.t * 1.6f) % 1, o = .35f + q * 1.1f; g.bill(Sp.FLAME, p.x + d.x * o + g.rs(i, 2) * q * .28f, p.y + d.y * o + g.rs(i, 3) * q * .28f, p.z + d.z * o + g.rs(i, 4) * q * .28f, .14f * (1 - q * .4f), .2f * (1 - q * .4f), i, g.col(q), f * (1 - q)); } // Feueratem
+        for (int i = 0, m = g.n(24); i < m; i++) { float q = (g.r(i, 5) + g.t * .5f) % 1, a = g.r(i, 6) * TAU; g.spark(cos(a) * 1.3f, q * 3.6f, sin(a) * 1.3f, .1f, 0, g.col(q), f * sin(q * 3.14f)); }
+    }
+
+    private static void hammer(FxCanvas g) {
+        float h = .55f, q = g.seg(.1f, h), f = g.fade(.12f, .55f), y = 1.02f + (1 - in(q)) * 5.2f; int c = mix(0xC9D3E0, g.c1, .3f);
+        g.flat(Sp.CIRCLE, 0, .05f, 0, 1.7f * out(g.seg(0, .35f)), g.t, g.c1, f * .7f);
+        if (q < 1) g.beam(Sp.PILLAR, 0, y + 3.5f, 0, 0, y, 0, .8f, g.c1, .7f);
+        impact(g, h, 1.1f, 2.7f, g.c1, g.c2);
+        g.bill(Sp.GLOW, 0, y, 0, 1.6f, g.c1, f * .45f); g.bill(Sp.HAMMER, 0, y, 0, 1.15f, 1.15f, q < 1 ? 0 : sin((g.t - h) * 40) * .05f * (float) Math.exp(-(g.t - h) * 5), c, f);
+        if (q >= 1) {
+            for (int i = 0, n = 3 + g.n(5); i < n; i++) zap(g, i + (int) (g.t * 14) * 9, g.rs(i, 1) * .5f, .3f, g.rs(i, 2) * .5f, 1.9f * f, g.c1, f * .95f);
+            for (int i = 0; i < 3; i++) { float s = g.seg(h + i * .3f, h + .22f + i * .3f); if (s <= 0 || s >= 1) continue; float x = 0, yy = 6, z = 0; for (int k = 0; k < 9; k++) { float nx = k == 8 ? 0 : g.rs(i * 9 + k, 3) * .5f, nz = k == 8 ? 0 : g.rs(i * 9 + k, 4) * .5f; g.laser(x, yy, z, nx, yy - .5f, nz, .16f, g.c2, 1 - s); x = nx; z = nz; yy -= .5f; } } // Blitze in den Stiel
+            for (int i = 0; i < 8; i++) { float a = i / 8f * TAU + g.r(i, 5), l = 1.2f + g.r(i, 6), k = out(g.seg(h, h + .25f)); g.beam(0, .06f, 0, cos(a) * l * k, .06f, sin(a) * l * k, .08f, g.c1, f); }
+        }
+    }
+
+    private static void orbital(FxCanvas g) {
+        float fire = 1.05f, q = g.seg(0, fire), e = g.seg(fire, 2.8f), f = cl((g.dur - g.t) / .5f);
+        g.flat(Sp.TARGET, 0, .05f, 0, 2.6f - 1.4f * out(q), g.t * 2.2f, g.c1, f); g.flat(Sp.TARGET, 0, .07f, 0, .8f + .25f * sin(g.t * 9), -g.t * 3, g.c2, f * .8f);
+        if (e <= 0) { for (int i = 0; i < 6; i++) { float a = i / 6f * TAU + g.t * 1.6f, d = 2.3f * (1 - q * q) + .06f; g.laser(cos(a) * d * .4f, 11, sin(a) * d * .4f, cos(a) * d, .05f, sin(a) * d, .05f + .03f * q, g.c1, .35f + .6f * q); g.dot(cos(a) * d, .08f, sin(a) * d, .2f, g.c1, 1); } if ((int) (g.t * 12) % 2 == 0) g.flat(Sp.RING, 0, .06f, 0, 1.2f, 0, 0xFFFFFF, q); return; }
+        float w = (e < .12f ? e / .12f : 1) * cl((1 - e) * 2.2f), b = w * (.85f + .1f * sin(g.t * 40));
+        g.beam(0, 14, 0, 0, 0, 0, b * 2, g.c1, .5f); g.beam(0, 14, 0, 0, 0, 0, b * 1.15f, g.c1, 1); g.beam(0, 14, 0, 0, 0, 0, b * .55f, 0xFFFFFF, 1);
+        for (int i = 0; i < 9; i++) { float s = (g.t * 1.5f + i / 9f) % 1; g.flat(Sp.RING, 0, 6 * (1 - s), 0, .55f + .5f * s, 0, g.c2, w * sin(s * 3.14f)); }
+        g.bill(Sp.GLOW, 0, .4f, 0, 2.6f * w, 1.4f * w, 0, g.c2, .8f); impact(g, fire, 1.3f, 3, g.c1, g.c2);
+        for (int i = 0; i < 3; i++) { float s = (g.t * 1.6f + i / 3f) % 1; g.flat(Sp.SHOCK, 0, .06f + i * .01f, 0, .6f + 2.6f * s, i, g.c1, (1 - s) * w); }
+        for (int i = 0, n = g.n(16); i < n; i++) { float s = (g.r(i, 8) + g.t) % 1, a = g.r(i, 9) * TAU; g.bill(Sp.SMOKE, cos(a) * (.6f + s * 1.6f), .3f + s * .5f, sin(a) * (.6f + s * 1.6f), .5f, .4f, i, 0x4A3A36, (1 - s) * f * .5f); }
+    }
+
+    private static void nuke(FxCanvas g) {
+        float fl = g.seg(0, .5f), f = cl((g.dur - g.t) / 1f), k = out(g.seg(.1f, 1.7f)), top = .5f + k * 2.5f, cr = .45f + k * 1.15f;
+        g.bill(Sp.GLOW, 0, .7f, 0, 3.2f * (1 - fl), 0xFFFFFF, 1 - fl); impact(g, .05f, 1.4f, 3.2f, g.c1, g.c2);
+        for (int i = 0; i < 2; i++) { float q = g.seg(.1f + i * .35f, 1.5f + i * .35f); if (q > 0 && q < 1) g.flat(Sp.SHOCK, 0, .07f + i * .5f * q, 0, 3.6f * out(q), i, g.lite(.5f), (1 - q) * .8f); }
+        for (int i = 0, n = g.n(26); i < n; i++) { float s = (g.r(i, 1) + g.t * .45f) % 1, y = s * top, a = i * 2.4f + g.t, d = (.16f + .32f * (1 - s) * (1 - s)), h = cl(1.3f - g.p * 1.7f + (1 - s) * .1f); g.bill(Sp.SMOKE, cos(a) * d, .15f + y, sin(a) * d, .42f, .42f, i + s, mix(0x3B312D, g.col(g.r(i, 2)), h), f * .95f); } // Stiel
+        for (int i = 0, n = g.n(24); i < n; i++) { float a = g.r(i, 3) * TAU + g.t * .3f, d = .6f + k * (1 + g.r(i, 4) * .8f); g.bill(Sp.SMOKE, cos(a) * d, .22f, sin(a) * d, .6f, .35f, i, 0x5A4D45, f * .6f); } // Staub am Boden
+        for (int i = 0, n = g.n(44); i < n; i++) { // Kappe: rollt nach außen
+            float a = i * 2.4f + g.t * .15f, ro = g.r(i, 5) * TAU + g.t * 2.2f, rr = cr * (.62f + .34f * cos(ro)), y = top + .15f + cr * .42f * sin(ro), heat = cl(1.35f - g.p * 1.5f - .45f * sin(ro)); float s = .5f + .35f * k * g.r(i, 6);
+            g.bill(Sp.SMOKE, cos(a) * rr, y, sin(a) * rr, s, s, i + ro * .3f, mix(0x453A35, g.col(g.r(i, 7)), heat), f * .95f);
+        }
+        g.bill(Sp.GLOW, 0, top, 0, cr * 1.6f, g.c1, f * .5f * cl(1.4f - g.p * 1.6f)); g.flat(Sp.SMOKE, 0, top - .55f, 0, cr * .85f, g.t, g.lite(.6f), f * .5f);
+    }
+
+    private static void hands(FxCanvas g) {
+        float f = g.fade(.2f, .4f), op = out(g.seg(0, .5f)) * (1 - in(g.seg(2.75f, 3.15f))), pull = in(g.seg(1.3f, 2.7f));
+        for (int i = 0; i < 2; i++) g.flat(Sp.GLOW, 0, .03f + i * .01f, 0, 1.9f * op, 0, 0x050208, 1); g.flat(Sp.DISC, 0, .06f, 0, 2.1f * op, -g.t * 2, g.c1, 1); g.flat(Sp.RING, 0, .07f, 0, 1.75f * op, 0, g.c1, f);
+        g.bill(Sp.GLOW, 0, 1.05f - pull * 1.7f, 0, 1, g.c2, f * .45f * (1 - pull)); if (pull < 1) { float y = 1 - pull * 1.9f, sh = sin(g.t * 34) * .03f, vis = cl((y + .95f) / 1.9f); Vector3f u = new Vector3f(g.right.x, 0, g.right.z).normalize(.95f); g.partRows(Sp.GHOST, vis, sh, y + .95f - vis * .95f, 0, u, new Vector3f(0, -.95f * vis, 0), g.lite(.6f), f * .95f); }
+        for (int i = 0; i < 11; i++) { // Hände greifen aus dem Boden
+            float a = i / 11f * TAU + .2f, t0 = .3f + (i % 4) * .12f, up = back(g.seg(t0, t0 + .4f)) * (1 - pull * .95f) * op, d = i % 2 == 0 ? .95f : 1.5f, s = i % 2 == 0 ? .36f : .32f, len = (i % 2 == 0 ? .8f : .4f) * up, grab = .12f + .1f * sin(g.t * 5 + i * 2); if (up <= .02f) continue;
+            float bx = cos(a) * d, bz = sin(a) * d, tx = cos(a) * (d - .3f), tz = sin(a) * (d - .3f), sx = bx * g.right.x + bz * g.right.z; int c = i % 3 == 0 ? g.c2 : g.c1;
+            g.beam(bx, 0, bz, tx, len, tz, .13f, mix(c, 0xFFFFFF, .3f), f); g.bill(Sp.GLOW, tx, len + s * .5f, tz, s * 1.1f, c, f * .4f); g.bill(Sp.HAND, tx, len + s * .72f, tz, i % 2 == 0 ? s : -s, s, (sx > 0 ? 1 : -1) * (.25f + grab), mix(c, 0xFFFFFF, .4f), f);
+        }
+        for (int i = 0, n = g.n(30); i < n; i++) { float q = (g.r(i, 1) + g.t * .5f) % 1, a = g.r(i, 2) * TAU + q * 3, d = 1.8f * (1 - q * .6f); g.dot(cos(a) * d, q * 1.8f, sin(a) * d, .07f, g.col(g.r(i, 3)), f * sin(q * 3.14f)); }
+        burst(g, 2.7f, .3f, 1.8f, 20, .2f, .5f);
+    }
+
+    private static void volcano(FxCanvas g) {
+        float f = g.fade(.15f, .7f), up = back(g.seg(0, .4f));
+        for (int l = 0; l < 6; l++) { float h = .8f * up, y0 = l / 6f * h, w = 1.15f - l * .155f; for (int k = 0; k < 8; k++) { float a = k / 8f * TAU + l * .4f; g.cube(cos(a) * w * .72f, y0 + h / 12, sin(a) * w * .72f, w * .34f, h / 11f + .02f, w * .34f, rot(0, -a, 0), mix(0x2C2320, 0x57463C, g.r(l * 8 + k, 1)), f, true); } } // Kegel
+        for (int i = 0; i < 7; i++) { float a = i / 7f * TAU + .3f, q = g.seg(.35f + i * .05f, 1.2f); for (int k = 0; k < 5; k++) { float s = k / 5f, s2 = (k + 1) / 5f; if (s2 > q) break; float w1 = .3f + s * .95f, w2 = .3f + s2 * .95f, b = a + sin(s * 6 + i) * .15f, b2 = a + sin(s2 * 6 + i) * .15f; g.laser(cos(b) * w1, .85f * (1 - s) + .06f, sin(b) * w1, cos(b2) * w2, .85f * (1 - s2) + .06f, sin(b2) * w2, .1f, g.c1, f); } } // Lavaströme
+        g.flat(Sp.GLOW, 0, .04f, 0, 2.1f, 0, g.c1, f * .7f); g.bill(Sp.GLOW, 0, 1, 0, 1.2f, g.c2, f * .8f);
+        float er = g.fade(.4f, .8f);
+        for (int i = 0, n = g.n(52); i < n; i++) { float q = (g.r(i, 2) + g.t * .85f) % 1, a = g.r(i, 3) * TAU, v = .3f + g.r(i, 4) * 1.5f, h = 1.8f + g.r(i, 5) * 1.6f, x = cos(a) * v * q, z = sin(a) * v * q, y = .85f + h * 4 * q * (1 - q) - .8f * q; float s = .13f + .1f * g.r(i, 6); g.dot(x, Math.max(.05f, y), z, s, g.col(1 - q), er); float q2 = Math.max(0, q - .05f); g.beam(Sp.PILLAR, cos(a) * v * q2, .85f + h * 4 * q2 * (1 - q2) - .8f * q2, sin(a) * v * q2, x, y, z, s * .5f, g.c1, er * .7f); }
+        for (int i = 0, n = g.n(16); i < n; i++) { float q = (g.r(i, 7) + g.t * .4f) % 1; g.bill(Sp.SMOKE, sin(i * 3) * .3f + q * .4f, 1.3f + q * 2.4f, cos(i * 3) * .3f, .4f + q * .7f, .4f + q * .7f, i + q, mix(0x2A2320, g.c1, .3f * (1 - q)), f * .65f * sin(q * 3.14f)); }
+    }
+
+    private static void time(FxCanvas g) {
+        float stop = 1.9f, e = g.seg(stop + .35f, 3.2f), f = g.fade(.25f, .3f), k = back(g.seg(0, .45f)), run = Math.min(g.t, stop), spin = run * run * 3.4f, y = 1.45f, z = 1.2f * k; Vector3f r = g.right, u = g.up; boolean frozen = g.t > stop; int c = frozen ? g.c2 : g.c1;
+        g.flat(Sp.CLOCK, 0, .05f, 0, 2 * k, -run * 1.2f, c, f * .85f * (1 - e)); g.bill(Sp.GLOW, 0, y, 0, 1.9f, c, f * .4f * (1 - e));
+        if (e <= 0) {
+            g.bill(Sp.CLOCK, 0, y, 0, z, c, f); g.bill(Sp.CLOCK, 0, y, 0, z * .985f, 0xFFFFFF, f * .5f);
+            for (int h = 0; h < 2; h++) { float a = h == 0 ? spin * 2 : spin / 2, l = z * (h == 0 ? .74f : .5f); g.laser(0, y, 0, (r.x * sin(a) + u.x * cos(a)) * l, y + (u.y * cos(a) + r.y * sin(a)) * l, (r.z * sin(a) + u.z * cos(a)) * l, h == 0 ? .1f : .14f, c, f); } g.dot(0, y, 0, .16f, c, f);
+        } else {
+            for (int i = 0; i < 25; i++) { float px = (i % 5 - 2) * .4f, py = (2 - i / 5) * .4f, d = 1 + out(e) * 1.1f, fx = px * d * z, fy = py * d * z - e * e * 1.4f, w = e * 5 * g.rs(i, 1); g.billPart(Sp.CLOCK, i, 5, r.x * fx + u.x * fy, y + fy * u.y, r.z * fx + u.z * fy, .2f * z, .2f * z, w, c, 1 - e); } // zerspringt
+            g.bill(Sp.SHOCK, 0, y, 0, 2.6f * out(e), g.c2, 1 - e);
+        }
+        if (frozen) { float q = g.seg(stop, stop + .4f); g.flat(Sp.SHOCK, 0, .07f, 0, 3.2f * out(q), 0, g.c2, 1 - q); }
+        for (int i = 0, n = g.n(34); i < n; i++) { float q = (g.r(i, 2) + run * .5f) % 1, a = g.r(i, 3) * TAU + run * 1.5f, d = .8f + g.r(i, 4) * 1.1f; g.spark(cos(a) * d, q * 2.9f, sin(a) * d, .12f, 0, mix(c, 0xFFFFFF, .3f), f * sin(q * 3.14f)); } // Funken bleiben in der Luft stehen
+        burst(g, stop + .35f, y, 2.4f, 26, .2f, .9f);
+    }
+
+    private static void glitch(FxCanvas g) {
+        float f = g.fade(.08f, .15f), di = g.seg(1.3f, 2.3f); int fr = (int) (g.t * 15); Vector3f r = g.right, u = new Vector3f(g.right.x, 0, g.right.z).normalize(.98f);
+        int[] cs = {g.c1, g.c2, 0xFFFFFF};
+        for (int c = 0; c < 3; c++) for (int i = 0; i < 9; i++) { // Figur in Streifen, jeder verrutscht
+            if (g.r(i + fr * 9, 20) < di * 1.15f) continue;
+            float j = (g.r(i + fr * 13, 21) > .62f ? g.rs(i + fr * 5, 22) * (.18f + di * .8f) : 0) + (c == 0 ? -.07f : c == 1 ? .07f : 0), y = 2 - (i + .5f) * .218f; g.row(Sp.GHOST, i, 9, r.x * j, y, r.z * j, u, .109f, cs[c], f * (c == 2 ? .85f : .7f)); }
+        for (int i = 0, n = g.n(30); i < n; i++) { if (g.r(i + fr * 3, 1) < .45f) continue; float x = g.rs(i + fr * 7, 2) * (.7f + di * .9f), y = g.r(i + fr * 11, 3) * 2.2f, w = .04f + .2f * g.r(i + fr, 4), h = .02f + .05f * g.r(i + fr, 5); g.bill(Sp.SOLID, r.x * x, y, r.z * x, w, h, 0, cs[(i + fr) % 3], f * .85f); }
+        for (int i = 0, n = g.n(34); i < n; i++) { float q = di * 1.3f - g.r(i, 6) * .3f; if (q <= 0) continue; float a = g.r(i, 7) * TAU, d = .25f + q * (.5f + g.r(i, 8)), s = .06f * cl(1.2f - q); g.cube(cos(a) * d, .2f + g.r(i, 9) * 1.7f + (int) (q * 6) / 6f * .8f, sin(a) * d, s, s, s, new Quaternionf(), cs[i % 3], f, true); } // Pixel lösen sich auf
+        float sc = (g.t * 1.4f) % 1; g.flat(Sp.RING, 0, .05f + sc * 2.1f, 0, 1.05f, 0, g.c1, f * .8f); g.flat(Sp.HEX, 0, .05f, 0, 1.25f, 0, g.c2, f * .8f); g.flat(Sp.HEX, 0, .06f, 0, 1.6f * out(g.seg(0, .5f)), .5f, g.c1, f * .5f);
+        for (int i = 0; i < 12; i++) g.billPart(Sp.GLYPHS, (int) (g.r(i + fr, 10) * 16), 4, r.x * (i % 2 == 0 ? 1.05f : -1.05f), .2f + i * .17f, r.z * (i % 2 == 0 ? 1.05f : -1.05f), .1f, .1f, 0, cs[i % 2], f * .8f);
+    }
+
+    private static void roses(FxCanvas g) {
+        float f = g.fade(.2f, .7f), gr = out(g.seg(0, 1.5f)); g.flat(Sp.GLOW, 0, .03f, 0, 1.8f, 0, g.c1, f * .45f);
+        for (int v = 0; v < 3; v++) { float px = 0, py = 0, pz = 0;
+            for (int i = 0; i <= 26; i++) { float q = i / 26f; if (q > gr) break; float a = q * 7.2f + v * 2.094f, d = 1.05f - q * .5f + .1f * sin(q * 14 + v), x = cos(a) * d, z = sin(a) * d, y = .05f + q * 2.5f;
+                if (i > 0) { g.beam(px, py, pz, x, y, z, .10f, mix(g.c2, 0, .35f), f); g.beam(px, py, pz, x, y, z, .055f, g.c2, f); }
+                if (i % 3 == 1) { float s = .2f * cl((gr - q) * 8); g.bill(Sp.SHARD, x + cos(a) * .11f, y + .03f, z + sin(a) * .11f, .05f, .09f, i, mix(g.c2, 0xFFFFFF, .3f), f); Quaternionf r = rot(.7f, a, i); g.plane(Sp.LOTUS, x + cos(a + 1) * .14f, y + .05f, z + sin(a + 1) * .14f, r.transform(new Vector3f(s, 0, 0)), r.transform(new Vector3f(0, s, 0)), g.c2, f); }
+                if (i % 5 == 3 || i == 26) { float s = (i == 26 ? .34f : .25f) * back(cl((gr - q) * 6 + (i == 26 ? g.seg(1.4f, 1.8f) : 0))); if (s > 0) { g.bill(Sp.GLOW, x, y, z, s * 1.7f, g.c1, f * .4f); g.bill(Sp.ROSE, x, y, z, s, s, i + v, g.c1, f); } }
+                px = x; py = y; pz = z; } }
+        float b = back(g.seg(1.5f, 2)); if (b > 0) { g.bill(Sp.GLOW, 0, 1.35f, 0, 1.1f * b, g.c1, f * .5f); g.bill(Sp.ROSE, 0, 1.35f, 0, .62f * b, .62f * b, g.t * .4f, g.c1, f); }
+        for (int i = 0, n = g.n(40); i < n; i++) { float q = (g.r(i, 1) + g.t * .33f) % 1, a = g.r(i, 2) * TAU + q * 2, d = .3f + g.r(i, 3) * 1.4f; Quaternionf r = rot(g.t * 2 + i, a, g.t + i); g.plane(Sp.PETAL, cos(a) * d, 2.9f * (1 - q), sin(a) * d, r.transform(new Vector3f(.1f, 0, 0)), r.transform(new Vector3f(0, -.1f, 0)), mix(g.c1, 0, .25f * g.r(i, 4)), f * sin(q * 3.14f) * g.seg(.6f, 1.4f)); }
+    }
+
+    private static void vampire(FxCanvas g) {
+        float f = g.fade(.4f, .7f), y = 2.1f; int blood = g.c1, bat = mix(g.c2, 0, .3f); Vector3f r = g.right;
+        g.bill(Sp.GLOW, 0, y, 0, 2.2f, blood, f * .5f); g.bill(Sp.GLOW, 0, y, 0, 1.1f, mix(blood, 0xFF9080, .3f), f); g.bill(Sp.RING, 0, y, 0, .78f, mix(blood, 0xFFFFFF, .25f), f); // Blutmond
+        for (int i = 0; i < 5; i++) { float a = i * 1.3f, d = .15f + .3f * g.r(i, 9); g.bill(Sp.GLOW, r.x * cos(a) * d, y + sin(a) * d, r.z * cos(a) * d, .2f, mix(blood, 0, .5f), f * .45f); }
+        g.flat(Sp.GLOW, 0, .03f, 0, 2 * out(g.seg(0, .6f)), 0, blood, f * .7f); g.flat(Sp.RING, 0, .05f, 0, 1.6f * out(g.seg(0, .6f)), 0, blood, f);
+        for (int i = 0, n = g.n(30); i < n; i++) { float t0 = g.r(i, 1) * .9f, q = (g.t - t0) / 2; if (q < 0 || q > 1) continue; float a = g.r(i, 2) * TAU + q * 4.5f * (i % 2 == 0 ? 1 : -1), d = .25f + out(q) * (.9f + g.r(i, 3) * 1.4f), yy = .5f + out(q) * (.6f + 2.6f * g.r(i, 4)) + sin(g.t * 6 + i) * .1f, s = .22f + .16f * g.r(i, 5), fl = .45f + .55f * Math.abs(sin(g.t * 17 + i * 2)); float x = cos(a) * d, z = sin(a) * d;
+            g.bill(Sp.BAT, x, yy, z, s * 1.12f, s * 1.2f * fl, 0, blood, f * .9f * cl(q * 8) * cl((1 - q) * 4)); g.bill(Sp.BAT, x, yy, z, s, s * fl, 0, bat, f * cl(q * 8) * cl((1 - q) * 4)); }
+        for (int i = 0, n = g.n(26); i < n; i++) { float q = (g.r(i, 6) + g.t * .7f) % 1, a = g.r(i, 7) * TAU, d = .3f + g.r(i, 8) * .9f; g.beam(Sp.PILLAR, cos(a) * d, 1.9f * (1 - q * q) + .25f, sin(a) * d, cos(a) * d, 1.9f * (1 - q * q) + .03f, sin(a) * d, .045f, blood, f * cl(q * 5)); if (q > .9f) g.flat(Sp.RING, cos(a) * d, .06f, sin(a) * d, (q - .9f) * 2.4f, 0, blood, f * (1 - q) * 10); } // Tropfen
+    }
+
+    // ------------------------------------------------------------ Kleine Pop-Effekte (kurz, etwa so groß wie ein Spieler)
+
+    private static void sPulse(FxCanvas g) {
+        for (int i = 0; i < 3; i++) { float q = g.seg(i * .12f, .6f + i * .14f); if (q > 0 && q < 1) { g.flat(Sp.SHOCK, 0, .15f + i * .75f, 0, .25f + .8f * out(q), i, g.col(i / 2f), 1 - q * q); g.flat(Sp.RING, 0, .15f + i * .75f, 0, .2f + .7f * out(q), 0, 0xFFFFFF, (1 - q) * .6f); } }
+        for (int i = 0, n = g.n(12); i < n; i++) { float a = i / (float) n * TAU, d = .2f + out(g.p) * .85f; g.dot(cos(a) * d, .9f + g.p * .5f, sin(a) * d, .07f, g.col(i % 2), 1 - g.p); }
+    }
+    private static void sSparks(FxCanvas g) {
+        float a = 1 - g.p; g.bill(Sp.GLOW, 0, 1, 0, .8f * a, g.c1, a); g.bill(Sp.SPARK, 0, 1, 0, 1.05f * a, 1.05f * a, .4f, 0xFFFFFF, a);
+        for (int i = 0, n = g.n(24); i < n; i++) { Vector3f d = dir(i, n); float o = out(g.p) * (.65f + .4f * g.r(i, 1)), o2 = Math.max(0, o - .22f * a), gy = g.p * g.p * .45f; g.beam(Sp.PILLAR, d.x * o2, 1 + d.y * o2 - gy, d.z * o2, d.x * o, 1 + d.y * o - gy, d.z * o, .05f, g.col(g.r(i, 2)), a); g.dot(d.x * o, 1 + d.y * o - gy, d.z * o, .055f, g.col(g.r(i, 2)), a); }
+    }
+    private static void sShield(FxCanvas g) {
+        float f = g.fade(.08f, .35f), k = back(g.seg(0, .28f)); g.bill(Sp.GLOW, 0, 1, 0, 1.1f * k, g.c1, f * .4f); g.bill(Sp.BUBBLE, 0, 1.03f, 0, 1.05f * k, 1.12f * k, 0, g.c1, f * .9f);
+        for (int i = 0; i < 14; i++) { Vector3f d = dir(i, 14); float w = sin(cl(g.t * 2.4f - (1 - d.y) * .5f) * 3.14f); if (w > .02f) { Vector3f u = new Vector3f(d).cross(0, 1, 0); if (u.lengthSquared() < .01f) u.set(1, 0, 0); u.normalize(.33f); Vector3f v = new Vector3f(d).cross(u).normalize(.33f); g.plane(Sp.HEX, d.x * .95f, 1 + d.y * 1.02f, d.z * .95f, u, v, g.lite(.3f), f * w); } }
+        g.bill(Sp.SHIELD, 0, 1.05f, 0, .42f * k, g.lite(.35f), f);
+        float q = g.seg(.1f, .7f); if (q > 0 && q < 1) g.flat(Sp.RING, 0, .06f, 0, 1.1f * out(q), 0, g.c1, 1 - q);
+    }
+    private static void sOrbit(FxCanvas g) {
+        float f = g.fade(.12f, .3f), rr = .8f * out(g.seg(0, .35f)) * (1 - in(g.seg(1, 1.3f)));
+        for (int o = 0; o < 3; o++) { Quaternionf q = rot(o == 0 ? .25f : o == 1 ? 1.05f : -1.05f, 0, o * .5f); int c = g.col(o / 2f); Vector3f u = q.transform(new Vector3f(rr / .84f, 0, 0)), v = q.transform(new Vector3f(0, 0, rr / .84f)); g.plane(Sp.RING, 0, 1, 0, u, v, c, f * .45f);
+            for (int i = 0; i < 9; i++) { float a = g.t * 8 + o * 2.1f - i * .13f; Vector3f p = q.transform(new Vector3f(cos(a) * rr, 0, sin(a) * rr)); if (i == 0) g.dot(p.x, 1 + p.y, p.z, .14f, c, f); else g.bill(Sp.GLOW, p.x, 1 + p.y, p.z, .1f * (1 - i / 10f), c, f * (1 - i / 9f)); } }
+        g.dot(0, 1, 0, .2f + .04f * sin(g.t * 20), g.lite(.4f), f);
+    }
+    private static void sHearts(FxCanvas g) {
+        float b = g.seg(0, .4f); if (b < 1) g.bill(Sp.HEART, 0, 1.1f, 0, .3f + .55f * out(b), g.c1, (1 - b) * .8f);
+        for (int i = 0, n = g.n(11); i < n; i++) { float t0 = g.r(i, 1) * .35f, q = (g.t - t0) / .95f; if (q < 0 || q > 1) continue; float a = i / (float) n * TAU + g.r(i, 2), d = .25f + out(q) * .5f, s = (.10f + .09f * g.r(i, 3)) * back(cl(q * 4)); g.bill(Sp.HEART, cos(a) * d + sin(q * 7 + i) * .06f, .55f + out(q) * (.7f + .8f * g.r(i, 4)), sin(a) * d, s, s, sin(g.t * 6 + i) * .3f, g.col(g.r(i, 5)), 1 - q * q * q); }
+    }
+    private static void sStars(FxCanvas g) {
+        float f = g.fade(.12f, .35f), y = 1.95f, rr = .55f * out(g.seg(0, .3f)); g.flat(Sp.RING, 0, y, 0, rr * 1.18f, 0, g.c1, f * .5f);
+        for (int i = 0; i < 6; i++) { float a = i / 6f * TAU + g.t * 5; g.bill(Sp.STAR, cos(a) * rr, y + sin(g.t * 8 + i * 2) * .05f, sin(a) * rr, .16f, .16f, sin(g.t * 6 + i) * .4f, i % 2 == 0 ? g.c1 : g.lite(.5f), f); for (int k = 1; k < 5; k++) g.bill(Sp.GLOW, cos(a - k * .12f) * rr, y, sin(a - k * .12f) * rr, .06f, g.c1, f * (1 - k / 5f)); }
+        for (int i = 0, n = g.n(12); i < n; i++) { float q = (g.r(i, 1) + g.t * .8f) % 1, a = g.r(i, 2) * TAU; g.spark(cos(a) * .55f, 1.9f - q * 1.3f, sin(a) * .55f, .09f, 0, g.c1, f * sin(q * 3.14f)); }
+    }
+    private static void sRunes(FxCanvas g) {
+        float f = g.fade(.12f, .3f), rr = 1 - .35f * out(g.seg(.4f, 1.2f)); g.flat(Sp.CIRCLE, 0, .05f, 0, .95f * out(g.seg(0, .3f)), g.t * 2, g.c1, f);
+        for (int i = 0; i < 12; i++) { float a = i / 12f * TAU + g.t * 3; g.billPart(Sp.RUNES, i, 4, cos(a) * rr * .8f, .35f + out(g.p) * 1.1f + (i % 2) * .16f, sin(a) * rr * .8f, .13f, .13f, 0, g.col(i % 3 / 2f), f); }
+        g.flat(Sp.RING, 0, .3f + out(g.p) * 1.1f, 0, rr * .8f, 0, g.c2, f * .6f);
+    }
+    private static void sSpiral(FxCanvas g) {
+        float f = g.fade(.05f, .4f), h = out(cl(g.t / .8f));
+        for (int s = 0; s < 2; s++) { float px = 0, py = 0, pz = 0; for (int i = 0; i <= 22; i++) { float q = i / 22f; if (q > h) break; float a = q * 9 + s * 3.14f + g.t * 3, d = .62f - q * .22f, x = cos(a) * d, y = .05f + q * 2, z = sin(a) * d; if (i > 0) g.laser(px, py, pz, x, y, z, .075f, s == 0 ? g.c1 : g.c2, f * (.25f + .75f * cl(1 - (h - q) * 1.2f))); px = x; py = y; pz = z; } if (h < 1) g.dot(px, py, pz, .15f, s == 0 ? g.c1 : g.c2, f); }
+        burst(g, .7f, 2, .6f, 12, .12f, .5f);
+    }
+    private static void sHex(FxCanvas g) {
+        float f = g.fade(.05f, .3f);
+        for (int row = 0; row < 4; row++) for (int i = 0; i < 7; i++) { float a = (i + (row % 2) * .5f) / 7f * TAU + .2f, w = cl(g.t * 5 - row * .35f - g.r(row * 7 + i, 1) * .5f), w2 = cl((g.t - .55f) * 4 - g.r(row * 7 + i, 2)), d = .66f + w2 * .35f; if (w <= 0 || w2 >= 1) continue; float s = .3f * back(w); g.plane(Sp.HEX, cos(a) * d, .3f + row * .47f, sin(a) * d, new Vector3f(-sin(a) * s, 0, cos(a) * s), new Vector3f(0, -s, 0), g.col(g.r(row * 7 + i, 3)), f * (1 - w2)); }
+        g.flat(Sp.HEX, 0, .05f, 0, 1 * out(g.seg(0, .4f)), g.t, g.c1, f * .7f);
+    }
+    private static void sClaw(FxCanvas g) {
+        for (int i = 0; i < 2; i++) { float q = g.seg(i * .16f, .42f + i * .2f); if (q <= 0 || q >= 1) continue; float s = .85f + .15f * out(q), a = 1 - q * q; g.bill(Sp.GLOW, 0, 1.05f, 0, .9f * (1 - q), g.c1, a * .7f); g.bill(Sp.CLAW, 0, 1.05f, 0, i == 0 ? s : -s, s, i == 0 ? 0 : .15f, g.c1, a); g.bill(Sp.CLAW, 0, 1.05f, 0, (i == 0 ? s : -s) * .97f, s * .97f, i == 0 ? 0 : .15f, 0xFFFFFF, a * (1 - q)); }
+        for (int i = 0, n = g.n(14); i < n; i++) { Vector3f d = dir(i, n); float q = g.seg(.05f, .75f), o = out(q) * .95f; g.beam(d.x * o * .75f, 1 + d.y * o * .75f, d.z * o * .75f, d.x * o, 1 + d.y * o - q * q * .3f, d.z * o, .03f, g.col(g.r(i, 1) * .6f), 1 - q); }
+    }
+    private static void sConfetti(FxCanvas g) {
+        int[] cs = {g.c1, g.c2, 0xFFE14D, 0x5CFF8A, 0xFF6B4B};
+        for (int i = 0, n = g.n(46); i < n; i++) { Vector3f d = dir(i, n); float o = out(cl(g.t / .7f)) * (.4f + .55f * g.r(i, 1)), y = 1.5f + d.y * o * .7f + .35f * out(cl(g.t * 3)) - g.t * g.t * .75f; if (y < .04f) y = .04f; Quaternionf r = rot(g.t * 9 * g.rs(i, 2) + i, g.t * 7, g.t * 6 * g.rs(i, 3)); float w = .055f; g.plane(Sp.SOLID, d.x * o, y, d.z * o, r.transform(new Vector3f(w, 0, 0)), r.transform(new Vector3f(0, w * .55f, 0)), cs[i % 5], g.fade(.02f, .35f)); }
+    }
+    private static void sHeal(FxCanvas g) {
+        float f = g.fade(.1f, .35f); g.flat(Sp.RING, 0, .05f + out(g.p) * 1.8f, 0, .75f, 0, g.c1, f * .9f); g.flat(Sp.GLOW, 0, .04f, 0, 1, 0, g.c1, f * .6f); g.pillar(0, 0, 0, .55f, 2.1f, g.c1, f * .35f);
+        for (int i = 0, n = g.n(11); i < n; i++) { float t0 = g.r(i, 1) * .45f, q = (g.t - t0) / .85f; if (q < 0 || q > 1) continue; float a = i * 2.4f, d = .3f + .4f * g.r(i, 2), s = .08f + .07f * g.r(i, 3); g.bill(Sp.PLUS, cos(a) * d, .25f + out(q) * 1.6f, sin(a) * d, s, i % 3 == 0 ? g.c2 : g.c1, sin(q * 3.14f)); }
+    }
+    private static void sClover(FxCanvas g) {
+        float f = g.fade(.1f, .35f), k = back(g.seg(0, .35f)), y = 1.05f + out(g.p) * .35f; g.bill(Sp.GLOW, 0, y, 0, .85f * k, g.c1, f * .5f);
+        for (int i = 0; i < 10; i++) { float a = i / 10f * TAU + g.t, l = .75f * k; Vector3f d = new Vector3f(g.right).mul(cos(a)).add(new Vector3f(g.up).mul(sin(a))); g.beam(Sp.PILLAR, d.x * l, y + d.y * l, d.z * l, d.x * .1f, y + d.y * .1f, d.z * .1f, .09f, g.c2, f * .45f); }
+        Vector3f v = g.front(.2f); g.bill(Sp.CLOVER, v.x, y, v.z, .46f * k, .46f * k, sin(g.t * 5) * .25f, g.c1, f);
+        for (int i = 0, n = g.n(9); i < n; i++) { float q = cl(g.t / 1.2f), a = i / (float) n * TAU, d = .35f + out(q) * .5f; g.bill(Sp.CLOVER, cos(a) * d, y - .15f + out(q) * .4f - q * q * .7f, sin(a) * d, .1f, .1f, g.t * 4 + i, g.lite(.25f), f); g.spark(cos(a + .35f) * d, y + .1f - q * .4f, sin(a + .35f) * d, .1f, 0, g.c2, f); }
+    }
+    private static void sNotes(FxCanvas g) {
+        float f = g.fade(.1f, .3f);
+        for (int l = 0; l < 3; l++) { float px = 0, py = 0, pz = 0; for (int i = 0; i <= 16; i++) { float a = i / 16f * 4.6f + g.t * 2.4f, x = cos(a) * .72f, z = sin(a) * .72f, y = .85f + l * .13f + sin(a * 2 + g.t * 3) * .12f + i * .03f; if (i > 0) g.beam(px, py, pz, x, y, z, .022f, g.col(l / 2f), f * sin(i / 16f * 3.14f)); px = x; py = y; pz = z; } } // Notenlinien
+        for (int i = 0, n = g.n(8); i < n; i++) { float q = cl((g.t - i * .05f) / 1.1f), a = i / (float) n * TAU + g.t * 2.4f, d = .72f; g.bill(Sp.NOTE, cos(a) * d, .75f + out(q) * .7f + (i % 3) * .15f, sin(a) * d, .15f, .15f, sin(g.t * 7 + i) * .3f, java.awt.Color.HSBtoRGB(i / (float) n * .5f + .25f, .55f, 1) & 0xFFFFFF, f * cl(q * 6)); }
     }
 }

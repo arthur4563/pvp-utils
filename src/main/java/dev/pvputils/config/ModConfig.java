@@ -118,7 +118,7 @@ public final class ModConfig {
     // ---------- Effekte ----------
     public boolean popFxEnabled = true;
     /** Schlüssel aus FxLibrary oder "zufall" */
-    public String popFxStyle = "magie";
+    public String popFxStyle = "puls";
     /** Eigener Effekt beim Kill (sonst derselbe wie beim Pop) */
     public boolean popFxKillOwn = true;
     public String popFxKillStyle = "seele";
@@ -126,7 +126,7 @@ public final class ModConfig {
     public int popFxColorMode = 0;
     public int popFxColor1 = 0x8B5CF6, popFxColor2 = 0x22D3EE;
     /** Größe, Tempo und Deckkraft in % */
-    public int popFxSize = 100, popFxSpeed = 100, popFxOpacity = 100;
+    public int popFxSize = 100, popFxKillSize = 100, popFxSpeed = 100, popFxOpacity = 100;
     /** Die grün-gelben Totem-Partikel von Minecraft ausblenden */
     public boolean popFxHideVanilla = false;
     /** 0 Gegner, 1 Alle, 2 Nur ich, 3 Von mir verursacht (siehe PopEvents.WHO) */
@@ -374,10 +374,11 @@ public final class ModConfig {
         totemHlDim = Math.max(0, Math.min(90, totemHlDim));
         totemHlLowCount = Math.max(1, Math.min(10, totemHlLowCount));
         invseeStackMode = Math.floorMod(invseeStackMode, 4);
-        popFxStyle = fxKey(popFxStyle, "magie");
+        popFxStyle = fxKey(popFxStyle, "puls");
         popFxKillStyle = fxKey(popFxKillStyle, "seele");
         popFxColorMode = Math.floorMod(popFxColorMode, 3);
         popFxSize = Math.max(40, Math.min(250, popFxSize));
+        popFxKillSize = Math.max(40, Math.min(250, popFxKillSize));
         popFxSpeed = Math.max(40, Math.min(250, popFxSpeed));
         popFxOpacity = Math.max(20, Math.min(100, popFxOpacity));
         popFxVolume = Math.max(0, Math.min(100, popFxVolume));
@@ -452,5 +453,7 @@ public final class ModConfig {
         if (configVersion < 5) { ringMode = 1; popFxMode = popFxDeath ? 3 : 0; configVersion = 5; }
         // Einmalig (Version 6): "Wann" -> eigene Schalter für Pop und Kill
         if (configVersion < 6) { popFxPop = popFxMode != 2; popFxKill = popFxMode >= 2; popFxPopKind = popFxMode == 1 || popFxMode == 4 ? 1 : 0; configVersion = 6; }
+        // Einmalig (Version 7): Größe für Pop und Kill getrennt
+        if (configVersion < 7) { popFxKillSize = popFxSize; configVersion = 7; }
     }
 }

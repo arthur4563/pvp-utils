@@ -64,13 +64,19 @@ public final class PopEffects {
     public static void play(ClientWorld w, Vec3d pos, String style, boolean kill) {
         ModConfig c = ModConfig.get();
         FxLibrary.Def d = FxLibrary.get(style);
-        if (d == null) d = FxLibrary.all().get(RND.nextInt(FxLibrary.all().size()));
+        if (d == null) { List<FxLibrary.Def> l = FxLibrary.pool(kill); d = l.get(RND.nextInt(l.size())); }
         pos = pos.add(0, c.popFxHeight / 10.0, 0);
         if (d.fx() == null) { bolt(w, pos.x, pos.y, pos.z); return; }
         if (ACTIVE.size() >= 12) ACTIVE.remove(0);
         ACTIVE.add(new Active(pos, d, System.currentTimeMillis(), RND.nextInt(1 << 20), kill));
         if (c.popFxSound && c.popFxVolume > 0) for (FxLibrary.Snd s : d.sounds())
             w.playSoundClient(pos.x, pos.y, pos.z, s.s(), SoundCategory.MASTER, c.popFxVolume / 100f * s.vol(), s.pitch() * (.96f + RND.nextFloat() * .08f), false);
+    }
+
+    /** Große Effekte werden bei Pops kleiner gezeigt, kleine bei Kills etwas größer. */
+    static float size(FxLibrary.Def d, boolean kill) {
+        ModConfig c = ModConfig.get(); boolean small = d.kind() == FxLibrary.Kind.SMALL;
+        return kill ? c.popFxKillSize / 100f * (small ? 1.5f : 1.2f) : c.popFxSize / 100f * (small ? 1f : .6f);
     }
 
     /** Zeit, Farben und Menge für einen Effekt einstellen und zeichnen. */
@@ -99,7 +105,7 @@ public final class PopEffects {
         Quaternionf q = cam.getRotation();
         q.transform(new Vector3f(1, 0, 0), g.right); q.transform(new Vector3f(0, 1, 0), g.up);
         for (Active a : ACTIVE) {
-            g.size = c.popFxSize / 100f * (a.kill ? 1.2f : 1f);
+            g.size = size(a.def, a.kill);
             g.ox = (float) (a.pos.x - cp.x); g.oy = (float) (a.pos.y - cp.y); g.oz = (float) (a.pos.z - cp.z);
             g.cam.set(-g.ox / g.size, -g.oy / g.size, -g.oz / g.size);
             // bei vielen Effekten gleichzeitig etwas sparen
@@ -108,13 +114,13 @@ public final class PopEffects {
     }
 
     /** Vorschau im Menü: läuft in Schleife. (cx, floor) = Boden-Mitte, scale = Pixel pro Block. */
-    public static void draw2d(DrawContext ctx, String style, float cx, float floor, float scale, float amount, int offset) {
+    public static void draw2d(DrawContext ctx, String style, float cx, float floor, float scale, float amount, int offset, boolean kill) {
         long now = System.currentTimeMillis() + offset;
-        List<FxLibrary.Def> l = FxLibrary.all();
+        List<FxLibrary.Def> l = FxLibrary.pool(kill);
         FxLibrary.Def d = FxLibrary.get(style);
         if (d == null) d = l.get(1 + (int) (now / 3200 % (l.size() - 1))); // Zufall: zeigt reihum alle
         float speed = ModConfig.get().popFxSpeed / 100f, loop = d.dur() + .35f, t = now % 3_600_000L / 1000f * speed % loop;
-        FxCanvas.Gui g = new FxCanvas.Gui(ctx, cx, floor, scale);
+        FxCanvas.Gui g = new FxCanvas.Gui(ctx, cx, floor, d.kind() == FxLibrary.Kind.SMALL ? scale * 1.35f : scale);
         if (d.fx() == null) { bolt2d(g, t); return; }
         if (t < d.dur()) run(g, d, t, 7 + offset, amount * Math.min(1.2f, ModConfig.get().popFxAmount / 100f));
     }

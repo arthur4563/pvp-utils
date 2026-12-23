@@ -33,7 +33,24 @@ public class FxGalleryScreen extends Screen {
     }
 
     private static ModConfig c() { return ModConfig.get(); }
-    private List<String> keys() { List<String> l = new ArrayList<>(); for (FxLibrary.Def d : FxLibrary.all()) l.add(d.key()); l.add(PopEffects.RANDOM); return l; }
+    /** Karten mit Platz (y ohne Scrollen, h = 0 bei Überschriften: dann ist key der Text) */
+    private record Card(String key, int x, int y, boolean head) {}
+    private List<Card> cards() {
+        List<Card> l = new ArrayList<>();
+        int y = 0, i = 0; FxLibrary.Kind k = null; boolean first = true;
+        List<FxLibrary.Def> defs = FxLibrary.sorted(kill);
+        for (int n = -1; n < defs.size(); n++) {
+            FxLibrary.Def d = n < 0 ? null : defs.get(n);
+            FxLibrary.Kind kd = d == null ? defs.get(0).kind() : d.kind();
+            if (kd != k) { if (!first && i % cols != 0) y += ch + GAP; l.add(new Card(kd == FxLibrary.Kind.SMALL ? "Klein & kurz" : kd == FxLibrary.Kind.KILL ? "Kill-Effekte" : "Groß", wx + 12, y, true)); y += 14; i = 0; k = kd; first = false; }
+            l.add(new Card(d == null ? PopEffects.RANDOM : d.key(), wx + 10 + i % cols * (cw + GAP), y, false));
+            if (++i % cols == 0) y += ch + GAP;
+        }
+        contentH = i % cols == 0 ? y : y + ch + GAP;
+        return l;
+    }
+    private int contentH;
+    private List<String> keys() { List<String> l = new ArrayList<>(); for (Card c : cards()) if (!c.head) l.add(c.key); return l; }
 
     private void choose(String key) {
         if (kill) { c().popFxKillStyle = key; c().popFxKillOwn = true; } else c().popFxStyle = key;
@@ -76,22 +93,22 @@ public class FxGalleryScreen extends Screen {
         Ui.button(ctx, textRenderer, doneX(), wy + 8, wx + ww - 10 - doneX(), 17, "Fertig", Ui.in(mx, my, doneX(), wy + 8, wx + ww - 10 - doneX(), 17), true);
 
         int top = wy + HEAD, bottom = wy + wh - FOOT;
-        List<String> l = keys();
-        int rows = (l.size() + cols - 1) / cols;
-        scroll = Math.max(0, Math.min(Math.max(0, rows * (ch + GAP) - GAP - (bottom - top)), scroll));
+        List<Card> l = cards();
+        scroll = Math.max(0, Math.min(Math.max(0, contentH - GAP - (bottom - top)), scroll));
         String cur = PopEffects.styleFor(kill);
         ctx.enableScissor(wx + 1, top, wx + ww - 1, bottom);
         for (int i = 0; i < l.size(); i++) {
-            int x = wx + 10 + i % cols * (cw + GAP), y = top + i / cols * (ch + GAP) - (int) scroll;
+            Card card = l.get(i); int x = card.x, y = top + card.y - (int) scroll;
             if (y + ch <= top || y >= bottom) continue;
-            String k = l.get(i);
+            if (card.head) { ctx.drawText(textRenderer, card.key, x, y + 2, Ui.MUTED, false); continue; }
+            String k = card.key;
             boolean on = k.equals(cur), hov = my >= top && my < bottom && Ui.in(mx, my, x, y, cw, ch);
             Ui.box(ctx, x, y, cw, ch, 0xFF171522, on ? Ui.accent() : hov ? Ui.withAlpha(Ui.accent(), 0xA0) : Ui.fieldBorder(), 9);
             int floor = y + ch - 26;
             Ui.roundHi(ctx, x + 1, floor - 8, cw - 2, y + ch - 1 - floor + 8, 8, 0xFF1F1C2E, 4 | 8);
             ctx.enableScissor(x + 2, Math.max(top, y + 2), x + cw - 2, Math.min(bottom, y + ch - 2));
             float s = (ch - 34) / 3.5f * (hov ? 1.12f : 1f);
-            PopEffects.draw2d(ctx, k, x + cw / 2f, floor, s, hov ? .7f : .3f, i * 430);
+            PopEffects.draw2d(ctx, k, x + cw / 2f, floor, s, hov ? .7f : .3f, i * 430, kill);
             ctx.disableScissor();
             Ui.roundHi(ctx, x + 1, y + ch - 17, cw - 2, 16, 8, on ? Ui.withAlpha(Ui.accent(), 0xE0) : 0xC0100E18, 4 | 8);
             String n = Setting.fit(PopEffects.name(k), cw - 14);
@@ -109,15 +126,14 @@ public class FxGalleryScreen extends Screen {
         Ui.smoothActive = c().smoothFont;
         try {
             if (Ui.in(mx, my, wx, wy, ww, HEAD)) {
-                for (int i = 0; i < 2; i++) { int[] t = tab(i); if (Ui.in(mx, my, t[0], wy + 8, t[1], 17)) kill = i == 1; }
+                for (int i = 0; i < 2; i++) { int[] t = tab(i); if (Ui.in(mx, my, t[0], wy + 8, t[1], 17) && kill != (i == 1)) { kill = i == 1; scroll = 0; } }
                 if (Ui.in(mx, my, doneX(), wy + 8, 100, 17)) close();
                 else if (client.world != null && Ui.in(mx, my, testX(), wy + 8, doneX() - 6 - testX(), 17)) { client.setScreen(null); PopEffects.preview(kill); }
                 return true;
             }
             int top = wy + HEAD;
             if (my < top || my >= wy + wh - FOOT) return true;
-            List<String> l = keys();
-            for (int i = 0; i < l.size(); i++) if (Ui.in(mx, my, wx + 10 + i % cols * (cw + GAP), top + i / cols * (ch + GAP) - (int) scroll, cw, ch)) { choose(l.get(i)); break; }
+            for (Card c : cards()) if (!c.head && Ui.in(mx, my, c.x, top + c.y - (int) scroll, cw, ch)) { choose(c.key); break; }
         } finally { Ui.smoothActive = false; }
         return true;
     }
@@ -131,11 +147,12 @@ public class FxGalleryScreen extends Screen {
         List<String> l = keys();
         int i = Math.max(0, Math.min(l.size() - 1, l.indexOf(PopEffects.styleFor(kill)) + d));
         choose(l.get(i));
-        scroll = i / cols * (ch + GAP) - (wh - HEAD - FOOT - ch) / 2.0;
+        for (Card c : cards()) if (c.key.equals(l.get(i))) scroll = c.y - (wh - HEAD - FOOT - ch) / 2.0;
         return true;
     }
 
     @Override public void close() { client.setScreen(parent); }
     @Override public boolean shouldPause() { return false; }
     public void testScroll(double v) { scroll = v; }
+    public void testKill(boolean k) { kill = k; }
 }

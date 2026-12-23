@@ -262,7 +262,8 @@ public class MainMenuScreen extends Screen {
         fx.add(new Setting.Cycle("Farben", "Original, eigene oder Regenbogen", dev.pvputils.fx.PopEffects.COLORS, () -> c().popFxColorMode, v -> c().popFxColorMode = v));
         fx.add(new Setting.ColorPick("Farbe 1", "Hauptfarbe bei „Eigene“", () -> c().popFxColor1, v -> { c().popFxColor1 = v & 0xFFFFFF; c().popFxColorMode = 1; }));
         fx.add(new Setting.ColorPick("Farbe 2", "Zweite Farbe bei „Eigene“", () -> c().popFxColor2, v -> { c().popFxColor2 = v & 0xFFFFFF; c().popFxColorMode = 1; }));
-        fx.add(new Setting.Slider("Größe", "Wie groß die Effekte sind", 40, 250, () -> c().popFxSize, v -> c().popFxSize = v, v -> v + " %"));
+        fx.add(new Setting.Slider("Größe bei Pops", "Große Effekte werden bei Pops automatisch kleiner", 40, 250, () -> c().popFxSize, v -> c().popFxSize = v, v -> v + " %"));
+        fx.add(new Setting.Slider("Größe bei Kills", "Wie groß die Kill-Effekte sind", 40, 250, () -> c().popFxKillSize, v -> c().popFxKillSize = v, v -> v + " %"));
         fx.add(new Setting.Slider("Tempo", "Wie schnell sie ablaufen", 40, 250, () -> c().popFxSpeed, v -> c().popFxSpeed = v, v -> v + " %"));
         fx.add(new Setting.Slider("Menge", "Wie viele Teilchen", 25, 300, () -> c().popFxAmount, v -> c().popFxAmount = v, v -> v + " %"));
         fx.add(new Setting.Slider("Deckkraft", "Wie kräftig sie leuchten", 20, 100, () -> c().popFxOpacity, v -> c().popFxOpacity = v, v -> v + " %"));
@@ -1041,7 +1042,7 @@ public class MainMenuScreen extends Screen {
                         String st = dev.pvputils.fx.PopEffects.styleFor(i == 1);
                         ctx.enableScissor(x + 1, by + 1, x + w - 1, by + bh - 1);
                         boolean fxOn = dev.pvputils.fx.PopEffects.on(i == 1);
-                        if (fxOn) dev.pvputils.fx.PopEffects.draw2d(ctx, st, x + w / 2f, by + bh - 14, (bh - 26) / 3.6f * Math.min(1.3f, cfg.popFxSize / 100f), .6f, i * 900);
+                        if (fxOn) dev.pvputils.fx.PopEffects.draw2d(ctx, st, x + w / 2f, by + bh - 14, (bh - 26) / 3.6f * Math.min(1.3f, (i == 1 ? cfg.popFxKillSize : cfg.popFxSize) / 100f), .6f, i * 900, i == 1);
                         ctx.disableScissor();
                         ctx.drawText(textRenderer, Setting.fit((i == 0 ? "Pop: " : "Kill: ") + (fxOn ? dev.pvputils.fx.PopEffects.name(st) : "aus"), w - 12), x + 6, by + 5, 0xFFEDEBF5, false);
                     }

@@ -113,11 +113,11 @@ public class AutoTest implements ClientModInitializer {
             case 0 -> { wait = 60; String from = System.getenv("PVPU_TEST_FROM"); if (from != null) { step = Integer.parseInt(from); mc.options.getGuiScale().setValue(2); mc.onResolutionChanged(); mc.getToastManager().clear(); } }
             // ---- nur mit PVPU_TEST_FROM=900: Galerie und jeden Effekt einzeln fotografieren
             case 900 -> { mc.setScreen(null); cmd(mc, "time set 13500"); cmd(mc, "gamerule advance_time false"); mc.player.setPitch(-6); mc.player.setYaw(0); mc.options.hudHidden = true; mc.options.getEnableVsync().setValue(false); wait = 20; }
-            case 901 -> { var d = dev.pvputils.fx.FxLibrary.all().get(fxIdx); dev.pvputils.fx.PopEffects.preview(d.key(), false); wait = d.fx() == null ? 2 : Math.round(d.dur() * 20 * .30f); }
+            case 901 -> { var d = dev.pvputils.fx.FxLibrary.all().get(fxIdx); dev.pvputils.fx.PopEffects.preview(d.key(), d.kind() == dev.pvputils.fx.FxLibrary.Kind.KILL); wait = d.fx() == null ? 2 : Math.round(d.dur() * 20 * .30f); }
             case 902 -> { shot(mc, "fx_" + dev.pvputils.fx.FxLibrary.all().get(fxIdx).key() + "_a"); wait = Math.round(dev.pvputils.fx.FxLibrary.all().get(fxIdx).dur() * 20 * .36f); }
             case 903 -> { shot(mc, "fx_" + dev.pvputils.fx.FxLibrary.all().get(fxIdx).key() + "_b"); wait = Math.round(dev.pvputils.fx.FxLibrary.all().get(fxIdx).dur() * 20 * .42f); if (++fxIdx < Math.min(envInt("PVPU_FX_TO", 999), dev.pvputils.fx.FxLibrary.all().size())) step = 901; }
             case 904 -> {  checkFxSwitches(mc); mc.options.hudHidden = false; mc.setScreen(new dev.pvputils.screen.FxGalleryScreen(null, false)); wait = 25; }
-            case 905 -> { shot(mc, "110_galerie_1"); log("FPS Galerie: " + mc.getCurrentFps()); dev.pvputils.fx.FxCanvas.quads = 0; mc.execute(() -> mc.execute(() -> log("Flächen in etwa 1 Bild: " + dev.pvputils.fx.FxCanvas.quads))); ((dev.pvputils.screen.FxGalleryScreen) mc.currentScreen).testScroll(400); wait = 25; }
+            case 905 -> { shot(mc, "110_galerie_1"); log("FPS Galerie: " + mc.getCurrentFps()); dev.pvputils.fx.FxCanvas.quads = 0; mc.execute(() -> mc.execute(() -> log("Flächen in etwa 1 Bild: " + dev.pvputils.fx.FxCanvas.quads))); ((dev.pvputils.screen.FxGalleryScreen) mc.currentScreen).testKill(true); ((dev.pvputils.screen.FxGalleryScreen) mc.currentScreen).testScroll(0); wait = 25; }
             case 906 -> { shot(mc, "111_galerie_2"); MainMenuScreen m = new MainMenuScreen(null); mc.setScreen(m); m.testSelectTab(5); m.testSelectSub(0); ModConfig.get().popFxPop = false; wait = 30; }
             case 907 -> { shot(mc, "112_menu_effekte"); log("FERTIG"); mc.scheduleStop(); }
             case 1 -> {

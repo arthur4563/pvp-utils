@@ -17,16 +17,22 @@ import org.joml.Vector3f;
 public abstract class FxCanvas {
     public static final Identifier ATLAS = Identifier.of("pvputils", "textures/fx/atlas.png");
 
+    /** Höhe vom Atlas (Breite 1024) */
+    static final float TH = 1152;
+
     /** Bild im Atlas (Platz in 128er-Feldern). */
     public enum Sp {
         CIRCLE(0, 0, 2), GALAXY(2, 0, 2), DISC(4, 0, 2), SHOCK(6, 0, 2),
         GLOW(0, 2), SPARK(1, 2), STAR(2, 2), HEART(3, 2), PETAL(4, 2), FEATHER(5, 2), SNOW(6, 2), SHARD(7, 2),
         SKULL(0, 3), SWORD(1, 3), CROWN(2, 3), FLAME(3, 3), SMOKE(4, 3), BUTTERFLY(5, 3), LOTUS(6, 3), WING(7, 3),
         BEAM(0, 4), PILLAR(1, 4), EDGE(2, 4), SOLID(3, 4), RING(4, 4), RUNES(5, 4), GLYPHS(6, 4), BUBBLE(7, 4),
-        GHOST(0, 5), RIFT(1, 5), AURORA(2, 5), GEM(3, 5), MOON(4, 5), SLASH(5, 5), BOLT(6, 5), CHAIN(7, 5);
-        final int x, y, s;
+        GHOST(0, 5), RIFT(1, 5), AURORA(2, 5), GEM(3, 5), MOON(4, 5), SLASH(5, 5), BOLT(6, 5), CHAIN(7, 5),
+        REAPER(0, 6, 2), KO(2, 6, 2, 1), SCYTHE(4, 6), TOMB(5, 6), HAND(6, 6), HAMMER(7, 6), ROCK(2, 7), CLOCK(3, 7), ROSE(4, 7), BAT(5, 7), DRAGON(6, 7), TARGET(7, 7),
+        SHIELD(0, 8), CLOVER(1, 8), NOTE(2, 8), PLUS(3, 8), HEX(4, 8), CLAW(5, 8);
+        final int x, y, w, h;
         Sp(int cx, int cy) { this(cx, cy, 1); }
-        Sp(int cx, int cy, int size) { x = cx * 128 + 1; y = cy * 128 + 1; s = size * 128 - 2; }
+        Sp(int cx, int cy, int size) { this(cx, cy, size, size); }
+        Sp(int cx, int cy, int cw, int ch) { x = cx * 128 + 1; y = cy * 128 + 1; w = cw * 128 - 2; h = ch * 128 - 2; }
     }
 
     // ---- wird pro Effekt gesetzt
@@ -84,8 +90,21 @@ public abstract class FxCanvas {
     public void part(Sp s, int i, int g, float x, float y, float z, Vector3f u, Vector3f v, int rgb, float a) {
         int c = argb(rgb, a);
         if ((c >>> 24) < 3) return;
-        int q = s.s / g;
-        emit(s.x + i % g * q, s.y + i / g % g * q, q, q, x - u.x - v.x, y - u.y - v.y, z - u.z - v.z, u.x * 2, u.y * 2, u.z * 2, v.x * 2, v.y * 2, v.z * 2, c);
+        int qw = s.w / g, qh = s.h / g;
+        emit(s.x + i % g * qw, s.y + i / g % g * qh, qw, qh, x - u.x - v.x, y - u.y - v.y, z - u.z - v.z, u.x * 2, u.y * 2, u.z * 2, v.x * 2, v.y * 2, v.z * 2, c);
+    }
+
+    /** Nur der obere Teil vom Bild (part 0..1), z.B. wenn etwas aus dem Boden kommt. */
+    public void partRows(Sp s, float part, float x, float y, float z, Vector3f u, Vector3f v, int rgb, float a) {
+        int c = argb(rgb, a), h = Math.round(s.h * part);
+        if ((c >>> 24) < 3 || h < 1) return;
+        emit(s.x, s.y, s.w, h, x - u.x - v.x, y - u.y - v.y, z - u.z - v.z, u.x * 2, u.y * 2, u.z * 2, v.x * 2, v.y * 2, v.z * 2, c);
+    }
+    /** Ein waagerechter Streifen (i von n) vom Bild, u = halbe Breite, h = halbe Höhe. */
+    public void row(Sp s, int i, int n, float x, float y, float z, Vector3f u, float h, int rgb, float a) {
+        int c = argb(rgb, a), q = s.h / n;
+        if ((c >>> 24) < 3) return;
+        emit(s.x, s.y + i * q, s.w, q, x - u.x, y - u.y + h, z - u.z, u.x * 2, u.y * 2, u.z * 2, 0, -h * 2, 0, c);
     }
 
     /** Immer zur Kamera gedreht. w, h = halbe Größe. */
@@ -102,12 +121,12 @@ public abstract class FxCanvas {
             int c = argb(rgb, a);
             if ((c >>> 24) < 3) return;
             Vector3f u = new Vector3f(right).mul(w), v = new Vector3f(up).mul(-h);
-            int half = s.s / 2; float lo = y * 1.1f / h;
+            int half = s.h / 2; float lo = y * 1.1f / h;
             if (!ortho) { // zwei Hälften werden einzeln sortiert: etwas nach hinten, damit sie sicher hinter dem Motiv liegen
                 Vector3f d = new Vector3f(cam).sub(x, y, z); if (d.lengthSquared() > .3f) { d.normalize(.05f + .17f * h); x -= d.x; y -= d.y; z -= d.z; }
             }
-            emit(s.x, s.y, s.s, half, x - u.x - v.x, y - u.y - v.y, z - u.z - v.z, u.x * 2, u.y * 2, u.z * 2, v.x, v.y, v.z, c);
-            emit(s.x, s.y + half, s.s, half, x - u.x, y - u.y, z - u.z, u.x * 2, u.y * 2, u.z * 2, v.x * lo, v.y * lo, v.z * lo, c);
+            emit(s.x, s.y, s.w, half, x - u.x - v.x, y - u.y - v.y, z - u.z - v.z, u.x * 2, u.y * 2, u.z * 2, v.x, v.y, v.z, c);
+            emit(s.x, s.y + half, s.w, half, x - u.x, y - u.y, z - u.z, u.x * 2, u.y * 2, u.z * 2, v.x * lo, v.y * lo, v.z * lo, c);
             return;
         }
         float c = cos(rot), n = sin(rot);
@@ -123,6 +142,9 @@ public abstract class FxCanvas {
     public void flat(Sp s, float x, float y, float z, float r, float rot, int rgb, float a) {
         plane(s, x, y, z, new Vector3f(cos(rot) * r, 0, sin(rot) * r), new Vector3f(-sin(rot) * r, 0, cos(rot) * r), rgb, a);
     }
+
+    /** Stück waagerecht zur Kamera hin (damit etwas sicher davor liegt). In der Vorschau 0, dort zählt die Reihenfolge. */
+    public Vector3f front(float d) { Vector3f v = new Vector3f(cam.x, 0, cam.z); return ortho || v.lengthSquared() < .2f ? new Vector3f() : v.normalize(d); }
 
     /** Leuchtlinie von a nach b (zur Kamera gedreht). */
     public void beam(float ax, float ay, float az, float bx, float by, float bz, float w, int rgb, float a) { beam(Sp.BEAM, ax, ay, az, bx, by, bz, w, rgb, a); }
@@ -169,7 +191,7 @@ public abstract class FxCanvas {
         VertexConsumer vc; MatrixStack.Entry e; float ox, oy, oz, size;
         @Override void emit(int px, int py, int pw, int ph, float x, float y, float z, float ux, float uy, float uz, float vx, float vy, float vz, int c) {
             quads++;
-            float x0 = ox + x * size, y0 = oy + y * size, z0 = oz + z * size, a = px / 1024f, b = py / 1024f, a2 = (px + pw) / 1024f, b2 = (py + ph) / 1024f;
+            float x0 = ox + x * size, y0 = oy + y * size, z0 = oz + z * size, a = px / 1024f, b = py / TH, a2 = (px + pw) / 1024f, b2 = (py + ph) / TH;
             ux *= size; uy *= size; uz *= size; vx *= size; vy *= size; vz *= size;
             // beide Seiten, damit nichts von hinten verschwindet
             v(x0, y0, z0, a, b, c); v(x0 + vx, y0 + vy, z0 + vz, a, b2, c); v(x0 + ux + vx, y0 + uy + vy, z0 + uz + vz, a2, b2, c); v(x0 + ux, y0 + uy, z0 + uz, a2, b, c);
@@ -198,7 +220,7 @@ public abstract class FxCanvas {
             var m = ctx.getMatrices();
             m.pushMatrix();
             m.mul(new Matrix3x2f(a / tw, b / tw, d / th, e / th, x0, y0));
-            ctx.drawTexture(RenderPipelines.GUI_TEXTURED, ATLAS, 0, 0, tx, ty, tw, th, rw, th, 1024, 1024, c);
+            ctx.drawTexture(RenderPipelines.GUI_TEXTURED, ATLAS, 0, 0, tx, ty, tw, th, rw, th, 1024, (int) TH, c);
             m.popMatrix();
         }
     }
