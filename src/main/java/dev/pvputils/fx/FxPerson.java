@@ -32,6 +32,8 @@ public final class FxPerson {
     /** Arme zur Seite / nach vorne, einzeln vor-zurück; Beine gegengleich, beide nach vorne, gespreizt; Kopf */
     float armS = .06f, armF, armSwing, legSwing, legF, legS, headP, headR;
     boolean lit, sink, grey;
+    /** Körperteil weglassen / nur dieses zeichnen (-1 = egal) */
+    int skip = -1, only = -1;
 
     private FxPerson(FxCanvas g) { this.g = g; yaw = g.who.yaw; }
 
@@ -82,7 +84,7 @@ public final class FxPerson {
         g.skinBegin(sink, grey);
         for (int i = 0; i < 6; i++) {
             int[] p = PARTS[i]; int b0 = Math.max(0, r0 - p[1]), b1 = Math.min(p[4], r1 - p[1]);
-            if (b1 <= b0) continue;
+            if (b1 <= b0 || i == skip || only >= 0 && i != only) continue;
             Matrix4f m = part(i);
             box(m, i, 0, p[3], b0, b1, 0, p[5], false);
             if (i < 2 || !g.ortho) box(m, i, 0, p[3], b0, b1, 0, p[5], true);
@@ -140,7 +142,7 @@ public final class FxPerson {
     static boolean after(String key) { return switch (key) { case "sensenmann", "zeitstopp", "totenkopf", "vampir", "hologramm", "matrix", "ketten", "blasen", "kroenung", "energie", "galaxie", "lotus", "rosen" -> true; default -> false; }; }
 
     /** Vorschau: Effekt liegt teils hinter, teils vor der Figur. */
-    static boolean split(String key) { return switch (key) { case "hai", "kraken", "guillotine", "kanone", "schatten", "medusa", "hoellentor", "totemfail" -> true; default -> false; }; }
+    static boolean split(String key) { return switch (key) { case "hai", "kraken", "guillotine", "kanone", "schatten", "medusa", "hoellentor", "totemfail", "treibsand", "zug", "ballon", "schachmatt" -> true; default -> false; }; }
 
     static void draw(FxCanvas g, String key) {
         FxPerson p = new FxPerson(g); float t = g.t, shake = sin(t * 55) * .018f;
@@ -232,6 +234,19 @@ public final class FxPerson {
                 float q = g.seg(1.4f, 2.5f), fear = g.seg(.3f, .7f), pull = out(g.seg(1.2f, 1.5f)); if (t > 2.68f) break; p.yaw = g.yawToCam(); p.at(FxLibrary.gatePos(g)); p.x += shake * fear; p.piv = 0; p.pitch = .32f * pull + sin(t * 16) * .06f * pull; p.armS = .1f + .5f * fear * (1 - pull) + 1.25f * pull; p.armSwing = sin(t * 19) * .25f * pull; p.legSwing = sin(t * 15) * .55f * pull; p.headR = sin(t * 11) * .2f * fear; p.tint = mix(0xFFFFFF, mix(g.c1, 0x40100A, .35f), in(q)); p.draw(); }
             case "totemfail" -> { // freut sich, das Totem zerbricht, er kippt um
                 float T = t - 1.2f, joy = out(g.seg(.3f, .5f)) * (1 - out(g.seg(1.22f, 1.4f))), fall = in(g.seg(1.7f, 2.05f)); p.yaw = g.yawToCam(); p.armS = .06f + 2.5f * joy + .9f * fall; p.y = joy * .18f * Math.abs(sin(t * 11)); p.headP = -.35f * joy - .5f * g.seg(1.2f, 1.35f) * (1 - fall); p.white = T > 0 ? cl(1 - T * 4) * .8f : t < .35f ? .5f * sin(t * 9) : 0; p.piv = 0; p.pitch = -fall * PI / 2; p.y += fall * .12f; p.legS = .2f * fall; p.x += T > 0 && fall <= 0 ? shake : 0; p.at(g.near(.5f * fall)); p.dissolve(g.seg(2.35f, 2.95f), false); }
+            case "treibsand" -> { // zappelt, versinkt, am Ende winkt nur noch die Hand
+                float ps = g.personScale, up = g.seg(1.45f, 1.75f), w = g.seg(.35f, .7f) * (1 - up); p.yaw = g.yawToCam() + .25f * sin(t * 7) * w; p.sink = true; p.y = -FxLibrary.sandDepth(g); p.x += sin(t * 13) * .03f * w; p.roll = sin(t * 9) * .09f * w; p.headP = -.45f * g.seg(1.2f, 1.7f); p.headR = sin(t * 11) * .15f * w;
+                p.armS = .1f + 1.25f * w + .15f * up; p.armF = up * PI / 2 + .5f * w; p.armSwing = up * PI / 2 + sin(t * 17) * .8f * w; p.legSwing = sin(t * 14) * .5f * w; p.skip = up >= 1 ? 2 : -1; if (t < 2.5f) p.draw(); if (up < 1) break;
+                p.skip = -1; p.only = 2; p.y += .78f * ps * out(g.seg(1.85f, 2.35f)) - .95f * ps * in(g.seg(2.8f, 3.15f)); p.roll = 0; p.armS = .12f + sin(t * 14) * .38f * g.seg(1.9f, 2.2f); p.sx = p.sz = 1 + .3f * g.seg(1.9f, 2.3f); if (t < 3.15f) p.draw(); }
+            case "zug" -> { // sieht den Zug kommen, klebt vorne dran und fährt mit durchs Portal
+                float X = FxLibrary.trainFront(t), fear = g.seg(.35f, .6f); Vector3f r = FxLibrary.rh(g); if (X < -.15f) { p.yaw = g.yawToCam() - 1.15f * out(g.seg(.3f, .5f)); p.headP = -.1f * fear; p.armS = .06f + .3f * fear; p.armF = 1.25f * out(g.seg(.75f, .95f)); p.x += shake * fear; p.legSwing = sin(t * 24) * .4f * g.seg(.85f, .95f); p.draw(); break; }
+                float hit = cl((X + .15f) / .5f), gone = cl((X - FxLibrary.RAIL + .75f) / .7f); if (gone >= 1) break; p.yaw = g.yawToCam() - 1.15f * (1 - hit); p.at(new Vector3f(r).mul(X + .2f).add(g.near(.28f))); p.y = .42f * out(hit); p.white = cl(1 - (t - 1.38f) * 6) * .8f; p.roll = .28f * hit; p.flail(30, 1); p.armS = 1.5f; p.legF = -.2f; p.sx = (1 - .35f * hit) * (1 - gone * .9f); p.sy = p.sz = 1 - gone * .6f; p.draw(); }
+            case "ballon" -> { // wird aufgepumpt, saust herum und platzt
+                float I = FxLibrary.puff(t), T = t - FxLibrary.POP, fly = g.seg(FxLibrary.LET_GO, 2.3f), fz = fly > 0 && fly < 1 ? 1 : 0, sw = g.seg(2.3f, FxLibrary.POP); p.yaw = g.yawToCam(); p.at(FxLibrary.balloonPos(g, t)); p.sx = p.sz = 1 + .72f * I; p.sy = 1 + .14f * I; p.armS = .06f + 1.35f * Math.min(1, I); p.legS = .5f * Math.min(1, I); p.headP = -.15f * I;
+                p.armSwing = sin(t * 22) * .5f * (.35f + fz) * cl(I * 3); p.legSwing = sin(t * 19) * .3f * cl(I * 3); p.roll = fly * TAU * 4 + sin(t * 45) * .06f * sw; p.pitch = sin(fly * TAU * 3) * .5f; p.tint = mix(0xFFFFFF, mix(g.c1, 0xFFFFFF, .25f), .5f * sw); p.white = T > 0 ? cl(1 - T * 6) : 0; p.explode(T, 1.25f, 2.6f, .75f); }
+            case "schachmatt" -> { // wird zum König aus Elfenbein, die Dame schmeißt ihn um
+                float s = g.seg(.45f, 1), ph = FxLibrary.kingTilt(g), ps = g.personScale; p.yaw = g.yawToCam(); p.piv = 0; Vector3f v = FxLibrary.king(g, 0, FxLibrary.KB * ps * back(g.seg(.4f, .65f)), ph); p.at(v); p.roll = ph; p.armS = .06f + .25f * g.seg(.2f, .4f) * (1 - s); p.headR = sin(t * 14) * .15f * g.seg(.2f, .4f) * (1 - s); int k = Math.round(s * 32);
+                if (k < 32) p.rows(k, 32); p.grey = true; p.tint = mix(g.c1, 0xFFFFFF, .15f); p.white = t > 1 ? cl(1 - (t - 1) * 5) * .7f : 0; if (t > 2.75f) p.dissolve(g.seg(2.75f, 3.3f), false); else if (k > 0) p.rows(0, k); }
             // ---- große Effekte
             case "blitz" -> { float q = g.seg(0, .7f); p.armS = q < 1 ? 1.3f : .3f; p.legS = q < 1 ? .3f : 0; p.x += shake * 2 * (1 - q); boolean fl = q < 1 && (int) (t * 22) % 2 == 0; p.white = fl ? 1 : 0; p.lit = fl; p.tint = fl ? 0xFFFFFF : mix(0x8090B0, 0x1D1D22, q); p.crumble(t - .85f, .9f); }
             case "magie" -> { float q = out(g.seg(.2f, 1.5f)); p.y = q * 1.05f; p.yaw += in(g.seg(0, 2.4f)) * 14; p.armS = .1f + q * 1.45f; p.headP = -.35f * q; p.tint = mix(0xFFFFFF, g.c1, .65f * g.seg(1, 2.3f)); p.lit = t > 1.4f; p.white = cl((t - 2) * 2); p.dissolve(g.seg(2.25f, 2.9f), false); }

@@ -18,7 +18,7 @@ public abstract class FxCanvas {
     public static final Identifier ATLAS = Identifier.of("pvputils", "textures/fx/atlas.png");
 
     /** Höhe vom Atlas (Breite 1024) */
-    static final float TH = 1664;
+    static final float TH = 2176;
 
     /** Bild im Atlas (Platz in 128er-Feldern). */
     public enum Sp {
@@ -30,7 +30,8 @@ public abstract class FxCanvas {
         REAPER(0, 6, 2), KO(2, 6, 2, 1), SCYTHE(4, 6), TOMB(5, 6), HAND(6, 6), HAMMER(7, 6), ROCK(2, 7), CLOCK(3, 7), ROSE(4, 7), BAT(5, 7), DRAGON(6, 7), TARGET(7, 7),
         SHIELD(0, 8), CLOVER(1, 8), NOTE(2, 8), PLUS(3, 8), HEX(4, 8), CLAW(5, 8),
         SHARK(0, 9, 2), JAW(2, 9, 2), KRAKEN(4, 9, 2), MEDUSA(6, 9, 2), GATE(0, 11, 2), CANNON(2, 11, 2, 1), FAIL(4, 11, 2, 1), FIN(6, 11), BLADE(7, 11),
-        WHEEL(2, 12), BALL(3, 12), SNAKE(4, 12), DOOR(5, 12), TOTEM_L(6, 12), TOTEM_R(7, 12);
+        WHEEL(2, 12), BALL(3, 12), SNAKE(4, 12), DOOR(5, 12), TOTEM_L(6, 12), TOTEM_R(7, 12),
+        LOCO(0, 13, 3, 2), WAGON(3, 13, 2, 2), SAND(5, 13, 2), QUEEN(7, 13, 1, 2), KNIGHT(0, 15, 1, 2), BOARD(1, 15, 2), MATE(3, 15, 4, 1), KING_BASE(7, 15), KING_CROWN(3, 16), CROSSING(4, 16);
         final int x, y, w, h;
         Sp(int cx, int cy) { this(cx, cy, 1); }
         Sp(int cx, int cy, int size) { this(cx, cy, size, size); }
@@ -124,6 +125,14 @@ public abstract class FxCanvas {
         int c = argb(rgb, a), q = s.h / n;
         if ((c >>> 24) < 3) return;
         emit(s.x, s.y + i * q, s.w, q, x - u.x, y - u.y + h, z - u.z, u.x * 2, u.y * 2, u.z * 2, 0, -h * 2, 0, c);
+    }
+
+    /** Senkrechter Ausschnitt f0..f1 (von links) vom Bild; Mitte und Achsen gelten für das ganze Bild. */
+    public void cols(Sp s, float f0, float f1, float x, float y, float z, Vector3f u, Vector3f v, int rgb, float a) {
+        int c = argb(rgb, a), p0 = Math.round(s.w * cl(f0)), p1 = Math.round(s.w * cl(f1));
+        if ((c >>> 24) < 3 || p1 <= p0) return;
+        float o = 2f * p0 / s.w - 1, w = 2f * (p1 - p0) / s.w;
+        emit(s.x + p0, s.y, p1 - p0, s.h, x + u.x * o - v.x, y + u.y * o - v.y, z + u.z * o - v.z, u.x * w, u.y * w, u.z * w, v.x * 2, v.y * 2, v.z * 2, c);
     }
 
     /** Immer zur Kamera gedreht. w, h = halbe Größe. */

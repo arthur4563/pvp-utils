@@ -5,7 +5,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 S = 4                       # vierfach groß zeichnen, dann verkleinern (weiche Kanten)
-A = Image.new("RGBA", (1024, 1664), (255, 255, 255, 0))
+A = Image.new("RGBA", (1024, 2176), (255, 255, 255, 0))
 random.seed(7)
 
 
@@ -383,6 +383,94 @@ zig = [(.5 + (.06 if i % 2 else -.05), i / 8) for i in range(9)]
 for col, side in ((6, 0), (7, 1)):
     mk = Image.new("L", im.size, 0); ImageDraw.Draw(mk).polygon(P(zig + ([(-.1, 1), (-.1, 0)] if side == 0 else [(1.1, 1), (1.1, 0)]), n), fill=255)
     a_ = np.asarray(Image.fromarray(np.minimum(np.asarray(im), np.asarray(mk))).resize((n, n), Image.LANCZOS)); put(col, 12, Image.fromarray(np.dstack([np.asarray(rgb.resize((n, n), Image.LANCZOS)), a_]).astype("uint8"), "RGBA"))
+
+# ---- Zug, Treibsand, Schach
+def wide(cw, ch): im = Image.new("L", (cw * 128 * S, ch * 128 * S), 0); return im, ImageDraw.Draw(im)
+def px(*v): return [k * S for k in v]
+def pp(pts): return [(x * S, y * S) for x, y in pts]
+def fin2(im, sh, glow=3, power=.4):
+    """Wie finish, aber für beliebig breite Bilder."""
+    w, h = im.size[0] // S, im.size[1] // S
+    m = np.asarray(im.resize((w, h), Image.LANCZOS), float) / 255; g = np.asarray(im.filter(ImageFilter.GaussianBlur(glow * S)).resize((w, h), Image.LANCZOS), float) / 255
+    a = np.maximum(m, np.clip(g * 1.6, 0, 1) * power * (1 - m)); l = np.where(m > .02, np.asarray(sh.resize((w, h), Image.LANCZOS), float), 255)
+    return Image.fromarray(np.dstack([l, l, l, a * 255]).round().astype("uint8"), "RGBA")
+def tubeh(q, x0, y0, x1, y1, lo=60, hi=255):
+    """Liegendes Rohr mit Glanz."""
+    for i in range(int(y0), int(y1)): v = (i - y0) / (y1 - y0); q.rectangle(px(x0, i, x1, i + 1), fill=int(lo + (hi - lo) * math.exp(-((v - .28) / .20) ** 2) + 30 * math.exp(-((v - .9) / .10) ** 2)))
+def tubev(q, x0, y0, x1, y1, lo=70, hi=250):
+    for i in range(int(x0), int(x1)): v = (i - x0) / (x1 - x0); q.rectangle(px(i, y0, i + 1, y1), fill=int(lo + (hi - lo) * math.exp(-((v - .32) / .22) ** 2)))
+
+im, d = wide(3, 2)   # Lok (fährt nach rechts), 384 x 256, Räder kommen einzeln dazu
+cab = [(14, 56), (112, 56), (112, 178), (14, 178)]; roof = [(4, 44), (122, 44), (126, 58), (0, 58)]; frame = (10, 176, 340, 200); catcher = [(330, 176), (352, 176), (380, 246), (322, 246)]
+chim = [(272, 84), (276, 40), (264, 14), (318, 14), (306, 40), (310, 84)]
+for q_ in (cab, roof, catcher, chim): d.polygon(pp(q_), fill=255)
+d.rectangle(px(*frame), fill=255); d.rectangle(px(100, 82, 334, 176), fill=255); d.ellipse(px(318, 82, 352, 176), fill=255); d.ellipse(px(186, 56, 228, 104), fill=255); d.ellipse(px(140, 62, 170, 100), fill=255); d.rectangle(px(148, 48, 162, 80), fill=255); d.rounded_rectangle(px(326, 92, 366, 128), 5 * S, fill=255)
+sh = Image.new("L", im.size, 120); q = ImageDraw.Draw(sh)
+q.ellipse(px(140, 62, 170, 100), fill=200); q.rectangle(px(148, 48, 162, 80), fill=235); q.ellipse(px(186, 56, 228, 104), fill=190); q.ellipse(px(194, 60, 210, 80), fill=250)
+tubev(q, 264, 10, 318, 86); q.rectangle(px(262, 12, 320, 22), fill=70); tubeh(q, 98, 82, 336, 176); q.ellipse(px(316, 82, 352, 176), fill=70); q.ellipse(px(322, 92, 346, 166), fill=120); q.ellipse(px(329, 118, 339, 140), fill=225)
+for x0 in (128, 178, 236, 316): q.rectangle(px(x0, 82, x0 + 5, 176), fill=235); q.rectangle(px(x0 + 5, 82, x0 + 7, 176), fill=45)
+q.polygon(pp(cab), fill=165); q.polygon(pp(roof), fill=80); q.rectangle(px(0, 54, 126, 58), fill=215); q.rounded_rectangle(px(28, 72, 60, 118), 5 * S, fill=255, outline=50, width=3 * S); q.rounded_rectangle(px(68, 72, 100, 118), 5 * S, fill=255, outline=50, width=3 * S)
+for x0, y0 in ((28, 128), (68, 128)): q.rectangle(px(x0, y0, x0 + 32, y0 + 38), outline=95, width=2 * S)
+q.rectangle(px(*frame), fill=70); q.rectangle(px(10, 178, 340, 183), fill=225); q.polygon(pp(catcher), fill=110)
+for k in range(5): q.line(pp([(334 + k * 4.4, 178), (326 + k * 12.5, 246)]), fill=235, width=3 * S)
+q.line(pp([(322, 244), (380, 244)]), fill=235, width=4 * S); q.rounded_rectangle(px(326, 92, 366, 128), 5 * S, fill=80); q.ellipse(px(344, 95, 364, 125), fill=255)
+A.paste(fin2(im, sh), (0, 13 * 128))
+
+im, d = wide(2, 2)   # Waggon, 256 x 256
+d.rounded_rectangle(px(8, 52, 248, 188), 8 * S, fill=255); d.rounded_rectangle(px(2, 40, 254, 62), 10 * S, fill=255); d.rectangle(px(8, 184, 248, 202), fill=255); d.rectangle(px(0, 186, 256, 194), fill=255)
+sh = Image.new("L", im.size, 160); q = ImageDraw.Draw(sh); q.rectangle(px(0, 52, 256, 130), fill=175); q.rectangle(px(0, 134, 256, 188), fill=125); q.rectangle(px(0, 130, 256, 135), fill=245); q.rounded_rectangle(px(2, 40, 254, 62), 10 * S, fill=75); q.rectangle(px(6, 57, 250, 61), fill=215); q.rectangle(px(0, 184, 256, 204), fill=65)
+for k in range(5): q.rounded_rectangle(px(20 + k * 45, 74, 54 + k * 45, 120), 5 * S, fill=255, outline=50, width=3 * S)
+for k in range(12): q.line(pp([(18 + k * 20, 138), (18 + k * 20, 182)]), fill=95, width=S)
+A.paste(fin2(im, sh), (3 * 128, 13 * 128))
+
+x, y = field(256); r = np.hypot(x, y); w = np.arctan2(y, x); nz = np.random.default_rng(5).random((256, 256)); nz2 = np.asarray(Image.fromarray((nz * 255).astype("uint8")).filter(ImageFilter.GaussianBlur(1.2)), float) / 255   # Treibsand
+A.paste(arr(np.clip((.95 + .025 * np.sin(w * 7) + .02 * np.sin(w * 11 + 1) - r) * 12, 0, 1), (.72 + .20 * np.sin(r * 34 - w * 2) * np.clip(r * 2.5, 0, 1)) * (.55 + .45 * np.clip(r / .45, 0, 1)) + (nz2 - .5) * .75), (5 * 128, 13 * 128))
+
+def turned(prof, top, extra=None, eyes=None):
+    """Gedrechselte Schachfigur 128 x 256 aus halbem Profil (Halbbreite, y)."""
+    im, d = wide(1, 2); pr = prof; pts = [(64 + a, b) for a, b in pr] + [(64 - a, b) for a, b in pr[::-1]]; d.polygon(pp(pts), fill=255); top(d, 255)
+    sh = Image.new("L", im.size, 150); q = ImageDraw.Draw(sh); ys = [b for _, b in pr]
+    for i in range(int(min(ys)), int(max(ys))):
+        hw = np.interp(i, ys, [a for a, _ in pr])
+        for k in range(32): v = k / 32; q.rectangle(px(64 - hw + v * 2 * hw, i, 64 - hw + (v + .04) * 2 * hw, i + 1), fill=int(95 + 160 * math.exp(-((v - .3) / .2) ** 2) + 35 * math.exp(-((v - .95) / .08) ** 2)))
+    for a, b in pr:
+        if (a, b) in RINGS: q.rectangle(px(64 - a, b - 1, 64 + a, b + 1), fill=70)
+    if extra: extra(q)
+    return fin2(im, sh)
+foot = [(20, 176), (26, 190), (34, 202), (44, 208), (46, 216), (40, 220), (52, 226), (56, 236), (56, 250)]; RINGS = {(44, 208), (40, 220), (56, 236)}
+def qtop(d, v):
+    d.polygon(pp([(28, 34), (40, 60), (46, 34), (56, 58), (64, 26), (72, 58), (82, 34), (88, 60), (100, 34), (90, 84), (38, 84)]), fill=v)
+    for cx_, cy_ in ((28, 32), (46, 32), (82, 32), (100, 32)): d.ellipse(px(cx_ - 5, cy_ - 5, cx_ + 5, cy_ + 5), fill=v)
+    d.ellipse(px(55, 10, 73, 28), fill=v)
+def qx(q): qtop(q, 190); q.polygon(pp([(64, 26), (72, 58), (82, 34), (88, 60), (100, 34), (90, 84), (64, 84)]), fill=130); q.rectangle(px(38, 78, 90, 84), fill=240); q.ellipse(px(57, 12, 66, 21), fill=255)
+RINGS |= {(34, 92), (28, 104)}
+A.paste(turned([(26, 84), (34, 92), (24, 98), (28, 104), (17, 112), (14, 135)] + foot, qtop, qx), (7 * 128, 13 * 128))   # Dame
+hrs = sm([(42, 178), (46, 150), (60, 126), (56, 118), (36, 128), (24, 122), (18, 108), (30, 90), (42, 66), (50, 44), (54, 26), (64, 40), (84, 52), (100, 84), (102, 120), (92, 152), (86, 178)])
+def ktop(d, v): d.polygon(pp(hrs), fill=v)
+def kx(q):
+    ktop(q, 165); q.polygon(pp(sm([(70, 48), (92, 74), (96, 116), (88, 150), (84, 178), (70, 178), (80, 140), (84, 106), (78, 74)])), fill=110)
+    for k in range(6): q.line(pp([(74 + k * 4, 56 + k * 17), (92 + k * 1.5, 62 + k * 18)]), fill=225, width=2 * S)
+    q.ellipse(px(47, 66, 58, 77), fill=20); q.ellipse(px(49, 67, 53, 71), fill=255); q.ellipse(px(23, 106, 28, 111), fill=30); q.line(pp([(20, 114), (34, 116)]), fill=40, width=2 * S); q.line(pp([(46, 56), (32, 90), (24, 104)]), fill=240, width=3 * S)
+A.paste(turned([(22, 176)] + foot[1:], ktop, kx), (0, 15 * 128))   # Springer
+
+n = 256; im, d = canvas(n); d.rounded_rectangle([3 * S, 3 * S, 253 * S, 253 * S], 6 * S, fill=255); sh, q = shade(im, 70); q.rectangle(px(9, 9, 247, 247), outline=200, width=2 * S)   # Schachbrett
+for i in range(64): x0, y0 = 16 + i % 8 * 28, 16 + i // 8 * 28; q.rectangle(px(x0, y0, x0 + 28, y0 + 28), fill=245 if (i + i // 8) % 2 else 95)
+A.paste(fin2(im, sh, 1, .1), (128, 15 * 128))
+im, d = wide(4, 1); f = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 61 * S); d.text((256 * S, 64 * S), "SCHACHMATT", 255, font=f, anchor="mm", stroke_width=2 * S); A.paste(fin2(im, Image.new("L", im.size, 255), 4, .8), (3 * 128, 15 * 128))   # Schrift
+im, d = canvas(128); bs = [(.30, .02), (.36, .14), (.38, .30), (.34, .40), (.42, .52), (.46, .66), (.49, .72), (.49, .97)]; d.polygon(P(mir([(.5 + a, b) for a, b in bs]), 128), fill=255); sh, q = shade(im, 150)   # Sockel für den König
+for i in range(32): v = i / 32; q.rectangle(box(128, v, 0, v + .04, 1), fill=int(95 + 160 * math.exp(-((v - .3) / .2) ** 2)))
+for yy_ in (.10, .33, .48, .70): q.rectangle(box(128, 0, yy_, 1, yy_ + .025), fill=70); q.rectangle(box(128, 0, yy_ + .025, 1, yy_ + .05), fill=250)
+put(7, 15, finish(im, 128, glow=2, power=.3, shade=sh))
+im, d = canvas(128); kc = mir([(.5, .40), (.60, .42), (.78, .40), (.88, .50), (.82, .74), (.72, .97)]); d.polygon(P(kc, 128), fill=255); d.rectangle(box(128, .45, .02, .55, .45), fill=255); d.rectangle(box(128, .35, .12, .65, .22), fill=255); sh, q = shade(im, 170)   # Königskrone
+for i in range(32): v = i / 32; q.rectangle(box(128, v, .38, v + .04, 1), fill=int(95 + 160 * math.exp(-((v - .3) / .2) ** 2)))
+q.rectangle(box(128, .45, .02, .49, .45), fill=250); q.rectangle(box(128, .35, .12, .65, .15), fill=250); q.rectangle(box(128, 0, .82, 1, .86), fill=70); q.rectangle(box(128, 0, .86, 1, .90), fill=250); put(3, 16, finish(im, 128, glow=2, power=.3, shade=sh))
+im, d = canvas(128); sh, q = shade(im, 225)   # Bahnübergang
+for e_, v in ((d, 255), (q, 120)): e_.rectangle(box(128, .47, .05, .53, 1), fill=v)
+for a, b in (((.14, .06), (.86, .42)), ((.14, .42), (.86, .06))):
+    d.line(P([a, b], 128), fill=255, width=13 * S); q.line(P([a, b], 128), fill=60, width=13 * S); q.line(P([a, b], 128), fill=255, width=9 * S)
+d.rectangle(box(128, .20, .53, .80, .72), fill=255); q.rectangle(box(128, .20, .53, .80, .72), fill=55)
+for e in (-1, 1): q.ellipse(ell(128, .5 + e * .17, .625, .075, .075), fill=120)
+put(4, 16, finish(im, 128, glow=2, power=.3, shade=sh))
 
 out = __file__.rsplit("/", 2)[0] + "/src/main/resources/assets/pvputils/textures/fx/atlas.png"
 A.save(out, optimize=True); open(out + ".mcmeta", "w").write('{"texture":{"blur":true}}')
