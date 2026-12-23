@@ -5,7 +5,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 S = 4                       # vierfach groß zeichnen, dann verkleinern (weiche Kanten)
-A = Image.new("RGBA", (1024, 1152), (255, 255, 255, 0))
+A = Image.new("RGBA", (1024, 1664), (255, 255, 255, 0))
 random.seed(7)
 
 
@@ -278,6 +278,111 @@ hx = np.maximum(np.abs(x), np.abs(x) * .5 + np.abs(y) * .866); put(4, 8, arr(np.
 im, d = canvas(128)                                                               # Kratzer
 for i in range(3): k = (i - 1) * .24; d.polygon(P(sm([(.62 + k, .06), (.55 + k, .36), (.44 + k, .66), (.34 + k, .95), (.38 + k, .62), (.48 + k, .32)]), 128), fill=255)
 put(5, 8, finish(im, 128, glow=5, power=1))
+
+# ---------------------------------------------------------------- Reihe 9 bis 12: Hai, Krake, Medusa, Höllentor, Kanone, Fallbeil, Totem
+def mir(pts): return pts + [(1 - a, b) for a, b in pts[::-1]]
+def shade(im, v): i = Image.new("L", im.size, v); return i, ImageDraw.Draw(i)
+def box(n, *v): return [q * n * S for q in v]
+def ell(n, x, y, rx, ry): return box(n, x - rx, y - ry, x + rx, y + ry)
+def soft(i, r): i = i.filter(ImageFilter.GaussianBlur(r * S)); return i, ImageDraw.Draw(i)
+def teeth(q, a0, a1, cnt, rx, ry, ln, v):
+    """Zähne entlang einer Ellipse um (.5, .52), Spitze nach innen."""
+    for i in range(cnt):
+        a, b = (a0 + (a1 - a0) * (i + k) / cnt for k in (0, 1)); m = (a + b) / 2
+        e = lambda w, f: (.5 + math.cos(w) * rx * f, .52 + math.sin(w) * ry * f)
+        q.polygon(P([e(a, 1), e(b, 1), e(m, 1 - ln)], n), fill=v)
+
+n = 256; bd = mir([(.5, .015), (.57, .035), (.66, .11), (.75, .24), (.82, .42), (.85, .62), (.85, 1)][::-1])   # Hai: Kopf mit Rachen (von vorn, schaut nach oben)
+im, d = canvas(n); d.polygon(P(bd, n), fill=255); sh, q = shade(im, 150); q.polygon(P([(.5 + (a - .5) * .62, b) for a, b in bd], n), fill=205); sh, q = soft(sh, 9)
+q.ellipse(ell(n, .5, .52, .30, .27), fill=120); q.ellipse(ell(n, .5, .52, .275, .245), fill=70); q.ellipse(ell(n, .5, .55, .20, .17), fill=14)
+teeth(q, math.radians(192), math.radians(348), 11, .285, .255, .34, 255); teeth(q, math.radians(200), math.radians(340), 8, .235, .205, .26, 190)
+for e in (-1, 1):
+    q.ellipse(ell(n, .5 + e * .215, .225, .030, .030), fill=10); q.ellipse(ell(n, .5 + e * .222, .215, .010, .010), fill=255); q.ellipse(ell(n, .5 + e * .06, .10, .014, .008), fill=60)
+    for k in range(4): q.line(P([(.5 + e * (.335 - k * .008), .80 + k * .045), (.5 + e * (.24 - k * .008), .82 + k * .045)], n), fill=95, width=3 * S)
+put(0, 9, finish(im, n, glow=3, power=.35, shade=sh))
+im, d = canvas(n); jaw = [(.5 + math.cos(a / 30 * math.pi) * .27, .52 + math.sin(a / 30 * math.pi) * .245) for a in range(31)]   # Hai: Unterkiefer (kommt vor das Opfer)
+d.polygon(P([(.79, .50), (.835, .60), (.86, .74), (.86, 1), (.14, 1), (.14, .74), (.165, .60), (.21, .50)] + jaw[::-1], n), fill=255); sh, q = shade(im, 165); q.polygon(P([(.74, .6), (.72, 1), (.28, 1), (.26, .6)], n), fill=245); sh, q = soft(sh, 10)
+q.line(P(jaw, n), fill=105, width=7 * S); teeth(d, math.radians(10), math.radians(170), 11, .275, .25, .34, 255); teeth(q, math.radians(10), math.radians(170), 11, .285, .26, .36, 255)
+for e in (-1, 1):
+    for k in range(2): q.line(P([(.5 + e * (.335 - k * .008), .80 + k * .045), (.5 + e * (.24 - k * .008), .82 + k * .045)], n), fill=95, width=3 * S)
+put(2, 9, finish(im, n, glow=3, power=.35, shade=sh))
+
+kr = sm(mir([(.86, 1.0), (.82, .90), (.74, .76), (.72, .64), (.78, .54), (.84, .38), (.80, .22), (.71, .10), (.60, .035)]))   # Krake (Kopf)
+im, d = canvas(n); d.polygon(P(kr, n), fill=255); sh, q = shade(im, 125); q.ellipse(ell(n, .47, .30, .26, .25), fill=215); q.ellipse(ell(n, .5, .72, .20, .14), fill=175); sh, q = soft(sh, 13); q0 = random.Random(4)
+for i in range(26): a, rr = q0.random() * 6.28, q0.random() ** .5 * .27; w = .010 + q0.random() * .020; q.ellipse(ell(n, .5 + math.cos(a) * rr, .29 + math.sin(a) * rr * .85, w, w * .8), fill=105)
+sh, q = soft(sh, .8)
+for e in (-1, 1):
+    q.ellipse(ell(n, .5 + e * .15, .655, .098, .085), fill=60); q.ellipse(ell(n, .5 + e * .15, .66, .078, .066), fill=255); q.rounded_rectangle(ell(n, .5 + e * .14, .66, .046, .020), radius=5 * S, fill=8)
+    q.polygon(P([(.5 + e * .04, .640), (.5 + e * .27, .545), (.5 + e * .26, .585), (.5 + e * .05, .668)], n), fill=85)
+for k in range(5): xx = .30 + k * .10; q.line(P([(.5 + (xx - .5) * .6, .82), (xx, 1)], n), fill=85, width=4 * S)
+put(4, 9, finish(im, n, glow=4, power=.5, shade=sh))
+
+im, d = canvas(n); fc = sm([(.5, .20), (.64, .24), (.71, .38), (.70, .55), (.64, .70), (.56, .80), (.5, .825), (.44, .80), (.36, .70), (.30, .55), (.29, .38), (.36, .24)])   # Medusa (Gesicht)
+d.ellipse(ell(n, .5, .40, .30, .28), fill=255); d.polygon(P([(.42, .7), (.58, .7), (.60, .97), (.40, .97)], n), fill=255); d.polygon(P(fc, n), fill=255)
+sh, q = shade(im, 95); q0 = random.Random(9)
+for i in range(120): a, rr = q0.random() * 6.28, .16 + q0.random() * .13; q.arc(ell(n, .5 + math.cos(a) * rr, .40 + math.sin(a) * rr, .022, .022), 180, 360, fill=135, width=2 * S)
+q.polygon(P([(.42, .7), (.58, .7), (.60, .97), (.40, .97)], n), fill=140); q.polygon(P(fc, n), fill=225); q.polygon(P([(.70, .40), (.70, .55), (.64, .70), (.56, .80), (.60, .60), (.64, .42)], n), fill=175); q.polygon(P([(.30, .40), (.30, .55), (.36, .70), (.44, .80), (.40, .60), (.36, .42)], n), fill=175); sh, q = soft(sh, 2.2)
+for e in (-1, 1):
+    q.polygon(P([(.5 + e * .035, .475), (.5 + e * .10, .415), (.5 + e * .185, .405), (.5 + e * .165, .475), (.5 + e * .10, .51)], n), fill=35); q.polygon(P([(.5 + e * .055, .472), (.5 + e * .10, .435), (.5 + e * .165, .425), (.5 + e * .150, .468), (.5 + e * .10, .492)], n), fill=255)
+    q.line(P([(.5 + e * .095, .43), (.5 + e * .10, .495)], n), fill=5, width=3 * S); q.line(P([(.5 + e * .03, .435), (.5 + e * .10, .378), (.5 + e * .19, .372)], n), fill=70, width=4 * S)
+    q.line(P([(.5 + e * .022, .58), (.5 + e * .034, .61), (.5 + e * .010, .618)], n), fill=110, width=2 * S)
+q.polygon(P(sm([(.41, .685), (.5, .670), (.59, .685), (.5, .755)]), n), fill=30)
+for e in (-1, 1): q.polygon(P([(.5 + e * .035, .677), (.5 + e * .062, .680), (.5 + e * .048, .728)], n), fill=255)
+put(6, 9, finish(im, n, glow=4, power=.5, shade=sh))
+
+arc = lambda r, r2, k=24: [(.5 + math.cos(math.pi * i / k) * r, .47 - math.sin(math.pi * i / k) * r2) for i in range(k + 1)]   # Höllentor
+im, d = canvas(n); d.polygon(P([(.97, 1), (.97, .47)] + arc(.45, .37)[1:-1] + [(.03, .47), (.03, 1)], n), fill=255)
+for i in range(7): a = math.pi * (i + 1) / 8; cx, cy = .5 + math.cos(a) * .43, .47 - math.sin(a) * .35; d.polygon(P([(cx + math.sin(a) * .035, cy + math.cos(a) * .035), (cx + math.cos(a) * .10, cy - math.sin(a) * .10), (cx - math.sin(a) * .035, cy - math.cos(a) * .035)], n), fill=255)
+d.rectangle(box(n, .01, .93, .27, 1), fill=255); d.rectangle(box(n, .73, .93, .99, 1), fill=255); sh, q = shade(im, 120); q0 = random.Random(2)
+for i in range(12):
+    a, b = math.pi * i / 12, math.pi * (i + 1) / 12; q.polygon(P([(.5 + math.cos(w) * r, .47 - math.sin(w) * r * .84) for w, r in ((a, .26), (a, .47), (b, .47), (b, .26))], n), fill=int(90 + q0.random() * 75), outline=35)
+for x0 in (.03, .76):
+    for k in range(7): q.rectangle(box(n, x0, .47 + k * .076, x0 + .21, .47 + k * .076 + .072), fill=int(90 + q0.random() * 75), outline=35, width=2 * S)
+opn = [(.76, 1.01), (.76, .47)] + arc(.26, .25)[1:-1] + [(.24, .47), (.24, 1.01)]; d.polygon(P(opn, n), fill=0); q.line(P(opn, n), fill=215, width=3 * S)
+put(0, 11, finish(im, n, glow=2, power=.3, shade=sh))
+lf = [(1, 1), (0, 1), (0, .32)] + [(1 - math.cos(a / 14 * math.pi / 2), .32 - .31 * math.sin(a / 14 * math.pi / 2)) for a in range(15)]; im, d = canvas(128); d.polygon(P(lf, 128), fill=255); sh, q = shade(im, 120)   # Torflügel
+for k in range(5): q.rectangle(box(128, k * .2, 0, k * .2 + .185, 1), fill=(130, 105, 145, 115, 135)[k])
+for yy_ in (.40, .66, .90):
+    q.rectangle(box(128, 0, yy_ - .035, 1, yy_ + .035), fill=60)
+    for k in range(5): q.ellipse(ell(128, .1 + k * .2, yy_, .022, .022), fill=210)
+q.ellipse(ell(128, .84, .56, .07, .07), outline=230, width=3 * S); a_ = np.asarray(im.resize((128, 128), Image.LANCZOS), float) / 255; put(5, 12, arr(a_, np.asarray(sh.resize((128, 128), Image.LANCZOS), float) / 255))
+
+im, d = canvas(n); bar = [(.10, .355), (.78, .385), (.78, .355), (.955, .345), (.955, .655), (.78, .645), (.78, .615), (.10, .645)]   # Kanone (Rohr zeigt nach rechts)
+d.polygon(P(bar, n), fill=255); d.ellipse(ell(n, .135, .5, .115, .146), fill=255); d.ellipse(ell(n, .025, .5, .022, .035), fill=255); sh, q = shade(im, 90)
+for i in range(60): v_ = i / 60; q.rectangle(box(n, 0, .34 + v_ * .32, 1, .34 + v_ * .32 + .008), fill=int(70 + 185 * math.exp(-((v_ - .27) / .16) ** 2) + 40 * math.exp(-((v_ - .85) / .10) ** 2)))
+for x0, w in ((.23, .03), (.52, .025), (.775, .03)): q.rectangle(box(n, x0, .3, x0 + w, .7), fill=50); q.rectangle(box(n, x0, .41, x0 + w, .45), fill=230)
+q.ellipse(ell(n, .945, .5, .022, .14), fill=12); put(2, 11, finish(im, n, glow=3, power=.4, shade=sh).crop((0, 64, 256, 192)))
+im, d = canvas(128); c = 64 * S; d.ellipse(ell(128, .5, .5, .46, .46), fill=255); d.ellipse(ell(128, .5, .5, .35, .35), fill=0); sh, q = shade(im, 190); q.ellipse(ell(128, .5, .5, .46, .46), fill=110); q.ellipse(ell(128, .5, .5, .425, .425), fill=200)   # Rad
+for i in range(8): a = i * math.pi / 4; [e_.line(P([(.5, .5), (.5 + math.cos(a) * .37, .5 + math.sin(a) * .37)], 128), fill=v, width=8 * S) for e_, v in ((d, 255), (q, 170))]
+d.ellipse(ell(128, .5, .5, .12, .12), fill=255); q.ellipse(ell(128, .5, .5, .12, .12), fill=100); q.ellipse(ell(128, .5, .5, .06, .06), fill=230); put(2, 12, finish(im, 128, glow=2, power=.4, shade=sh))
+x, y = field(128); r = np.hypot(x, y); put(3, 12, arr(np.clip((.97 - r) * 22, 0, 1), .40 + .60 * np.clip(1 - np.hypot(x + .32, y + .38) / 1.35, 0, 1) ** 1.1 + .25 * np.exp(-(np.hypot(x + .36, y + .42) / .20) ** 2)))   # Kugel (Tentakel, Schlangen)
+im, d = canvas(128); hd = sm([(.02, .36), (.24, .30), (.46, .18), (.70, .26), (.90, .44), (.93, .54), (.80, .60), (.62, .62), (.82, .70), (.74, .78), (.46, .80), (.24, .70), (.02, .64)]); d.polygon(P(hd, 128), fill=255)   # Schlangenkopf (nach rechts)
+d.line(P([(.72, .66), (.90, .66), (.985, .60)], 128), fill=255, width=2 * S); d.line(P([(.90, .66), (.985, .72)], 128), fill=255, width=2 * S); sh, q = shade(im, 200); q.polygon(P([(0, .56), (.62, .62), (.82, .70), (.74, .80), (0, .82)], 128), fill=145); q.polygon(P([(.60, .60), (.86, .60), (.80, .68), (.58, .64)], 128), fill=25)
+for xx in (.70, .80): q.polygon(P([(xx, .59), (xx + .045, .59), (xx + .02, .685)], 128), fill=255); d.polygon(P([(xx, .59), (xx + .045, .59), (xx + .02, .685)], 128), fill=255)
+q.ellipse(ell(128, .60, .37, .065, .055), fill=255); q.ellipse(ell(128, .615, .37, .016, .05), fill=0); put(4, 12, finish(im, 128, glow=3, power=.4, shade=sh))
+im, d = canvas(128); fn = sm([(.10, 1.0), (.22, .62), (.42, .28), (.72, .05), (.80, .07), (.72, .34), (.76, .66), (.90, 1.0)]); d.polygon(P(fn + [(.9, 1), (.1, 1)], 128), fill=255); sh, q = shade(im, 200); q.polygon(P([(.45, 1), (.5, .5), (.78, .05), (.95, 1)], 128), fill=140); put(6, 11, finish(im, 128, glow=2, power=.3, shade=soft(sh, 3)[0]))   # Flosse
+im, d = canvas(128); d.polygon(P([(.06, .10), (.94, .10), (.94, .62), (.06, .93)], 128), fill=255); sh, q = shade(im, 190); q.polygon(P([(.3, .1), (.55, .1), (.30, .9), (.06, .9)], 128), fill=230); q.rectangle(box(128, 0, 0, 1, .27), fill=85)   # Fallbeil
+q.polygon(P([(.94, .52), (.94, .64), (.06, .95), (.06, .81)], 128), fill=255)
+for k in range(4): q.ellipse(ell(128, .17 + k * .22, .185, .028, .028), fill=210)
+put(7, 11, finish(im, 128, glow=3, power=.5, shade=sh))
+
+W, H = 256, 128; im = Image.new("L", (W * S, H * S), 0); d = ImageDraw.Draw(im)   # FAIL (Stempel)
+f = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 74 * S); d.text((W * S // 2, H * S // 2), "FAIL", 255, font=f, anchor="mm", stroke_width=2 * S); d.rounded_rectangle([12 * S, 14 * S, 244 * S, 114 * S], radius=12 * S, outline=255, width=6 * S)
+m = np.asarray(im.resize((W, H), Image.LANCZOS), float) / 255; g = np.asarray(im.filter(ImageFilter.GaussianBlur(4 * S)).resize((W, H), Image.LANCZOS), float) / 255
+A.paste(Image.fromarray((np.dstack([np.ones((H, W))] * 3 + [np.clip(np.maximum(m, g * .8 * (1 - m)), 0, 1)]) * 255).round().astype("uint8"), "RGBA"), (4 * 128, 11 * 128))
+
+n = 128; im, d = canvas(n); rgb = Image.new("RGB", im.size, (232, 176, 48)); q = ImageDraw.Draw(rgb)   # Totem (eigene Zeichnung, farbig)
+body = mir([(.60, .97), (.66, .80), (.68, .60), (.84, .62), (.97, .50), (.95, .38), (.80, .42), (.70, .40), (.76, .30), (.74, .12), (.62, .04)]); d.polygon(P(body, n), fill=255)
+q.polygon(P([(.5, 0), (1, 0), (1, 1), (.5, 1)], n), fill=(205, 143, 34)); q.polygon(P([(.27, .10), (.40, .05), (.60, .05), (.73, .10), (.73, .16), (.27, .16)], n), fill=(255, 224, 120))
+q.polygon(P(mir([(.62, .97), (.66, .80), (.68, .60), (.60, .55)]), n), fill=(196, 128, 28)); q.polygon(P(mir([(.60, .60), (.57, .80), (.53, .93)]), n), fill=(72, 200, 104)); q.polygon(P(mir([(.55, .63), (.53, .78), (.51, .86)]), n), fill=(168, 255, 180))
+for e in (-1, 1):
+    q.rectangle(ell(n, .5 + e * .115, .245, .068, .050), fill=(94, 56, 14)); q.rectangle(ell(n, .5 + e * .115, .245, .050, .034), fill=(64, 224, 112)); q.rectangle(ell(n, .5 + e * .125, .235, .018, .014), fill=(235, 255, 235))
+    for k in range(3): q.line(P([(.5 + e * (.74 + k * .07), .41 - k * .005), (.5 + e * (.72 + k * .07), .61 - k * .03)] if False else [(.5 + e * (.24 + k * .07), .41), (.5 + e * (.22 + k * .07), .61)], n), fill=(150, 96, 20), width=2 * S)
+q.polygon(P([(.47, .27), (.53, .27), (.55, .345), (.45, .345)], n), fill=(255, 224, 120)); q.rectangle(box(n, .40, .365, .60, .385), fill=(94, 56, 14)); q.line(P(body + body[:1], n), fill=(120, 74, 14), width=3 * S)
+zig = [(.5 + (.06 if i % 2 else -.05), i / 8) for i in range(9)]
+for col, side in ((6, 0), (7, 1)):
+    mk = Image.new("L", im.size, 0); ImageDraw.Draw(mk).polygon(P(zig + ([(-.1, 1), (-.1, 0)] if side == 0 else [(1.1, 1), (1.1, 0)]), n), fill=255)
+    a_ = np.asarray(Image.fromarray(np.minimum(np.asarray(im), np.asarray(mk))).resize((n, n), Image.LANCZOS)); put(col, 12, Image.fromarray(np.dstack([np.asarray(rgb.resize((n, n), Image.LANCZOS)), a_]).astype("uint8"), "RGBA"))
 
 out = __file__.rsplit("/", 2)[0] + "/src/main/resources/assets/pvputils/textures/fx/atlas.png"
 A.save(out, optimize=True); open(out + ".mcmeta", "w").write('{"texture":{"blur":true}}')

@@ -32,7 +32,10 @@ public final class PopEffects {
     public static final String RANDOM = "zufall";
     public static final String[] POP_KINDS = {"Alle Pops", "Nur Mace-Pops"};
     public static final String[] COLORS = {"Original", "Eigene", "Regenbogen"};
-    private record Active(Vec3d pos, FxLibrary.Def def, long start, int seed, boolean kill, FxPerson.Who who) {}
+    private record Active(Vec3d pos, FxLibrary.Def def, long start, int seed, boolean kill, FxPerson.Who who, float yaw) {}
+    /** Geräusche, die erst mitten im Effekt kommen */
+    private record Later(long when, Vec3d pos, FxLibrary.Snd snd) {}
+    private static final List<Later> LATER = new ArrayList<>();
     /** Tote Spieler, deren Körper gerade der Effekt zeigt */
     private record Hidden(Entity e, Vec3d pos, long since) {}
     private static final List<Hidden> HIDDEN = new ArrayList<>();
@@ -102,10 +105,17 @@ public final class PopEffects {
         pos = pos.add(0, c.popFxHeight / 10.0, 0);
         if (d.fx() == null) { bolt(w, pos.x, pos.y, pos.z); if (who == null) return; }
         if (ACTIVE.size() >= 12) ACTIVE.remove(0);
-        ACTIVE.add(new Active(pos, d, System.currentTimeMillis(), RND.nextInt(1 << 20), kill, who));
-        if (c.popFxSound && c.popFxVolume > 0) for (FxLibrary.Snd s : d.sounds())
-            w.playSoundClient(pos.x, pos.y, pos.z, s.s(), SoundCategory.MASTER, c.popFxVolume / 100f * s.vol(), s.pitch() * (.96f + RND.nextFloat() * .08f), false);
+        ACTIVE.add(new Active(pos, d, System.currentTimeMillis(), RND.nextInt(1 << 20), kill, who, yawFrom(pos)));
+        for (FxLibrary.Snd s : d.sounds()) if (s.at() <= 0) sound(w, pos, s); else LATER.add(new Later(System.currentTimeMillis() + (long) (s.at() * 1000 / (c.popFxSpeed / 100f)), pos, s));
     }
+
+    private static void sound(ClientWorld w, Vec3d pos, FxLibrary.Snd s) {
+        ModConfig c = ModConfig.get();
+        if (c.popFxSound && c.popFxVolume > 0) w.playSoundClient(pos.x, pos.y, pos.z, s.s(), SoundCategory.MASTER, c.popFxVolume / 100f * s.vol(), s.pitch() * (.96f + RND.nextFloat() * .08f), false);
+    }
+
+    /** Richtung vom Effekt zum Spieler. */
+    private static float yawFrom(Vec3d pos) { var p = MinecraftClient.getInstance().player; return p == null ? 0 : (float) Math.atan2(p.getX() - pos.x, p.getZ() - pos.z); }
 
     /** Große Effekte werden bei Pops kleiner gezeigt, kleine bei Kills etwas größer. */
     static float size(FxLibrary.Def d, boolean kill) {
@@ -120,6 +130,7 @@ public final class PopEffects {
         g.c1 = d.c1(); g.c2 = d.c2();
         if (c.popFxColorMode == 1) { g.c1 = c.popFxColor1; g.c2 = c.popFxColor2; }
         else if (c.popFxColorMode == 2) { float h = t * .35f + seed % 100 / 100f; g.c1 = java.awt.Color.HSBtoRGB(h % 1, .72f, 1) & 0xFFFFFF; g.c2 = java.awt.Color.HSBtoRGB((h + .3f) % 1, .72f, 1) & 0xFFFFFF; }
+        if (g.who != null && g.ortho && FxPerson.split(d.key())) { g.half = 0; d.fx().draw(g); g.half = -1; FxPerson.draw(g, d.key()); g.half = 1; d.fx().draw(g); g.half = -1; return; }
         boolean p = g.who != null, after = p && g.ortho && FxPerson.after(d.key());
         if (p && !after) FxPerson.draw(g, d.key());
         if (d.fx() != null) d.fx().draw(g);
@@ -151,7 +162,7 @@ public final class PopEffects {
             g.who = a.who;
             g.size = size(a.def, a.kill);
             g.ox = (float) (a.pos.x - cp.x); g.oy = (float) (a.pos.y - cp.y); g.oz = (float) (a.pos.z - cp.z);
-            g.personScale = 1 / g.size;
+            g.personScale = 1 / g.size; g.yaw0 = a.yaw;
             g.cam.set(-g.ox / g.size, -g.oy / g.size, -g.oz / g.size);
             // bei vielen Effekten gleichzeitig etwas sparen
             run(g, a.def, testAt >= 0 ? testAt * a.def.dur() : (now - a.start) / 1000f * speed, a.seed, c.popFxAmount / 100f * (ACTIVE.size() > 5 ? .6f : 1f));
@@ -192,6 +203,8 @@ public final class PopEffects {
     }
 
     public static void tick(MinecraftClient mc) {
+        if (mc.world == null) LATER.clear();
+        else if (!LATER.isEmpty()) { long now = System.currentTimeMillis(); LATER.removeIf(l -> { if (now < l.when) return false; sound(mc.world, l.pos, l.snd); return true; }); }
         if (mc.world == null) { ACTIVE.clear(); HIDDEN.clear(); }
         else if (!HIDDEN.isEmpty()) { long now = System.currentTimeMillis(); HIDDEN.removeIf(h -> now - h.since > 3000); }
         for (int i = BOLTS.size() - 1; i >= 0; i--) {

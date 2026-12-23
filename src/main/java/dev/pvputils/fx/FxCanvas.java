@@ -18,7 +18,7 @@ public abstract class FxCanvas {
     public static final Identifier ATLAS = Identifier.of("pvputils", "textures/fx/atlas.png");
 
     /** Höhe vom Atlas (Breite 1024) */
-    static final float TH = 1152;
+    static final float TH = 1664;
 
     /** Bild im Atlas (Platz in 128er-Feldern). */
     public enum Sp {
@@ -28,7 +28,9 @@ public abstract class FxCanvas {
         BEAM(0, 4), PILLAR(1, 4), EDGE(2, 4), SOLID(3, 4), RING(4, 4), RUNES(5, 4), GLYPHS(6, 4), BUBBLE(7, 4),
         GHOST(0, 5), RIFT(1, 5), AURORA(2, 5), GEM(3, 5), MOON(4, 5), SLASH(5, 5), BOLT(6, 5), CHAIN(7, 5),
         REAPER(0, 6, 2), KO(2, 6, 2, 1), SCYTHE(4, 6), TOMB(5, 6), HAND(6, 6), HAMMER(7, 6), ROCK(2, 7), CLOCK(3, 7), ROSE(4, 7), BAT(5, 7), DRAGON(6, 7), TARGET(7, 7),
-        SHIELD(0, 8), CLOVER(1, 8), NOTE(2, 8), PLUS(3, 8), HEX(4, 8), CLAW(5, 8);
+        SHIELD(0, 8), CLOVER(1, 8), NOTE(2, 8), PLUS(3, 8), HEX(4, 8), CLAW(5, 8),
+        SHARK(0, 9, 2), JAW(2, 9, 2), KRAKEN(4, 9, 2), MEDUSA(6, 9, 2), GATE(0, 11, 2), CANNON(2, 11, 2, 1), FAIL(4, 11, 2, 1), FIN(6, 11), BLADE(7, 11),
+        WHEEL(2, 12), BALL(3, 12), SNAKE(4, 12), DOOR(5, 12), TOTEM_L(6, 12), TOTEM_R(7, 12);
         final int x, y, w, h;
         Sp(int cx, int cy) { this(cx, cy, 1); }
         Sp(int cx, int cy, int size) { this(cx, cy, size, size); }
@@ -47,11 +49,17 @@ public abstract class FxCanvas {
     /** Gezeichnete Flächen (nur zum Messen) */
     public static int quads;
     private float lx, ly, lz; private int stack;
+    /** Nur in der Vorschau: 0 = zeichnet gerade alles hinter der Figur, 1 = alles davor, -1 = alles (in der Welt regelt das die Tiefe) */
+    int half = -1;
+    boolean rear() { return half != 1; }
+    boolean fore() { return half != 0; }
 
     abstract void emit(int px, int py, int pw, int ph, float ox, float oy, float oz, float ux, float uy, float uz, float vx, float vy, float vz, int argb);
 
     /** Der Besiegte (nur bei Kills), Größe seiner Figur im Effekt. */
     FxPerson.Who who; float personScale = 1;
+    /** Feste Ausrichtung zum Betrachter beim Start (dreht sich nicht mit) */
+    float yaw0 = .25f;
     /** Fläche der Figur mit Skin-Ausschnitt (Pixel im 64x64-Skin). */
     abstract void emitSkin(Vector3f o, Vector3f u, Vector3f v, Vector3f n, int tx, int ty, int tw, int th, int argb, float white, boolean lit);
     void skinBegin(boolean sink, boolean grey) {}

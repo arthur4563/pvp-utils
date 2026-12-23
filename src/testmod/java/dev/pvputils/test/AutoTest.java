@@ -37,7 +37,8 @@ public class AutoTest implements ClientModInitializer {
     private int step = 0, wait = 0, worldTicks = 0, fxIdx = envInt("PVPU_FX_FROM", 0);
     private static int envInt(String k, int d) { String v = System.getenv(k); return v == null ? d : Integer.parseInt(v); }
     /** Momente, in denen jeder Effekt fotografiert wird (0..1) */
-    private static final float[] FX_AT = {.1f, .25f, .4f, .55f, .7f, .85f};
+    private static final float[] FX_AT = frames(envInt("PVPU_FX_N", 0));
+    private static float[] frames(int n) { if (n < 1) return new float[]{.1f, .25f, .4f, .55f, .7f, .85f}; float[] f = new float[n]; for (int i = 0; i < n; i++) f[i] = (i + .7f) / (n + .4f); return f; }
     private int fxShot, fxFrame;
     private net.minecraft.client.network.OtherClientPlayerEntity victim;
     private boolean started;
@@ -118,6 +119,7 @@ public class AutoTest implements ClientModInitializer {
             // ---- nur mit PVPU_TEST_FROM=900: Galerie und jeden Effekt einzeln fotografieren
             case 900 -> { mc.setScreen(null); cmd(mc, "time set 13500"); cmd(mc, "gamerule advance_time false"); mc.player.setPitch(-6); mc.player.setYaw(0); mc.options.hudHidden = true; mc.options.getEnableVsync().setValue(false); wait = 20; }
             case 901 -> { var d = dev.pvputils.fx.FxLibrary.all().get(fxIdx); dev.pvputils.fx.PopEffects.clear(); fxShot = 0; dev.pvputils.fx.PopEffects.testAt = FX_AT[0]; fxFrame = dev.pvputils.fx.PopEffects.frames;
+                if (System.getenv("PVPU_FX_ALONE") != null) ModConfig.get().popFxPerson = false;
                 dev.pvputils.fx.PopEffects.preview(d.key(), d.kind() != dev.pvputils.fx.FxLibrary.Kind.SMALL || System.getenv("PVPU_FX_KILL") != null); wait = 2; }
             case 902 -> { if (dev.pvputils.fx.PopEffects.frames - fxFrame < 2) { step = 902; wait = 1; return; } fxFrame = dev.pvputils.fx.PopEffects.frames; shot(mc, "fx_" + dev.pvputils.fx.FxLibrary.all().get(fxIdx).key() + "_" + fxShot); if (++fxShot < FX_AT.length) { dev.pvputils.fx.PopEffects.testAt = FX_AT[fxShot]; step = 902; } wait = 1; }
             case 903 -> { dev.pvputils.fx.PopEffects.testAt = -1; dev.pvputils.fx.PopEffects.clear(); if (++fxIdx < Math.min(envInt("PVPU_FX_TO", 999), dev.pvputils.fx.FxLibrary.all().size())) step = 901; }
@@ -133,7 +135,7 @@ public class AutoTest implements ClientModInitializer {
                 log("Kill mit Skin vom Gegner: " + (ok && hid && alive ? "OK " : "FEHLER ") + ok + hid + alive + " " + dev.pvputils.fx.PopEffects.lastSkin());
                 dev.pvputils.fx.PopEffects.testAt = -1; dev.pvputils.fx.PopEffects.clear(); mc.world.removeEntity(victim.getId(), net.minecraft.entity.Entity.RemovalReason.DISCARDED); wait = 5; }
             case 907 -> {  checkFxSwitches(mc); mc.options.hudHidden = false; mc.setScreen(new dev.pvputils.screen.FxGalleryScreen(null, false)); wait = 25; }
-            case 908 -> { shot(mc, "110_galerie_1"); log("FPS Galerie: " + mc.getCurrentFps()); dev.pvputils.fx.FxCanvas.quads = 0; mc.execute(() -> mc.execute(() -> log("Flächen in etwa 1 Bild: " + dev.pvputils.fx.FxCanvas.quads))); ((dev.pvputils.screen.FxGalleryScreen) mc.currentScreen).testKill(true); ((dev.pvputils.screen.FxGalleryScreen) mc.currentScreen).testScroll(0); wait = 25; }
+            case 908 -> { shot(mc, "110_galerie_1"); log("FPS Galerie: " + mc.getCurrentFps()); dev.pvputils.fx.FxCanvas.quads = 0; mc.execute(() -> mc.execute(() -> log("Flächen in etwa 1 Bild: " + dev.pvputils.fx.FxCanvas.quads))); ((dev.pvputils.screen.FxGalleryScreen) mc.currentScreen).testKill(true); ((dev.pvputils.screen.FxGalleryScreen) mc.currentScreen).testScroll(envInt("PVPU_SCROLL", 0)); wait = 25; }
             case 909 -> { shot(mc, "111_galerie_2"); MainMenuScreen m = new MainMenuScreen(null); mc.setScreen(m); m.testSelectTab(5); m.testSelectSub(0); ModConfig.get().popFxPop = false; wait = 30; }
             case 910 -> { shot(mc, "112_menu_effekte"); log("FERTIG"); mc.scheduleStop(); }
             case 1 -> {
