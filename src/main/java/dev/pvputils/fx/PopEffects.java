@@ -22,6 +22,7 @@ import java.util.Random;
 /** Pop- und Kill-Effekte: spielt die eigenen Effekte aus FxLibrary in der Welt ab (nur bei dir sichtbar). */
 public final class PopEffects {
     public static final String RANDOM = "zufall";
+    public static final String[] POP_KINDS = {"Alle Pops", "Nur Mace-Pops"};
     public static final String[] COLORS = {"Original", "Eigene", "Regenbogen"};
     private record Active(Vec3d pos, FxLibrary.Def def, long start, int seed, boolean kill) {}
     private static final List<Active> ACTIVE = new ArrayList<>();
@@ -37,12 +38,17 @@ public final class PopEffects {
     /** Welcher Effekt läuft bei einem Pop bzw. Kill? */
     public static String styleFor(boolean kill) { ModConfig c = ModConfig.get(); return kill && c.popFxKillOwn ? c.popFxKillStyle : c.popFxStyle; }
 
+    /** Ist der Effekt für Pops bzw. Kills eingeschaltet? */
+    public static boolean on(boolean kill) { ModConfig c = ModConfig.get(); return c.popFxEnabled && (kill ? c.popFxKill : c.popFxPop); }
+    /** Laufende Effekte (für Tests) */
+    public static int active() { return ACTIVE.size(); }
+
     /** Von PopEvents: ein Pop oder Tod ist passiert. */
     public static void fire(Vec3d pos, boolean self, boolean byMe, boolean death, boolean mace) {
         ModConfig c = ModConfig.get();
         MinecraftClient mc = MinecraftClient.getInstance();
-        if (!c.popFxEnabled || mc.world == null) return;
-        if (!PopEvents.whoOk(c.popFxWho, self, byMe) || !PopEvents.modeOk(c.popFxMode, death, mace)) return;
+        if (!on(death) || mc.world == null || !PopEvents.whoOk(c.popFxWho, self, byMe)) return;
+        if (!death && c.popFxPopKind == 1 && !mace) return;
         play(mc.world, pos, styleFor(death), death);
     }
 

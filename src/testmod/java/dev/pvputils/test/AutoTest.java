@@ -85,6 +85,29 @@ public class AutoTest implements ClientModInitializer {
         return s;
     }
 
+    /** Pop und Kill einzeln an/aus: zählt, ob wirklich ein Effekt startet. */
+    private void checkFxSwitches(MinecraftClient mc) {
+        ModConfig c = ModConfig.get();
+        boolean p = c.popFxPop, k = c.popFxKill, en = c.popFxEnabled; int kind = c.popFxPopKind; String st = c.popFxStyle;
+        c.popFxEnabled = true; c.popFxStyle = "magie"; StringBuilder b = new StringBuilder(); boolean ok = true;
+        // {Pop an, Kill an, nur Mace, Ereignis ist Kill, durch Mace, erwartet}
+        int[][] t = {{1,1,0,0,0,1},{1,1,0,1,0,1},{0,1,0,0,0,0},{0,1,0,0,1,0},{0,1,0,1,0,1},{1,0,0,0,0,1},{1,0,0,1,0,0},{0,0,0,0,0,0},{0,0,0,1,0,0},{1,1,1,0,0,0},{1,1,1,0,1,1},{1,1,1,1,0,1}};
+        for (int[] x : t) {
+            c.popFxPop = x[0] == 1; c.popFxKill = x[1] == 1; c.popFxPopKind = x[2];
+            int n = dev.pvputils.fx.PopEffects.active();
+            if (n >= 11) { ok = false; b.append("voll "); }
+            dev.pvputils.fx.PopEffects.fire(mc.player.getEntityPos().add(0, 0, 6), false, true, x[3] == 1, x[4] == 1);
+            int d = dev.pvputils.fx.PopEffects.active() - n; ok &= d == x[5]; b.append(d);
+        }
+        c.popFxPop = p; c.popFxKill = k; c.popFxPopKind = kind; c.popFxEnabled = en; c.popFxStyle = st;
+        // Schalter überlebt Neustart, auch nach "alles zurücksetzen"
+        String before = ModConfig.exportJson();
+        ModConfig.reset(); ModConfig.get().popFxPop = false; ModConfig.save(); ModConfig.load();
+        log("Pop aus nach Zurücksetzen + Neustart: " + (!ModConfig.get().popFxPop && ModConfig.get().popFxKill ? "OK" : "FEHLER"));
+        ModConfig.importJson(before);
+        log("Schalter Pop/Kill: " + (ok ? "OK " : "FEHLER ") + b);
+    }
+
     private void run(MinecraftClient mc) {
         switch (step++) {
             case 0 -> { wait = 60; String from = System.getenv("PVPU_TEST_FROM"); if (from != null) { step = Integer.parseInt(from); mc.options.getGuiScale().setValue(2); mc.onResolutionChanged(); mc.getToastManager().clear(); } }
@@ -93,9 +116,9 @@ public class AutoTest implements ClientModInitializer {
             case 901 -> { var d = dev.pvputils.fx.FxLibrary.all().get(fxIdx); dev.pvputils.fx.PopEffects.preview(d.key(), false); wait = d.fx() == null ? 2 : Math.round(d.dur() * 20 * .30f); }
             case 902 -> { shot(mc, "fx_" + dev.pvputils.fx.FxLibrary.all().get(fxIdx).key() + "_a"); wait = Math.round(dev.pvputils.fx.FxLibrary.all().get(fxIdx).dur() * 20 * .36f); }
             case 903 -> { shot(mc, "fx_" + dev.pvputils.fx.FxLibrary.all().get(fxIdx).key() + "_b"); wait = Math.round(dev.pvputils.fx.FxLibrary.all().get(fxIdx).dur() * 20 * .42f); if (++fxIdx < Math.min(envInt("PVPU_FX_TO", 999), dev.pvputils.fx.FxLibrary.all().size())) step = 901; }
-            case 904 -> { mc.options.hudHidden = false; mc.setScreen(new dev.pvputils.screen.FxGalleryScreen(null, false)); wait = 25; }
+            case 904 -> {  checkFxSwitches(mc); mc.options.hudHidden = false; mc.setScreen(new dev.pvputils.screen.FxGalleryScreen(null, false)); wait = 25; }
             case 905 -> { shot(mc, "110_galerie_1"); log("FPS Galerie: " + mc.getCurrentFps()); dev.pvputils.fx.FxCanvas.quads = 0; mc.execute(() -> mc.execute(() -> log("Flächen in etwa 1 Bild: " + dev.pvputils.fx.FxCanvas.quads))); ((dev.pvputils.screen.FxGalleryScreen) mc.currentScreen).testScroll(400); wait = 25; }
-            case 906 -> { shot(mc, "111_galerie_2"); MainMenuScreen m = new MainMenuScreen(null); mc.setScreen(m); m.testSelectTab(5); m.testSelectSub(0); wait = 30; }
+            case 906 -> { shot(mc, "111_galerie_2"); MainMenuScreen m = new MainMenuScreen(null); mc.setScreen(m); m.testSelectTab(5); m.testSelectSub(0); ModConfig.get().popFxPop = false; wait = 30; }
             case 907 -> { shot(mc, "112_menu_effekte"); log("FERTIG"); mc.scheduleStop(); }
             case 1 -> {
                 cmd(mc, "time set day");
@@ -619,7 +642,7 @@ public class AutoTest implements ClientModInitializer {
             case 141 -> { shot(mc, "92_highlight_kreis_regenbogen"); ModConfig g = ModConfig.get(); g.totemHlRainbow = false; g.totemHlGradient = false; g.totemHlShape = 0; g.totemHlThickness = 2;
                 MainMenuScreen m = new MainMenuScreen(null); mc.setScreen(m); m.testSelectTab(1); m.testSelectSub(1); wait = 20; }
             case 142 -> { shot(mc, "93_highlight_menue"); ((MainMenuScreen) mc.currentScreen).testSelectSub(0); wait = 2; }
-            case 143 -> {
+            case 143 -> { checkFxSwitches(mc); 
                 // FPS-Messung: Menü offen vs. zu
                 mc.options.getEnableVsync().setValue(false); mc.options.getMaxFps().setValue(260);
                 MainMenuScreen m = new MainMenuScreen(null); mc.setScreen(m); m.testSelectTab(7); m.testSearch("Menü-Farbe"); wait = 100;

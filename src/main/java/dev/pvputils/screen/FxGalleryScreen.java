@@ -98,7 +98,7 @@ public class FxGalleryScreen extends Screen {
             ctx.drawText(textRenderer, n, x + (cw - textRenderer.getWidth(n)) / 2, y + ch - 12, on ? Ui.textOn(Ui.accent()) : 0xFFEDEBF5, false);
         }
         ctx.disableScissor();
-        String f = kill && !c().popFxKillOwn ? "Kills nehmen gerade denselben Effekt wie Pops. Klick auf einen, um einen eigenen zu wählen." : "Klick wählt aus. Farben, Größe und Tempo stellst du im Menü unter Effekte ein.";
+        String f = !PopEffects.on(kill) ? (kill ? "Der Kill-Effekt" : "Der Pop-Effekt") + " ist gerade ausgeschaltet. Einschalten geht im Menü unter Effekte." : kill && !c().popFxKillOwn ? "Kills nehmen gerade denselben Effekt wie Pops. Klick auf einen, um einen eigenen zu wählen." : "Klick wählt aus. Farben, Größe und Tempo stellst du im Menü unter Effekte ein.";
         ctx.drawText(textRenderer, Setting.fit(f, ww - 24), wx + 12, wy + wh - 13, Ui.MUTED, false);
     }
 

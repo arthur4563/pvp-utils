@@ -250,13 +250,14 @@ public class MainMenuScreen extends Screen {
         String[] modes = dev.pvputils.fx.PopEvents.MODES, who = dev.pvputils.fx.PopEvents.WHO;
         List<Setting> fx = new ArrayList<>();
         fx.add(new Setting.Header("Pop & Kill"));
-        fx.add(new Setting.Toggle("Effekte", "Bei Pops und Kills (nur bei dir sichtbar)", () -> c().popFxEnabled, v -> c().popFxEnabled = v));
+        fx.add(new Setting.Toggle("Pop-Effekt", "Wenn jemand ein Totem poppt", () -> c().popFxPop, v -> { c().popFxPop = v; if (v) c().popFxEnabled = true; }));
+        fx.add(new Setting.Toggle("Kill-Effekt", "Wenn jemand stirbt", () -> c().popFxKill, v -> { c().popFxKill = v; if (v) c().popFxEnabled = true; }));
         fx.add(new Setting.Button("Effekt beim Pop", dev.pvputils.fx.FxLibrary.all().size() + " Effekte in der Live-Galerie", dev.pvputils.fx.PopEffects.name(c().popFxStyle), true, () -> client.setScreen(new FxGalleryScreen(this, false))));
-        fx.add(new Setting.Toggle("Eigener Kill-Effekt", "Aus = Kills sehen aus wie Pops", () -> c().popFxKillOwn, v -> c().popFxKillOwn = v));
-        fx.add(new Setting.Button("Effekt beim Kill", "Etwas größer als beim Pop", dev.pvputils.fx.PopEffects.name(c().popFxKillStyle), true, () -> client.setScreen(new FxGalleryScreen(this, true))));
+        fx.add(new Setting.Button("Effekt beim Kill", "Etwas größer als beim Pop", dev.pvputils.fx.PopEffects.name(dev.pvputils.fx.PopEffects.styleFor(true)), true, () -> client.setScreen(new FxGalleryScreen(this, true))));
+        fx.add(new Setting.Toggle("Eigener Kill-Effekt", "Aus = Kills sehen aus wie Pops", () -> c().popFxKillOwn, v -> { c().popFxKillOwn = v; clearAndInit(); }));
         fx.add(new Setting.Button("Pop testen", "Zeigt den Pop-Effekt vor dir", "Abspielen", false, () -> { client.setScreen(null); dev.pvputils.fx.PopEffects.preview(false); }));
         fx.add(new Setting.Button("Kill testen", "Zeigt den Kill-Effekt vor dir", "Abspielen", false, () -> { client.setScreen(null); dev.pvputils.fx.PopEffects.preview(true); }));
-        fx.add(new Setting.Cycle("Wann", "Jeder Pop, nur Mace-Pops, Tod …", modes, () -> c().popFxMode, v -> c().popFxMode = v));
+        fx.add(new Setting.Cycle("Welche Pops", "Alle oder nur Pops durch eine Mace", dev.pvputils.fx.PopEffects.POP_KINDS, () -> c().popFxPopKind, v -> c().popFxPopKind = v));
         fx.add(new Setting.Cycle("Bei wem", "Gegner, alle, nur du oder Pops, die du machst", who, () -> c().popFxWho, v -> c().popFxWho = v));
         fx.add(new Setting.Cycle("Farben", "Original, eigene oder Regenbogen", dev.pvputils.fx.PopEffects.COLORS, () -> c().popFxColorMode, v -> c().popFxColorMode = v));
         fx.add(new Setting.ColorPick("Farbe 1", "Hauptfarbe bei „Eigene“", () -> c().popFxColor1, v -> { c().popFxColor1 = v & 0xFFFFFF; c().popFxColorMode = 1; }));
@@ -1039,9 +1040,10 @@ public class MainMenuScreen extends Screen {
                         Ui.box(ctx, x, by, w, bh, 0xFF171522, Ui.fieldBorder(), 8);
                         String st = dev.pvputils.fx.PopEffects.styleFor(i == 1);
                         ctx.enableScissor(x + 1, by + 1, x + w - 1, by + bh - 1);
-                        if (cfg.popFxEnabled) dev.pvputils.fx.PopEffects.draw2d(ctx, st, x + w / 2f, by + bh - 14, (bh - 26) / 3.6f * Math.min(1.3f, cfg.popFxSize / 100f), .6f, i * 900);
+                        boolean fxOn = dev.pvputils.fx.PopEffects.on(i == 1);
+                        if (fxOn) dev.pvputils.fx.PopEffects.draw2d(ctx, st, x + w / 2f, by + bh - 14, (bh - 26) / 3.6f * Math.min(1.3f, cfg.popFxSize / 100f), .6f, i * 900);
                         ctx.disableScissor();
-                        ctx.drawText(textRenderer, Setting.fit((i == 0 ? "Pop: " : "Kill: ") + (cfg.popFxEnabled ? dev.pvputils.fx.PopEffects.name(st) : "aus"), w - 12), x + 6, by + 5, 0xFFEDEBF5, false);
+                        ctx.drawText(textRenderer, Setting.fit((i == 0 ? "Pop: " : "Kill: ") + (fxOn ? dev.pvputils.fx.PopEffects.name(st) : "aus"), w - 12), x + 6, by + 5, 0xFFEDEBF5, false);
                     }
                 } else if (fsub == 1) {
                 // Ring-Vorschau: kleine Szene mit Himmel, Wiese und Totem, Ringe laufen in Schleife

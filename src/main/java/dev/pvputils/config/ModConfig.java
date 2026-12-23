@@ -131,7 +131,11 @@ public final class ModConfig {
     public boolean popFxHideVanilla = false;
     /** 0 Gegner, 1 Alle, 2 Nur ich, 3 Von mir verursacht (siehe PopEvents.WHO) */
     public int popFxWho = 0;
-    /** Wann (siehe PopEvents.MODES), 3 = Pop und Tod */
+    /** Effekt bei Pops und bei Kills einzeln an/aus */
+    public boolean popFxPop = true, popFxKill = true;
+    /** 0 = alle Pops, 1 = nur Mace-Pops */
+    public int popFxPopKind = 0;
+    /** Alt (bis 2.4.0), wird in popFxPop / popFxKill / popFxPopKind übernommen */
     public int popFxMode = 3;
     /** Höhe vom Effekt in 1/10 Blöcken */
     public int popFxHeight = 0;
@@ -340,6 +344,7 @@ public final class ModConfig {
 
     public static void reset() {
         instance = new ModConfig();
+        instance.sanitize(); // setzt auch die Version, sonst liefen die einmaligen Umstellungen beim nächsten Start erneut
         save();
     }
 
@@ -390,6 +395,7 @@ public final class ModConfig {
         ringMode = Math.floorMod(ringMode, dev.pvputils.fx.PopEvents.MODES.length);
         ringWho = Math.floorMod(ringWho, dev.pvputils.fx.PopEvents.WHO.length);
         popFxMode = Math.floorMod(popFxMode, dev.pvputils.fx.PopEvents.MODES.length);
+        popFxPopKind = Math.floorMod(popFxPopKind, 2);
         popFxWho = Math.floorMod(popFxWho, dev.pvputils.fx.PopEvents.WHO.length);
         popFxHeight = Math.max(-10, Math.min(30, popFxHeight));
         ringThickness = Math.max(2, Math.min(40, ringThickness));
@@ -444,5 +450,7 @@ public final class ModConfig {
         if (configVersion < 4) { menuStyle = 1; configVersion = 4; }
         // Einmalig (Version 5): Neon-Ringe nur bei Mace-Pops, "Auch beim Tod" -> Wann
         if (configVersion < 5) { ringMode = 1; popFxMode = popFxDeath ? 3 : 0; configVersion = 5; }
+        // Einmalig (Version 6): "Wann" -> eigene Schalter für Pop und Kill
+        if (configVersion < 6) { popFxPop = popFxMode != 2; popFxKill = popFxMode >= 2; popFxPopKind = popFxMode == 1 || popFxMode == 4 ? 1 : 0; configVersion = 6; }
     }
 }
