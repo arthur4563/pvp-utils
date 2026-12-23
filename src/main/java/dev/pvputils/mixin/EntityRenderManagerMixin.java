@@ -75,4 +75,10 @@ public abstract class EntityRenderManagerMixin {
         }
         original.call(renderer, state, matrices, queue, camera);
     }
+
+    /** Leiche ausblenden, solange der Kill-Effekt die Figur zeigt. */
+    @org.spongepowered.asm.mixin.injection.Inject(method = "shouldRender", at = @org.spongepowered.asm.mixin.injection.At("HEAD"), cancellable = true, require = 0)
+    private void pvputils$hideVictim(net.minecraft.entity.Entity e, net.minecraft.client.render.Frustum f, double x, double y, double z, org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<Boolean> cir) {
+        if (dev.pvputils.fx.PopEffects.hides(e)) cir.setReturnValue(false);
+    }
 }

@@ -133,6 +133,8 @@ public final class ModConfig {
     public int popFxWho = 0;
     /** Effekt bei Pops und bei Kills einzeln an/aus */
     public boolean popFxPop = true, popFxKill = true;
+    /** Der Besiegte spielt mit seinem Skin im Kill-Effekt mit */
+    public boolean popFxPerson = true;
     /** 0 = alle Pops, 1 = nur Mace-Pops */
     public int popFxPopKind = 0;
     /** Alt (bis 2.4.0), wird in popFxPop / popFxKill / popFxPopKind übernommen */

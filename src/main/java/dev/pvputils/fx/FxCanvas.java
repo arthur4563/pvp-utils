@@ -50,6 +50,17 @@ public abstract class FxCanvas {
 
     abstract void emit(int px, int py, int pw, int ph, float ox, float oy, float oz, float ux, float uy, float uz, float vx, float vy, float vz, int argb);
 
+    /** Der Besiegte (nur bei Kills), Größe seiner Figur im Effekt. */
+    FxPerson.Who who; float personScale = 1;
+    /** Fläche der Figur mit Skin-Ausschnitt (Pixel im 64x64-Skin). */
+    abstract void emitSkin(Vector3f o, Vector3f u, Vector3f v, Vector3f n, int tx, int ty, int tw, int th, int argb, float white, boolean lit);
+    void skinBegin(boolean sink, boolean grey) {}
+    void skinEnd(boolean sink) {}
+    /** Waagerechtes Stück zum Betrachter hin (auch in der Vorschau). */
+    Vector3f near(float d) { if (ortho) return new Vector3f(0, 0, d); Vector3f v = new Vector3f(cam.x, 0, cam.z); float l = v.length(); return l < 1.6f && d > 0 ? new Vector3f() : v.mul(d / Math.max(.01f, l)); }
+    /** Drehung, mit der die Figur zum Betrachter schaut. */
+    float yawToCam() { return ortho ? .25f : (float) Math.atan2(cam.x, cam.z); }
+
     // ------------------------------------------------------------ Hilfen
 
     /** Anzahl nach der Mengen-Einstellung. */
@@ -189,7 +200,18 @@ public abstract class FxCanvas {
 
     static final class World extends FxCanvas {
         VertexConsumer vc; MatrixStack.Entry e; float ox, oy, oz, size;
+        /** Erster Durchgang nur die Figur (schreibt Tiefe), zweiter nur der Effekt */
+        boolean bodyPass; VertexConsumer body; net.minecraft.client.render.VertexConsumerProvider consumers;
+        @Override void skinBegin(boolean sink, boolean grey) { if (bodyPass) body = consumers.getBuffer(net.minecraft.client.render.RenderLayers.entityTranslucent(grey ? GreySkin.of(who.skin()) : who.skin())); }
+        @Override void emitSkin(Vector3f o, Vector3f u, Vector3f v, Vector3f n, int tx, int ty, int tw, int th, int c, float white, boolean lit) {
+            if (!bodyPass) return;
+            float x0 = ox + o.x * size, y0 = oy + o.y * size, z0 = oz + o.z * size, a = tx / 64f, b = ty / 64f, a2 = (tx + tw) / 64f, b2 = (ty + th) / 64f; int ov = OverlayTexture.packUv(Math.round(cl(white) * 15), 10), li = lit ? 0xF000F0 : who.light();
+            Vector3f p = new Vector3f(u).mul(size), q = new Vector3f(v).mul(size);
+            s(x0, y0, z0, a, b, c, ov, li, n); s(x0 + q.x, y0 + q.y, z0 + q.z, a, b2, c, ov, li, n); s(x0 + p.x + q.x, y0 + p.y + q.y, z0 + p.z + q.z, a2, b2, c, ov, li, n); s(x0 + p.x, y0 + p.y, z0 + p.z, a2, b, c, ov, li, n);
+        }
+        private void s(float x, float y, float z, float u, float v, int c, int ov, int li, Vector3f n) { body.vertex(e, x, y, z).color(c).texture(u, v).overlay(ov).light(li).normal(e, n.x, n.y, n.z); }
         @Override void emit(int px, int py, int pw, int ph, float x, float y, float z, float ux, float uy, float uz, float vx, float vy, float vz, int c) {
+            if (bodyPass) return;
             quads++;
             float x0 = ox + x * size, y0 = oy + y * size, z0 = oz + z * size, a = px / 1024f, b = py / TH, a2 = (px + pw) / 1024f, b2 = (py + ph) / TH;
             ux *= size; uy *= size; uz *= size; vx *= size; vy *= size; vz *= size;
@@ -208,6 +230,32 @@ public abstract class FxCanvas {
         Gui(DrawContext ctx, float cx, float cy, float s) {
             this.ctx = ctx; this.cx = cx; this.cy = cy; this.s = s; ortho = true;
             up.set(0, cos(.32f), -sin(.32f)); cam.set(0, 4, 10);
+        }
+        private record Face(float x, float y, float a, float b, float d, float e, float depth, int tx, int ty, int tw, int th, int c) {}
+        private final java.util.List<Face> faces = new java.util.ArrayList<>();
+        private final Vector3f toCam = new Vector3f(0, sin(.32f), cos(.32f));
+        @Override void emitSkin(Vector3f o, Vector3f u, Vector3f v, Vector3f n, int tx, int ty, int tw, int th, int c, float white, boolean lit) {
+            float a = px(u.x, u.y, u.z), b = py(u.x, u.y, u.z), d = px(v.x, v.y, v.z), e = py(v.x, v.y, v.z);
+            if (a * e - b * d < .02f) return; // Rückseite
+            float l = lit ? 1 : .6f + .4f * cl(n.y * .5f + n.z * .5f + .25f);
+            c = c & 0xFF000000 | mix(0, mix(c & 0xFFFFFF, 0xFFFFFF, white * .5f), l);
+            Vector3f m = new Vector3f(o).add((u.x + v.x) / 2, (u.y + v.y) / 2, (u.z + v.z) / 2);
+            faces.add(new Face(cx + px(o.x, o.y, o.z), cy + py(o.x, o.y, o.z), a / tw, b / tw, d / th, e / th, m.dot(toCam), tx, ty, tw, th, c));
+        }
+        private net.minecraft.util.Identifier skinTex;
+        @Override void skinBegin(boolean sink, boolean grey) { skinTex = grey ? GreySkin.of(who.skin()) : who.skin(); }
+        @Override void skinEnd(boolean sink) {
+            faces.sort(java.util.Comparator.comparingDouble(Face::depth));
+            if (sink) ctx.enableScissor((int) (cx - 500), (int) (cy - 900), (int) (cx + 500), (int) (cy + s * .22f));
+            var m = ctx.getMatrices();
+            for (Face f : faces) {
+                quads++;
+                m.pushMatrix(); m.mul(new Matrix3x2f(f.a, f.b, f.d, f.e, f.x, f.y));
+                ctx.drawTexture(RenderPipelines.GUI_TEXTURED, skinTex, 0, 0, f.tx, f.ty, f.tw, f.th, f.tw, f.th, 64, 64, f.c);
+                m.popMatrix();
+            }
+            if (sink) ctx.disableScissor();
+            faces.clear();
         }
         private float px(float x, float y, float z) { return (x * right.x + y * right.y + z * right.z) * s; }
         private float py(float x, float y, float z) { return -(x * up.x + y * up.y + z * up.z) * s; }

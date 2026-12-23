@@ -23,7 +23,7 @@ public final class PopEvents {
     public static final String[] WHO = {"Gegner", "Alle", "Nur ich", "Von mir verursacht"};
 
     private record Hit(long ms, int cause, boolean mace) {}
-    private record Pending(int id, Vec3d pos, boolean self, boolean death, long ms) {}
+    private record Pending(int id, Vec3d pos, boolean self, boolean death, long ms, Entity e) {}
     private static final Map<Integer, Hit> HITS = new HashMap<>();
     private static final List<Pending> PENDING = new ArrayList<>();
     private static final Map<Integer, Long> LAST = new HashMap<>();
@@ -51,7 +51,7 @@ public final class PopEvents {
         if (!death && last != null && now - last < 250) return;
         if (!death) LAST.put(p.getId(), now);
         if (LAST.size() > 200) LAST.clear();
-        PENDING.add(new Pending(p.getId(), p.getEntityPos(), p == mc.player, death, System.currentTimeMillis()));
+        PENDING.add(new Pending(p.getId(), p.getEntityPos(), p == mc.player, death, System.currentTimeMillis(), p));
     }
 
     /** Einen Tick später auswerten, damit die Schadens-Info sicher da ist. */
@@ -66,7 +66,7 @@ public final class PopEvents {
             boolean mace = recent && h.mace;
             boolean byMe = recent && mc.player != null && h.cause == mc.player.getId();
             if (mc.player != null && !p.self && p.pos.distanceTo(mc.player.getEntityPos()) > 64) continue;
-            try { PopEffects.fire(p.pos, p.self, byMe, p.death, mace); } catch (Throwable ignored) {}
+            try { PopEffects.fire(p.pos, p.self, byMe, p.death, mace, p.e); } catch (Throwable ignored) {}
             try { NeonRings.fire(p.pos, p.self, byMe, p.death, mace); } catch (Throwable ignored) {}
         }
     }

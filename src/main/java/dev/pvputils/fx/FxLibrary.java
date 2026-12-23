@@ -28,7 +28,7 @@ public final class FxLibrary {
     private static void add(String key, String name, double dur, int c1, int c2, Fx fx, Snd... snd) { ALL.add(new Def(key, name, (float) dur, c1, c2, snd, fx, kind)); }
 
     static {
-        add("blitz", "Blitz", 1, 0xBFD9FF, 0xFFFFFF, null);
+        add("blitz", "Blitz", 1.8, 0xBFD9FF, 0xFFFFFF, null);
         add("magie", "Magiekreis", 3.2, 0x8B5CF6, 0x22D3EE, FxLibrary::magic, s(SoundEvents.BLOCK_BEACON_ACTIVATE, 1.5, .8), s(SoundEvents.BLOCK_ENCHANTMENT_TABLE_USE, .8, 1));
         add("seele", "Aufsteigende Seele", 3.4, 0x9BE8FF, 0xFFFFFF, FxLibrary::soul, s(SoundEvents.ENTITY_ALLAY_AMBIENT_WITHOUT_ITEM, .6, 1), s(SoundEvents.BLOCK_AMETHYST_BLOCK_CHIME, .7, 1));
         add("schwarzesloch", "Schwarzes Loch", 3, 0xFF8A1F, 0x8B2BFF, FxLibrary::blackHole, s(SoundEvents.ENTITY_WARDEN_HEARTBEAT, .5, 1), s(SoundEvents.BLOCK_PORTAL_TRIGGER, 1.9, .35));
@@ -145,7 +145,7 @@ public final class FxLibrary {
         g.pillar(0, 0, 0, .55f, 4.4f, g.c1, f * .3f);
         g.bill(Sp.GLOW, 0, y, 0, 1.5f, g.c1, f * .45f);
         for (int k = -1; k <= 1; k += 2) g.wing(k, 0, y + .1f, 0, .95f * open, .62f - flap * .55f, .35f + flap * .4f, mix(g.c1, 0xFFFFFF, .25f), f * .85f);
-        g.bill(Sp.GHOST, 0, y, 0, .95f, g.lite(.85f), f);
+        if (g.who == null) g.bill(Sp.GHOST, 0, y, 0, .95f, g.lite(.85f), f);
         g.flat(Sp.RING, 0, y + 1.05f + sin(g.t * 3) * .03f, 0, .34f, 0, 0xFFE28A, f * open);
         for (int i = 0, n = g.n(14); i < n; i++) {
             float t0 = .4f + g.r(i, 1) * 1.8f, q = (g.t - t0) / 1.6f; if (q < 0 || q > 1) continue;
@@ -301,7 +301,7 @@ public final class FxLibrary {
     private static void shatter(FxCanvas g) {
         float b = .42f, e = g.seg(b, 2.4f), tt = Math.max(0, g.t - b); int id = 0;
         if (e > 0) { float q = g.seg(b, 1); g.bill(Sp.GLOW, 0, 1, 0, 2.6f * (1 - q), g.c2, 1 - q); g.flat(Sp.SHOCK, 0, .05f, 0, 3 * out(q), 0, g.c1, 1 - q); }
-        for (float[] p : BODY) for (float x = p[0] + .06f; x < p[1]; x += .12f) for (float y = p[2] + .06f; y < p[3]; y += .125f) for (float z = p[4] + .06f; z < p[5]; z += .12f) {
+        if (g.who == null) for (float[] p : BODY) for (float x = p[0] + .06f; x < p[1]; x += .12f) for (float y = p[2] + .06f; y < p[3]; y += .125f) for (float z = p[4] + .06f; z < p[5]; z += .12f) {
             id++;
             boolean hull = x < p[0] + .1f || x > p[1] - .1f || y < p[2] + .1f || y > p[3] - .1f || z < p[4] + .1f || z > p[5] - .1f;
             if (!hull || (g.amount < 1 && g.r(id, 9) > g.amount * .9f + .1f)) continue;
@@ -594,10 +594,10 @@ public final class FxLibrary {
         for (int i = 0, m = g.n(20); i < m; i++) { float a = g.r(i, 1) * TAU, q = g.seg(.15f + g.r(i, 2) * .4f, .9f + g.r(i, 2) * .4f); if (q > 0 && q < 1) { float d = .5f + q * .6f; g.cube(cos(a) * d, Math.max(.05f, q * 1.5f * g.r(i, 3) - q * q * 1.3f), sin(a) * d, .05f, .05f, .05f, rot(q * 5, i, 0), 0x5A4632, 1 - q * q, true); } }
         for (int i = 0, m = g.n(18); i < m; i++) { float a = g.r(i, 4) * TAU + g.t * .25f, d = .7f + g.r(i, 5) * 1.1f; g.bill(Sp.SMOKE, cos(a) * d, .2f, sin(a) * d, .6f, .3f, i, mix(g.c1, 0xFFFFFF, .4f), f * .35f); } // Nebel
         for (int s = -1; s <= 1; s += 2) for (int k = 0; k < 2; k++) { float x = s * (.78f + k * .26f), z = .42f + k * .1f, px = u.x * x + n.x * z, pz = u.z * x + n.z * z, h = .3f - k * .1f; g.beam(px, 0, pz, px, h, pz, .09f, 0xEFE6D0, f * up); g.bill(Sp.FLAME, px, h + .1f, pz, .07f, .13f + .02f * sin(g.t * 20 + s + k), 0, 0xFFB03A, f * up); g.bill(Sp.GLOW, px, h + .1f, pz, .3f, 0xFFB03A, f * up * .5f); }
-        float q = g.seg(1.1f, 3.5f); if (q > 0) { float gy = 1.5f + q * 2.2f, al = sin(q * 3.14f) * f; g.bill(Sp.GLOW, sin(g.t * 2.5f) * .15f, gy, 0, .95f, g.c2, al * .5f); g.bill(Sp.GHOST, sin(g.t * 2.5f) * .15f, gy, 0, .72f, .72f, sin(g.t * 2.5f) * .12f, g.lite(.4f), al); g.flat(Sp.RING, sin(g.t * 2.5f) * .15f, gy + .8f, 0, .26f, 0, 0xFFE28A, al); }
+        float q = g.seg(1.1f, 3.5f); if (q > 0) { float gy = 1.5f + q * 2.2f, al = sin(q * 3.14f) * f; g.bill(Sp.GLOW, sin(g.t * 2.5f) * .15f, gy, 0, .95f, g.c2, al * .5f); if (g.who == null) g.bill(Sp.GHOST, sin(g.t * 2.5f) * .15f, gy, 0, .72f, .72f, sin(g.t * 2.5f) * .12f, g.lite(.4f), al); g.flat(Sp.RING, sin(g.t * 2.5f) * .15f, gy + .8f, 0, .26f, 0, 0xFFE28A, al); }
     }
 
-    private static Vector3f path(float s) { float a = s * 2.5f, rr = .55f + .75f * sin(cl(s / 3.4f) * 3.14f); return new Vector3f(cos(a) * rr, .15f + s * .95f, sin(a) * rr); }
+    static Vector3f path(float s) { float a = s * 2.5f, rr = .55f + .75f * sin(cl(s / 3.4f) * 3.14f); return new Vector3f(cos(a) * rr, .15f + s * .95f, sin(a) * rr); }
     private static void dragon(FxCanvas g) {
         float f = g.fade(.2f, .8f), head = .5f + g.t * 1.02f; int n = 34;
         g.flat(Sp.CIRCLE, 0, .05f, 0, 1.6f * out(g.seg(0, .5f)), -g.t, g.c2, f * .8f); g.pillar(0, 0, 0, .8f, 4, g.c2, f * .22f);
@@ -656,7 +656,7 @@ public final class FxLibrary {
     private static void hands(FxCanvas g) {
         float f = g.fade(.2f, .4f), op = out(g.seg(0, .5f)) * (1 - in(g.seg(2.75f, 3.15f))), pull = in(g.seg(1.3f, 2.7f));
         for (int i = 0; i < 2; i++) g.flat(Sp.GLOW, 0, .03f + i * .01f, 0, 1.9f * op, 0, 0x050208, 1); g.flat(Sp.DISC, 0, .06f, 0, 2.1f * op, -g.t * 2, g.c1, 1); g.flat(Sp.RING, 0, .07f, 0, 1.75f * op, 0, g.c1, f);
-        g.bill(Sp.GLOW, 0, 1.05f - pull * 1.7f, 0, 1, g.c2, f * .45f * (1 - pull)); if (pull < 1) { float y = 1 - pull * 1.9f, sh = sin(g.t * 34) * .03f, vis = cl((y + .95f) / 1.9f); Vector3f u = new Vector3f(g.right.x, 0, g.right.z).normalize(.95f); g.partRows(Sp.GHOST, vis, sh, y + .95f - vis * .95f, 0, u, new Vector3f(0, -.95f * vis, 0), g.lite(.6f), f * .95f); }
+        g.bill(Sp.GLOW, 0, 1.05f - pull * 1.7f, 0, 1, g.c2, f * .45f * (1 - pull)); if (pull < 1 && g.who == null) { float y = 1 - pull * 1.9f, sh = sin(g.t * 34) * .03f, vis = cl((y + .95f) / 1.9f); Vector3f u = new Vector3f(g.right.x, 0, g.right.z).normalize(.95f); g.partRows(Sp.GHOST, vis, sh, y + .95f - vis * .95f, 0, u, new Vector3f(0, -.95f * vis, 0), g.lite(.6f), f * .95f); }
         for (int i = 0; i < 11; i++) { // Hände greifen aus dem Boden
             float a = i / 11f * TAU + .2f, t0 = .3f + (i % 4) * .12f, up = back(g.seg(t0, t0 + .4f)) * (1 - pull * .95f) * op, d = i % 2 == 0 ? .95f : 1.5f, s = i % 2 == 0 ? .36f : .32f, len = (i % 2 == 0 ? .8f : .4f) * up, grab = .12f + .1f * sin(g.t * 5 + i * 2); if (up <= .02f) continue;
             float bx = cos(a) * d, bz = sin(a) * d, tx = cos(a) * (d - .3f), tz = sin(a) * (d - .3f), sx = bx * g.right.x + bz * g.right.z; int c = i % 3 == 0 ? g.c2 : g.c1;
@@ -694,7 +694,7 @@ public final class FxLibrary {
     private static void glitch(FxCanvas g) {
         float f = g.fade(.08f, .15f), di = g.seg(1.3f, 2.3f); int fr = (int) (g.t * 15); Vector3f r = g.right, u = new Vector3f(g.right.x, 0, g.right.z).normalize(.98f);
         int[] cs = {g.c1, g.c2, 0xFFFFFF};
-        for (int c = 0; c < 3; c++) for (int i = 0; i < 9; i++) { // Figur in Streifen, jeder verrutscht
+        if (g.who == null) for (int c = 0; c < 3; c++) for (int i = 0; i < 9; i++) { // Figur in Streifen, jeder verrutscht
             if (g.r(i + fr * 9, 20) < di * 1.15f) continue;
             float j = (g.r(i + fr * 13, 21) > .62f ? g.rs(i + fr * 5, 22) * (.18f + di * .8f) : 0) + (c == 0 ? -.07f : c == 1 ? .07f : 0), y = 2 - (i + .5f) * .218f; g.row(Sp.GHOST, i, 9, r.x * j, y, r.z * j, u, .109f, cs[c], f * (c == 2 ? .85f : .7f)); }
         for (int i = 0, n = g.n(30); i < n; i++) { if (g.r(i + fr * 3, 1) < .45f) continue; float x = g.rs(i + fr * 7, 2) * (.7f + di * .9f), y = g.r(i + fr * 11, 3) * 2.2f, w = .04f + .2f * g.r(i + fr, 4), h = .02f + .05f * g.r(i + fr, 5); g.bill(Sp.SOLID, r.x * x, y, r.z * x, w, h, 0, cs[(i + fr) % 3], f * .85f); }

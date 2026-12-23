@@ -4,13 +4,21 @@ import dev.pvputils.config.ModConfig;
 import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.network.AbstractClientPlayerEntity;
+import net.minecraft.client.render.LightmapTextureManager;
 import net.minecraft.client.render.RenderLayers;
+import net.minecraft.client.render.WorldRenderer;
+import net.minecraft.client.util.DefaultSkinHelper;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityType;
 import net.minecraft.entity.LightningEntity;
+import net.minecraft.entity.LivingEntity;
+import net.minecraft.entity.player.PlayerSkinType;
+import net.minecraft.entity.player.SkinTextures;
 import net.minecraft.sound.SoundCategory;
 import net.minecraft.sound.SoundEvents;
+import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -24,7 +32,10 @@ public final class PopEffects {
     public static final String RANDOM = "zufall";
     public static final String[] POP_KINDS = {"Alle Pops", "Nur Mace-Pops"};
     public static final String[] COLORS = {"Original", "Eigene", "Regenbogen"};
-    private record Active(Vec3d pos, FxLibrary.Def def, long start, int seed, boolean kill) {}
+    private record Active(Vec3d pos, FxLibrary.Def def, long start, int seed, boolean kill, FxPerson.Who who) {}
+    /** Tote Spieler, deren Körper gerade der Effekt zeigt */
+    private record Hidden(Entity e, Vec3d pos, long since) {}
+    private static final List<Hidden> HIDDEN = new ArrayList<>();
     private static final List<Active> ACTIVE = new ArrayList<>();
     private static final Random RND = new Random();
     private static final List<int[]> BOLTS = new ArrayList<>();
@@ -42,14 +53,36 @@ public final class PopEffects {
     public static boolean on(boolean kill) { ModConfig c = ModConfig.get(); return c.popFxEnabled && (kill ? c.popFxKill : c.popFxPop); }
     /** Laufende Effekte (für Tests) */
     public static int active() { return ACTIVE.size(); }
+    /** Nur für Tests: Effekte an einer festen Stelle (0..1) anhalten, unter 0 = aus. */
+    public static float testAt = -1;
+    public static void clear() { ACTIVE.clear(); }
+    /** Nur für Tests: gezeichnete Bilder und Skin der letzten Figur. */
+    public static int frames;
+    public static net.minecraft.util.Identifier lastSkin() { return ACTIVE.isEmpty() || ACTIVE.getLast().who == null ? null : ACTIVE.getLast().who.skin(); }
 
     /** Von PopEvents: ein Pop oder Tod ist passiert. */
-    public static void fire(Vec3d pos, boolean self, boolean byMe, boolean death, boolean mace) {
+    public static void fire(Vec3d pos, boolean self, boolean byMe, boolean death, boolean mace) { fire(pos, self, byMe, death, mace, null); }
+    public static void fire(Vec3d pos, boolean self, boolean byMe, boolean death, boolean mace, Entity victim) {
         ModConfig c = ModConfig.get();
         MinecraftClient mc = MinecraftClient.getInstance();
         if (!on(death) || mc.world == null || !PopEvents.whoOk(c.popFxWho, self, byMe)) return;
         if (!death && c.popFxPopKind == 1 && !mace) return;
-        play(mc.world, pos, styleFor(death), death);
+        FxPerson.Who who = null;
+        if (death && c.popFxPerson && victim instanceof AbstractClientPlayerEntity p) { who = who(p.getSkin(), p.getBodyYaw(), light(mc.world, pos)); HIDDEN.add(new Hidden(p, p.getEntityPos(), System.currentTimeMillis())); }
+        play(mc.world, pos, styleFor(death), death, who);
+    }
+
+    private static FxPerson.Who who(SkinTextures s, float yaw, int light) { return new FxPerson.Who(s.body().texturePath(), s.model() == PlayerSkinType.SLIM, (float) Math.toRadians(-yaw), light); }
+    private static int light(ClientWorld w, Vec3d pos) { // auch nachts gut zu sehen
+        int l = WorldRenderer.getLightmapCoordinates(w, BlockPos.ofFloored(pos.x, pos.y + 1, pos.z));
+        return LightmapTextureManager.pack(Math.max(11, LightmapTextureManager.getBlockLightCoordinates(l)), LightmapTextureManager.getSkyLightCoordinates(l));
+    }
+    /** Die umfallende Original-Leiche ausblenden, solange der Effekt die Figur zeigt. Lebende Spieler nie. */
+    public static boolean hides(Entity e) {
+        if (HIDDEN.isEmpty() || !(e instanceof LivingEntity l)) return false;
+        // Manche Server schicken falsche Leben: dann nur kurz und nur an der Todesstelle ausblenden
+        for (Hidden h : HIDDEN) if (h.e == e) { long ms = System.currentTimeMillis() - h.since; return l.isDead() ? ms < 3000 : ms < 1000 && e.getEntityPos().distanceTo(h.pos) < 3; }
+        return false;
     }
 
     /** Zum Testen: vor dir. */
@@ -58,17 +91,18 @@ public final class PopEffects {
         MinecraftClient mc = MinecraftClient.getInstance();
         if (mc.player == null || mc.world == null) return;
         Vec3d look = Vec3d.fromPolar(0, mc.player.getYaw());
-        play(mc.world, mc.player.getEntityPos().add(look.multiply(5)), style, kill);
+        Vec3d pos = mc.player.getEntityPos().add(look.multiply(5));
+        play(mc.world, pos, style, kill, kill && ModConfig.get().popFxPerson ? who(mc.player.getSkin(), mc.player.getYaw() + 155, light(mc.world, pos)) : null);
     }
 
-    public static void play(ClientWorld w, Vec3d pos, String style, boolean kill) {
+    public static void play(ClientWorld w, Vec3d pos, String style, boolean kill, FxPerson.Who who) {
         ModConfig c = ModConfig.get();
         FxLibrary.Def d = FxLibrary.get(style);
         if (d == null) { List<FxLibrary.Def> l = FxLibrary.pool(kill); d = l.get(RND.nextInt(l.size())); }
         pos = pos.add(0, c.popFxHeight / 10.0, 0);
-        if (d.fx() == null) { bolt(w, pos.x, pos.y, pos.z); return; }
+        if (d.fx() == null) { bolt(w, pos.x, pos.y, pos.z); if (who == null) return; }
         if (ACTIVE.size() >= 12) ACTIVE.remove(0);
-        ACTIVE.add(new Active(pos, d, System.currentTimeMillis(), RND.nextInt(1 << 20), kill));
+        ACTIVE.add(new Active(pos, d, System.currentTimeMillis(), RND.nextInt(1 << 20), kill, who));
         if (c.popFxSound && c.popFxVolume > 0) for (FxLibrary.Snd s : d.sounds())
             w.playSoundClient(pos.x, pos.y, pos.z, s.s(), SoundCategory.MASTER, c.popFxVolume / 100f * s.vol(), s.pitch() * (.96f + RND.nextFloat() * .08f), false);
     }
@@ -86,30 +120,42 @@ public final class PopEffects {
         g.c1 = d.c1(); g.c2 = d.c2();
         if (c.popFxColorMode == 1) { g.c1 = c.popFxColor1; g.c2 = c.popFxColor2; }
         else if (c.popFxColorMode == 2) { float h = t * .35f + seed % 100 / 100f; g.c1 = java.awt.Color.HSBtoRGB(h % 1, .72f, 1) & 0xFFFFFF; g.c2 = java.awt.Color.HSBtoRGB((h + .3f) % 1, .72f, 1) & 0xFFFFFF; }
-        d.fx().draw(g);
+        boolean p = g.who != null, after = p && g.ortho && FxPerson.after(d.key());
+        if (p && !after) FxPerson.draw(g, d.key());
+        if (d.fx() != null) d.fx().draw(g);
+        if (after) FxPerson.draw(g, d.key());
     }
 
     public static void render(WorldRenderContext ctx) {
+        frames++;
         if (ACTIVE.isEmpty()) return;
         ModConfig c = ModConfig.get();
         MinecraftClient mc = MinecraftClient.getInstance();
         long now = System.currentTimeMillis();
         float speed = c.popFxSpeed / 100f;
-        ACTIVE.removeIf(a -> (now - a.start) / 1000f * speed >= a.def.dur());
+        if (testAt < 0) ACTIVE.removeIf(a -> (now - a.start) / 1000f * speed >= a.def.dur());
         if (ACTIVE.isEmpty() || ctx.consumers() == null || mc.world == null) return;
         var cam = mc.gameRenderer.getCamera();
         Vec3d cp = cam.getCameraPos();
         FxCanvas.World g = CANVAS;
-        g.vc = ctx.consumers().getBuffer(RenderLayers.beaconBeam(FxCanvas.ATLAS, true));
+        g.consumers = ctx.consumers();
         g.e = ctx.matrices().peek();
         Quaternionf q = cam.getRotation();
         q.transform(new Vector3f(1, 0, 0), g.right); q.transform(new Vector3f(0, 1, 0), g.up);
+        // zuerst alle Figuren (schreiben Tiefe), danach alle Effekte
+        for (int pass = 0; pass < 2; pass++) {
+        g.bodyPass = pass == 0;
+        if (pass == 1) g.vc = ctx.consumers().getBuffer(RenderLayers.beaconBeam(FxCanvas.ATLAS, true));
         for (Active a : ACTIVE) {
+            if (pass == 0 && a.who == null) continue;
+            g.who = a.who;
             g.size = size(a.def, a.kill);
             g.ox = (float) (a.pos.x - cp.x); g.oy = (float) (a.pos.y - cp.y); g.oz = (float) (a.pos.z - cp.z);
+            g.personScale = 1 / g.size;
             g.cam.set(-g.ox / g.size, -g.oy / g.size, -g.oz / g.size);
             // bei vielen Effekten gleichzeitig etwas sparen
-            run(g, a.def, (now - a.start) / 1000f * speed, a.seed, c.popFxAmount / 100f * (ACTIVE.size() > 5 ? .6f : 1f));
+            run(g, a.def, testAt >= 0 ? testAt * a.def.dur() : (now - a.start) / 1000f * speed, a.seed, c.popFxAmount / 100f * (ACTIVE.size() > 5 ? .6f : 1f));
+        }
         }
     }
 
@@ -121,7 +167,8 @@ public final class PopEffects {
         if (d == null) d = l.get(1 + (int) (now / 3200 % (l.size() - 1))); // Zufall: zeigt reihum alle
         float speed = ModConfig.get().popFxSpeed / 100f, loop = d.dur() + .35f, t = now % 3_600_000L / 1000f * speed % loop;
         FxCanvas.Gui g = new FxCanvas.Gui(ctx, cx, floor, d.kind() == FxLibrary.Kind.SMALL ? scale * 1.35f : scale);
-        if (d.fx() == null) { bolt2d(g, t); return; }
+        if (kill && ModConfig.get().popFxPerson) { MinecraftClient mc = MinecraftClient.getInstance(); g.who = who(mc.player != null ? mc.player.getSkin() : DefaultSkinHelper.getSkinTextures(mc.getGameProfile()), -22, 0xF000F0); g.personScale = d.kind() == FxLibrary.Kind.SMALL ? .8f : .85f; }
+        if (d.fx() == null) { if (g.who != null && t < d.dur()) run(g, d, t, 7 + offset, amount); bolt2d(g, t); return; }
         if (t < d.dur()) run(g, d, t, 7 + offset, amount * Math.min(1.2f, ModConfig.get().popFxAmount / 100f));
     }
 
@@ -145,7 +192,8 @@ public final class PopEffects {
     }
 
     public static void tick(MinecraftClient mc) {
-        if (mc.world == null) ACTIVE.clear();
+        if (mc.world == null) { ACTIVE.clear(); HIDDEN.clear(); }
+        else if (!HIDDEN.isEmpty()) { long now = System.currentTimeMillis(); HIDDEN.removeIf(h -> now - h.since > 3000); }
         for (int i = BOLTS.size() - 1; i >= 0; i--) {
             int[] b = BOLTS.get(i);
             if (--b[1] <= 0) {

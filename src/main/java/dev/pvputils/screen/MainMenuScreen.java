@@ -252,6 +252,7 @@ public class MainMenuScreen extends Screen {
         fx.add(new Setting.Header("Pop & Kill"));
         fx.add(new Setting.Toggle("Pop-Effekt", "Wenn jemand ein Totem poppt", () -> c().popFxPop, v -> { c().popFxPop = v; if (v) c().popFxEnabled = true; }));
         fx.add(new Setting.Toggle("Kill-Effekt", "Wenn jemand stirbt", () -> c().popFxKill, v -> { c().popFxKill = v; if (v) c().popFxEnabled = true; }));
+        fx.add(new Setting.Toggle("Gegner spielt mit", "Seine Figur wird im Kill-Effekt zerschnitten, eingefroren …", () -> c().popFxPerson, v -> c().popFxPerson = v));
         fx.add(new Setting.Button("Effekt beim Pop", dev.pvputils.fx.FxLibrary.all().size() + " Effekte in der Live-Galerie", dev.pvputils.fx.PopEffects.name(c().popFxStyle), true, () -> client.setScreen(new FxGalleryScreen(this, false))));
         fx.add(new Setting.Button("Effekt beim Kill", "Etwas größer als beim Pop", dev.pvputils.fx.PopEffects.name(dev.pvputils.fx.PopEffects.styleFor(true)), true, () -> client.setScreen(new FxGalleryScreen(this, true))));
         fx.add(new Setting.Toggle("Eigener Kill-Effekt", "Aus = Kills sehen aus wie Pops", () -> c().popFxKillOwn, v -> { c().popFxKillOwn = v; clearAndInit(); }));
