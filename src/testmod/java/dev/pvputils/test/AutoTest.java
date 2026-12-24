@@ -42,6 +42,7 @@ public class AutoTest implements ClientModInitializer {
     private int fxShot, fxFrame;
     private net.minecraft.client.network.OtherClientPlayerEntity victim;
     private boolean started;
+    private java.util.List<CosTest.Shot> cos; private int cosAt;
 
     @Override
     public void onInitializeClient() {
@@ -208,6 +209,11 @@ public class AutoTest implements ClientModInitializer {
             case 915 -> { shot(mc, "116_galerie_nichts"); mc.currentScreen.keyPressed(new net.minecraft.client.input.KeyInput(262, 0, 0)); mc.currentScreen.keyPressed(new net.minecraft.client.input.KeyInput(256, 0, 0)); check("Escape leert erst die Suche", mc.currentScreen instanceof dev.pvputils.screen.FxGalleryScreen g && g.testCount() > 60);
                 mc.options.getGuiScale().setValue(4); mc.onResolutionChanged(); wait = 10; }
             case 916 -> { shot(mc, "117_galerie_gross"); mc.setScreen(null); log("FERTIG"); mc.scheduleStop(); }
+            // ---- nur mit PVPU_TEST_FROM=950: Cosmetics fotografieren
+            case 950 -> { cmd(mc, "time set 5000"); cmd(mc, "gamerule advance_time false"); cmd(mc, "effect give @s minecraft:resistance infinite 5 true"); mc.player.setYaw(0); cos = CosTest.shots(mc); cosAt = 0; wait = 20; }
+            case 951 -> { if (cosAt >= cos.size()) { step = 960; return; } var q = cos.get(cosAt); q.setup().run(); wait = q.ticks(); }
+            case 952 -> { var q = cos.get(cosAt++); if (q.name() != null) shot(mc, q.name()); if (q.name() != null && q.name().startsWith("cos_g_")) log("FPS " + q.name() + ": " + mc.getCurrentFps()); step = 951; wait = 1; }
+            case 960 -> { log("FERTIG"); mc.scheduleStop(); }
             case 1 -> {
                 cmd(mc, "time set day");
                 cmd(mc, "gamerule doDaylightCycle false");

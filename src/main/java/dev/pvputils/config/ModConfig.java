@@ -303,6 +303,19 @@ public final class ModConfig {
     public int menuDim = DEFAULT_MENU_DIM;
     public int menuTextColor = DEFAULT_MENU_TEXT;
 
+    // ---------- Cosmetics (nur im eigenen Bild) ----------
+    public boolean cosOn = true;
+    /** Kategorie (klein geschrieben, z.B. "head") -> gewähltes Cosmetic, Größe, Farbmodus, Farbe, Kumpel */
+    public Map<String, String> cosPick = new java.util.LinkedHashMap<>();
+    public Map<String, Integer> cosSize = new java.util.LinkedHashMap<>(), cosMode = new java.util.LinkedHashMap<>(), cosColor = new java.util.LinkedHashMap<>();
+    public Map<String, String> cosFriendOf = new java.util.LinkedHashMap<>();
+    public List<String> cosFriends = new ArrayList<>();
+    /** In der Ego-Sicht: 0 alles, 1 nur Haustier, 2 nichts */
+    public int cosFirst = 1;
+    /** Waffen-Skin: 0 Schwerter, 1 auch Äxte, 2 auch Mace */
+    public int cosWeaponFor = 0;
+    public boolean cosHideElytra = true, cosTotemGui = true;
+
     // ---------- HUD ----------
     public boolean hudTextShadow = true;
     public int hudBackground = 85;
@@ -469,6 +482,18 @@ public final class ModConfig {
         if (totemDeathFormat == null) totemDeathFormat = new ModConfig().totemDeathFormat;
         blastMinLevel = Math.max(1, Math.min(4, blastMinLevel));
         while (invseeItems.size() > 42) invseeItems.remove(invseeItems.size() - 1);
+        if (cosPick == null) cosPick = new java.util.LinkedHashMap<>();
+        if (cosSize == null) cosSize = new java.util.LinkedHashMap<>();
+        if (cosMode == null) cosMode = new java.util.LinkedHashMap<>();
+        if (cosColor == null) cosColor = new java.util.LinkedHashMap<>();
+        if (cosFriendOf == null) cosFriendOf = new java.util.LinkedHashMap<>();
+        if (cosFriends == null) cosFriends = new ArrayList<>();
+        cosSize.replaceAll((k, v) -> v == null ? 100 : Math.max(50, Math.min(160, v)));
+        cosMode.values().removeIf(java.util.Objects::isNull); cosColor.values().removeIf(java.util.Objects::isNull);
+        cosFriends.removeIf(n -> !dev.pvputils.cos.CosSkins.validName(n));
+        while (cosFriends.size() > 30) cosFriends.removeLast();
+        cosFirst = Math.floorMod(cosFirst, 3); cosWeaponFor = Math.floorMod(cosWeaponFor, 3);
+        dev.pvputils.cos.Cosmetics.clean(cosPick);
         // Einmalig (Version 2): Items mit Anzahl 0 in der InvSee-Übersicht standardmäßig ausblenden
         if (configVersion < 2) { invseeHideZero = true; configVersion = 2; }
         // Einmalig (Version 3): neuer Standard-Look "A2 Lila" – nur wenn die alten Standard-Farben nie geändert wurden

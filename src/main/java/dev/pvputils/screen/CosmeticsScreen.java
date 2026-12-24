@@ -1,0 +1,301 @@
+package dev.pvputils.screen;
+
+import dev.pvputils.config.ModConfig;
+import dev.pvputils.cos.CosLibrary;
+import dev.pvputils.cos.CosLibrary.Cat;
+import dev.pvputils.cos.CosLibrary.Def;
+import dev.pvputils.cos.CosRender;
+import dev.pvputils.cos.CosSkins;
+import dev.pvputils.cos.Cosmetics;
+import dev.pvputils.ui.Ui;
+import net.minecraft.client.gl.RenderPipelines;
+import net.minecraft.client.gui.Click;
+import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.input.CharInput;
+import net.minecraft.client.input.KeyInput;
+import net.minecraft.text.Style;
+import net.minecraft.text.Text;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/** Cosmetics aussuchen: links Kategorien, in der Mitte die Karten, rechts dein Spieler zum Drehen. */
+public class CosmeticsScreen extends Screen {
+    private static Cat cat = Cat.HEAD;
+    private final Screen parent;
+    private int wx, wy, ww, wh, navW, prevW, gx, gw, gridY, cols, cw, ch;
+    private double scroll;
+    private float yaw = -28;
+    private boolean turning, sliding, hueing, typing;
+    private long touched;
+    private String input = "", hint = "";
+    private long hintUntil;
+    private static final int HEAD = 34, FOOT = 18, GAP = 6;
+
+    public CosmeticsScreen(Screen parent) { super(Text.literal("Cosmetics")); this.parent = parent; }
+    private static ModConfig c() { return ModConfig.get(); }
+
+    @Override
+    protected void init() {
+        ww = Math.min(width - 12, 780); wh = Math.min(height - 12, 440);
+        wx = (width - ww) / 2; wy = (height - wh) / 2;
+        navW = ww < 460 ? 72 : 96; prevW = ww < 400 ? 0 : Math.max(110, Math.min(190, ww / 4));
+        gx = wx + navW + 10; gw = ww - navW - 10 - prevW - 10;
+        cols = Math.max(2, Math.min(5, gw / 82)); cw = (gw - (cols - 1) * GAP) / cols; ch = Math.min(104, cw + 12);
+        layout();
+    }
+
+    // ------------------------------------------------------------ Leiste mit Einstellungen
+
+    private enum Ctl { SIZE, MODE, HUE, FIRST, ELYTRA, TOTEM_GUI, WEAPON_FOR, FRIEND, ADD, FOLDER }
+    private record Item(Ctl id, int x, int y, int w, String arg) {}
+    private final List<Item> bar = new ArrayList<>();
+    private static boolean usesFriends(Cat k) { return CosLibrary.of(k).stream().anyMatch(Def::friend); }
+    private int fx, fy;
+    private void put(Ctl id, int w, String arg) { if (fx + w > gx + gw && fx > gx) { fx = gx; fy += 21; } bar.add(new Item(id, fx, fy, w, arg)); fx += w + 5; }
+    private int tw(String s) { return textRenderer.getWidth(s); }
+
+    /** Bedienelemente der Kategorie nebeneinander legen, bei wenig Platz in mehreren Reihen. */
+    private void layout() {
+        bar.clear(); fx = gx; fy = wy + HEAD + 2;
+        if (cat != Cat.SKIN && cat != Cat.CAPE) put(Ctl.SIZE, 118, null);
+        put(Ctl.MODE, tw("Farbe: Regenbogen") + 14, null);
+        if (Cosmetics.mode(cat) == 1) put(Ctl.HUE, 92, null);
+        if (cat == Cat.AURA || cat == Cat.TRAIL || cat == Cat.PET) put(Ctl.FIRST, tw(firstText()) + 14, null);
+        if (cat == Cat.BACK) put(Ctl.ELYTRA, tw("Statt Elytra") + 38, null);
+        if (cat == Cat.TOTEM) put(Ctl.TOTEM_GUI, tw("Auch im Inventar") + 38, null);
+        if (cat == Cat.WEAPON) put(Ctl.WEAPON_FOR, tw(weaponText()) + 14, null);
+        if (usesFriends(cat)) {
+            fx = gx; fy += 21;
+            for (String f : Cosmetics.friends()) put(Ctl.FRIEND, tw(Setting.fit(f, 80)) + 24 + (removable(f) ? 12 : 0), f);
+            put(Ctl.ADD, 110, null); put(Ctl.FOLDER, tw("Skin-Ordner") + 14, null);
+        }
+        gridY = fy + 22;
+    }
+    private static boolean removable(String f) { return c().cosFriends.contains(f); }
+    private static String firstText() { return "Ego-Sicht: " + Cosmetics.FIRST[c().cosFirst]; }
+    private static String weaponText() { return "Für: " + (c().cosWeaponFor == 0 ? "Schwerter" : c().cosWeaponFor == 1 ? "Schwerter, Äxte" : "Schwerter, Äxte, Mace"); }
+
+    private int contentH() { int n = CosLibrary.of(cat).size() + 1; return (n + cols - 1) / cols * (ch + GAP) - GAP; }
+
+    // ------------------------------------------------------------ Zeichnen
+
+    @Override
+    public void renderBackground(DrawContext ctx, int mx, int my, float delta) {
+        if (client == null || client.world == null) { super.renderBackground(ctx, mx, my, delta); return; }
+        if (Math.floorMod(c().menuStyle, 3) > 0) applyBlur(ctx);
+        ctx.fill(0, 0, width, height, 0x40000000);
+    }
+
+    private void style(Runnable r) {
+        int st = Math.floorMod(c().menuStyle, 3); boolean light = st == 1;
+        Ui.smoothActive = c().smoothFont; Ui.light = light;
+        Ui.accentOverride = st == 2 ? c().darkGlassColor & 0xFFFFFF : ModConfig.LILA;
+        Ui.TEXT = light ? 0xFF1C1B22 : Ui.TEXT_DEFAULT; Ui.MUTED = light ? 0xFF5F6070 : 0xFFB9B4CC;
+        try { r.run(); } finally { Ui.smoothActive = false; Ui.light = false; Ui.accentOverride = 0; Ui.TEXT = Ui.TEXT_DEFAULT; Ui.MUTED = Ui.MUTED_DEFAULT; }
+    }
+
+    @Override
+    public void render(DrawContext ctx, int mx, int my, float delta) {
+        super.render(ctx, mx, my, delta);
+        style(() -> { layout(); draw(ctx, mx, my); });
+    }
+
+    private int doneX() { return wx + ww - 10 - tw("Fertig") - 16; }
+    private int offX() { return doneX() - 6 - tw("Ausziehen") - 16; }
+    private int rndX() { return offX() - 6 - tw("Zufall") - 16; }
+    private int navH() { return Math.min(26, (wh - HEAD - FOOT - 4) / Cat.values().length); }
+
+    private void draw(DrawContext ctx, int mx, int my) {
+        Ui.shadow(ctx, wx, wy, ww, wh, 12, 10, 0x60);
+        Ui.box(ctx, wx, wy, ww, wh, Ui.light ? 0xD8F4F3F9 : 0xDC181622, Ui.light ? 0x99FFFFFF : 0x33A78BFA, 12);
+        ctx.drawText(textRenderer, c().smoothFont ? Text.literal("Cosmetics").setStyle(Style.EMPTY.withFont(Ui.bigFont())) : Text.literal("Cosmetics"), wx + 12, wy + 12, Ui.TEXT, false);
+        Ui.toggle(ctx, wx + 92, wy + 12, c().cosOn);
+        Ui.button(ctx, textRenderer, rndX(), wy + 8, offX() - 6 - rndX(), 17, "Zufall", Ui.in(mx, my, rndX(), wy + 8, offX() - 6 - rndX(), 17), false);
+        Ui.button(ctx, textRenderer, offX(), wy + 8, doneX() - 6 - offX(), 17, "Ausziehen", Ui.in(mx, my, offX(), wy + 8, doneX() - 6 - offX(), 17), false);
+        Ui.button(ctx, textRenderer, doneX(), wy + 8, wx + ww - 10 - doneX(), 17, "Fertig", Ui.in(mx, my, doneX(), wy + 8, wx + ww - 10 - doneX(), 17), true);
+        // Kategorien
+        int nh = navH();
+        for (Cat k : Cat.values()) {
+            int y = wy + HEAD + 2 + k.ordinal() * nh; boolean sel = k == cat, hov = Ui.in(mx, my, wx + 6, y, navW - 4, nh - 2);
+            if (sel) Ui.roundHi(ctx, wx + 6, y, navW - 4, nh - 2, 7, Ui.accent()); else if (hov) Ui.roundHi(ctx, wx + 6, y, navW - 4, nh - 2, 7, Ui.light ? 0x12000000 : 0x18FFFFFF);
+            ctx.drawText(textRenderer, Setting.fit(k.name, navW - 24), wx + 14, y + (nh - 2 - 8) / 2 + 1, sel ? Ui.textOn(Ui.accent()) : Ui.TEXT, false);
+            if (Cosmetics.pick(k) != null) Ui.roundHi(ctx, wx + navW - 9, y + (nh - 2) / 2f - 2.5f, 5, 5, 2.5f, sel ? 0xFFFFFFFF : 0xFF22C55E);
+        }
+        for (Item it : bar) control(ctx, it, mx, my);
+        grid(ctx, mx, my);
+        preview(ctx);
+        boolean h = System.currentTimeMillis() < hintUntil;
+        String f = h ? hint : !c().cosOn ? "Cosmetics sind ausgeschaltet (Schalter oben)." : CosLibrary.count() + " Cosmetics. Nur du siehst sie, für andere sieht alles normal aus.";
+        ctx.drawText(textRenderer, Setting.fit(f, ww - 24), wx + 12, wy + wh - 13, h ? Ui.accent() : Ui.MUTED, false);
+    }
+
+    private void chip(DrawContext ctx, Item it, boolean on, int mx, int my) {
+        if (on) Ui.roundHi(ctx, it.x, it.y, it.w, 17, 8, Ui.accent()); else Ui.box(ctx, it.x, it.y, it.w, 17, Ui.fieldBg(Ui.in(mx, my, it.x, it.y, it.w, 17)), Ui.fieldBorder(), 8);
+    }
+
+    private void control(DrawContext ctx, Item it, int mx, int my) {
+        int ty = it.y + 5;
+        switch (it.id) {
+            case SIZE -> { int v = Cosmetics.size(cat); ctx.drawText(textRenderer, "Größe", it.x + 2, ty, Ui.TEXT, false); Ui.slider(ctx, it.x + 36, ty, 50, (v - 50) / 110f); ctx.drawText(textRenderer, v + " %", it.x + 92, ty, Ui.TEXT, false); }
+            case MODE -> { chip(ctx, it, false, mx, my); ctx.drawText(textRenderer, "Farbe: " + Cosmetics.MODES[Cosmetics.mode(cat)], it.x + 7, ty, Ui.TEXT, false); }
+            case HUE -> {
+                for (int i = 0; i < 46; i++) ctx.fill(it.x + i * 2, it.y + 4, it.x + i * 2 + 2, it.y + 13, 0xFF000000 | hue(i / 45f));
+                float[] h = java.awt.Color.RGBtoHSB(Cosmetics.color(cat) >> 16 & 255, Cosmetics.color(cat) >> 8 & 255, Cosmetics.color(cat) & 255, null);
+                float x = it.x + (h[1] < .1f ? 90 : h[0] * 82); Ui.roundHi(ctx, x - 2, it.y + 2, 5, 13, 2.5f, 0xFFFFFFFF); Ui.roundHi(ctx, x - 1, it.y + 3, 3, 11, 1.5f, 0xFF000000 | Cosmetics.color(cat));
+            }
+            case FIRST -> { chip(ctx, it, false, mx, my); ctx.drawText(textRenderer, firstText(), it.x + 7, ty, Ui.TEXT, false); }
+            case ELYTRA -> { ctx.drawText(textRenderer, "Statt Elytra", it.x + 2, ty, Ui.TEXT, false); Ui.toggle(ctx, it.x + it.w - 28, it.y + 3, c().cosHideElytra); }
+            case TOTEM_GUI -> { ctx.drawText(textRenderer, "Auch im Inventar", it.x + 2, ty, Ui.TEXT, false); Ui.toggle(ctx, it.x + it.w - 28, it.y + 3, c().cosTotemGui); }
+            case WEAPON_FOR -> { chip(ctx, it, false, mx, my); ctx.drawText(textRenderer, weaponText(), it.x + 7, ty, Ui.TEXT, false); }
+            case FRIEND -> {
+                boolean on = it.arg.equals(Cosmetics.friendOf(cat)); CosSkins.State st = CosSkins.state(it.arg); chip(ctx, it, on, mx, my);
+                var skin = CosSkins.friend(it.arg).skin(); int col = st == CosSkins.State.OK ? -1 : 0x60FFFFFF;
+                ctx.drawTexture(RenderPipelines.GUI_TEXTURED, skin, it.x + 5, it.y + 3, 8, 8, 11, 11, 8, 8, 64, 64, col); ctx.drawTexture(RenderPipelines.GUI_TEXTURED, skin, it.x + 5, it.y + 3, 40, 8, 11, 11, 8, 8, 64, 64, col);
+                ctx.drawText(textRenderer, Setting.fit(it.arg, 80), it.x + 19, ty, st == CosSkins.State.MISSING ? (on ? 0xFFFFC4C4 : 0xFFDC2626) : on ? Ui.textOn(Ui.accent()) : Ui.TEXT, false);
+                if (removable(it.arg)) ctx.drawText(textRenderer, "x", it.x + it.w - 11, ty - 1, on ? Ui.textOn(Ui.accent()) : Ui.MUTED, false);
+            }
+            case ADD -> {
+                Ui.box(ctx, it.x, it.y, it.w, 17, Ui.inputBg(), typing ? Ui.accent() : Ui.inputBorder(), 8);
+                String s = typing ? input + ((System.currentTimeMillis() / 500) % 2 == 0 ? "_" : "") : "+ Name vom Kumpel";
+                ctx.drawText(textRenderer, Setting.fit(s, it.w - 12), it.x + 7, ty, typing ? Ui.TEXT : Ui.MUTED, false);
+            }
+            case FOLDER -> { chip(ctx, it, false, mx, my); ctx.drawText(textRenderer, "Skin-Ordner", it.x + 7, ty, Ui.TEXT, false); }
+        }
+    }
+    /** Farbleiste: alle Farben, ganz rechts Weiß. */
+    private static int hue(float f) { return f > .93f ? 0xFFFFFF : java.awt.Color.HSBtoRGB(f / .93f, .72f, 1) & 0xFFFFFF; }
+
+    private void grid(DrawContext ctx, int mx, int my) {
+        int bottom = wy + wh - FOOT; List<Def> l = CosLibrary.of(cat); String cur = Cosmetics.pick(cat);
+        scroll = Math.max(0, Math.min(Math.max(0, contentH() - (bottom - gridY)), scroll));
+        ctx.enableScissor(gx - 1, gridY, gx + gw + 1, bottom);
+        for (int i = 0; i <= l.size(); i++) {
+            int x = gx + i % cols * (cw + GAP), y = gridY + i / cols * (ch + GAP) - (int) scroll;
+            if (y + ch <= gridY || y >= bottom) continue;
+            Def d = i == 0 ? null : l.get(i - 1); boolean on = d == null ? cur == null : d.key().equals(cur), hov = my >= gridY && my < bottom && Ui.in(mx, my, x, y, cw, ch);
+            Ui.box(ctx, x, y, cw, ch, Ui.light ? 0xFF2A2838 : 0xFF1B1926, on ? Ui.accent() : hov ? Ui.withAlpha(Ui.accent(), 0xA0) : Ui.fieldBorder(), 9);
+            if (d != null) {
+                ctx.enableScissor(x + 2, Math.max(gridY, y + 2), x + cw - 2, Math.min(bottom, y + ch - 16));
+                CosRender.card(ctx, d, x + cw / 2f, y + (ch - 16) / 2f, ch - 20, hov);
+                ctx.disableScissor();
+            } else { Ui.roundHi(ctx, x + cw / 2f - 9, y + (ch - 16) / 2f - 1, 18, 2, 1, 0x80FFFFFF); }
+            Ui.roundHi(ctx, x + 1, y + ch - 16, cw - 2, 15, 8, on ? Ui.withAlpha(Ui.accent(), 0xE0) : 0xC0100E18, 4 | 8);
+            String n = Setting.fit(d == null ? "Nichts" : d.name(), cw - 8);
+            ctx.drawText(textRenderer, n, x + (cw - tw(n)) / 2, y + ch - 12, on ? Ui.textOn(Ui.accent()) : 0xFFEDEBF5, false);
+        }
+        ctx.disableScissor();
+    }
+
+    private void preview(DrawContext ctx) {
+        if (prevW == 0) return;
+        int x = wx + ww - prevW - 8, y = wy + HEAD + 2, w = prevW, h = wh - HEAD - FOOT - 4;
+        Ui.box(ctx, x, y, w, h, Ui.light ? 0xFF2A2838 : 0xFF1B1926, Ui.fieldBorder(), 10);
+        long now = System.currentTimeMillis(); boolean back = cat == Cat.BACK || cat == Cat.CAPE || cat == Cat.TRAIL;
+        // nach dem Loslassen langsam zu der Seite drehen, auf der man die Kategorie gut sieht
+        if (!turning && now - touched > 2500) { float want = (back ? 152 : -28) + 14 * (float) Math.sin(now / 1400.), d = ((want - yaw) % 360 + 540) % 360 - 180; yaw += d * .06f; }
+        float s = Math.min(h / 56f, w / 38f);
+        ctx.enableScissor(x + 1, y + 1, x + w - 1, y + h - 1);
+        CosRender.outfit(ctx, x + w / 2f, y + h * .5f + s * 17, s, yaw, 10, k -> c().cosOn ? CosLibrary.get(k, Cosmetics.pick(k)) : null, cat == Cat.TRAIL);
+        ctx.disableScissor();
+        String t = "Ziehen = drehen"; ctx.drawText(textRenderer, t, x + (w - tw(t)) / 2, y + h - 12, 0x90FFFFFF, false);
+    }
+
+    // ------------------------------------------------------------ Bedienen
+
+    private void hint(String s) { hint = s; hintUntil = System.currentTimeMillis() + 5000; }
+
+    @Override
+    public boolean mouseClicked(Click click, boolean doubled) {
+        if (click.button() != 0) return true;
+        style(() -> { layout(); clicked(click.x(), click.y()); });
+        return true;
+    }
+
+    private void clicked(double mx, double my) {
+        if (typing && bar.stream().noneMatch(i -> i.id == Ctl.ADD && Ui.in(mx, my, i.x, i.y, i.w, 17))) addFriend();
+        if (Ui.in(mx, my, wx, wy, ww, HEAD)) {
+            if (Ui.in(mx, my, wx + 86, wy + 6, 40, 22)) c().cosOn = !c().cosOn;
+            else if (Ui.in(mx, my, rndX(), wy + 8, offX() - 6 - rndX(), 17)) Cosmetics.random();
+            else if (Ui.in(mx, my, offX(), wy + 8, doneX() - 6 - offX(), 17)) c().cosPick.clear();
+            else if (Ui.in(mx, my, doneX(), wy + 8, 100, 17)) { close(); return; }
+            ModConfig.save(); return;
+        }
+        int nh = navH();
+        for (Cat k : Cat.values()) if (Ui.in(mx, my, wx + 6, wy + HEAD + 2 + k.ordinal() * nh, navW - 4, nh - 2)) { cat = k; scroll = 0; layout(); return; }
+        for (Item it : bar) if (Ui.in(mx, my, it.x, it.y, it.w, 18)) { use(it, mx); return; }
+        if (prevW > 0 && mx > wx + ww - prevW - 8) { turning = true; return; }
+        if (my < gridY || my >= wy + wh - FOOT) return;
+        List<Def> l = CosLibrary.of(cat);
+        for (int i = 0; i <= l.size(); i++) if (Ui.in(mx, my, gx + i % cols * (cw + GAP), gridY + i / cols * (ch + GAP) - (int) scroll, cw, ch)) {
+            Def d = i == 0 ? null : l.get(i - 1);
+            Cosmetics.pick(cat, d == null || d.key().equals(Cosmetics.pick(cat)) ? null : d.key());
+            if (d != null && d.friend() && Cosmetics.friends().isEmpty()) hint("Noch kein Kumpel eingetragen: Bis dahin wird dein eigener Skin benutzt.");
+            ModConfig.save(); return;
+        }
+    }
+
+    private void use(Item it, double mx) {
+        switch (it.id) {
+            case SIZE -> { sliding = true; slide(mx); return; }
+            case HUE -> { hueing = true; slide(mx); return; }
+            case MODE -> Cosmetics.mode(cat, (Cosmetics.mode(cat) + 1) % 3);
+            case FIRST -> c().cosFirst = (c().cosFirst + 1) % 3;
+            case ELYTRA -> c().cosHideElytra = !c().cosHideElytra;
+            case TOTEM_GUI -> c().cosTotemGui = !c().cosTotemGui;
+            case WEAPON_FOR -> c().cosWeaponFor = (c().cosWeaponFor + 1) % 3;
+            case FRIEND -> {
+                if (removable(it.arg) && mx > it.x + it.w - 14) { c().cosFriends.remove(it.arg); c().cosFriendOf.values().removeIf(it.arg::equals); }
+                else { Cosmetics.friendOf(cat, it.arg); if (CosSkins.state(it.arg) == CosSkins.State.MISSING) hint("Skin von " + it.arg + " nicht gefunden. Stimmt der Name?"); }
+            }
+            case ADD -> { typing = true; return; }
+            case FOLDER -> { try { java.nio.file.Files.createDirectories(CosSkins.FOLDER); net.minecraft.util.Util.getOperatingSystem().open(CosSkins.FOLDER); CosSkins.reload(); hint("Skin-Bild (64x64 PNG) in den Ordner legen, dann erscheint es hier."); } catch (Exception e) { hint("Ordner: config/pvputils-skins"); } return; }
+        }
+        ModConfig.save(); layout();
+    }
+
+    private void addFriend() {
+        typing = false; String n = input.trim(); input = "";
+        if (n.isEmpty()) return;
+        if (!CosSkins.validName(n)) { hint("Das ist kein gültiger Minecraft-Name."); return; }
+        c().cosFriends.removeIf(n::equalsIgnoreCase); c().cosFriends.add(n); Cosmetics.friendOf(cat, n); CosSkins.state(n);
+        while (c().cosFriends.size() > 30) c().cosFriends.removeFirst();
+        ModConfig.save(); layout();
+    }
+
+    private void slide(double mx) {
+        for (Item it : bar) {
+            if (sliding && it.id == Ctl.SIZE) Cosmetics.size(cat, Math.round(50 + 110 * (float) Math.max(0, Math.min(1, (mx - it.x - 36) / 50))));
+            if (hueing && it.id == Ctl.HUE) Cosmetics.color(cat, hue((float) Math.max(0, Math.min(1, (mx - it.x) / 90))));
+        }
+    }
+
+    @Override public boolean mouseDragged(Click click, double dx, double dy) { if (turning) { yaw += (float) dx * 1.1f; touched = System.currentTimeMillis(); } slide(click.x()); return true; }
+    @Override public boolean mouseReleased(Click click) { if (sliding || hueing) ModConfig.save(); turning = sliding = hueing = false; return true; }
+    @Override public boolean mouseScrolled(double mx, double my, double h, double v) { scroll -= v * 32; return true; }
+
+    @Override
+    public boolean keyPressed(KeyInput in) {
+        if (typing) {
+            if (in.key() == 259) { if (!input.isEmpty()) input = in.hasCtrlOrCmd() ? "" : input.substring(0, input.length() - 1); }
+            else if (in.key() == 257 || in.key() == 335) style(this::addFriend);
+            else if (in.key() == 256) { typing = false; input = ""; }
+            else if (in.hasCtrlOrCmd() && in.key() == 86) input = clean(client.keyboard.getClipboard());
+            return true;
+        }
+        return super.keyPressed(in);
+    }
+    private static String clean(String s) { s = s.replaceAll("[^A-Za-z0-9_]", ""); return s.length() > 16 ? s.substring(0, 16) : s; }
+    @Override public boolean charTyped(CharInput in) { if (typing) input = clean(input + Character.toString(in.codepoint())); return true; }
+
+    @Override public void close() { ModConfig.save(); client.setScreen(parent); }
+    @Override public boolean shouldPause() { return false; }
+
+    // Für den automatischen Test
+    public void testCat(Cat k) { cat = k; scroll = 0; layout(); }
+    public void testScroll(double v) { scroll = v; }
+    /** Mitte vom Bedienelement bzw. von Karte i (0 = Nichts) */
+    public int[] testBar(String id, String arg) { style(this::layout); for (Item it : bar) if (it.id.name().equals(id) && (arg == null || arg.equals(it.arg))) return new int[]{it.x + it.w / 2, it.y + 8, it.w}; return null; }
+    public int[] testCard(int i) { style(this::layout); return new int[]{gx + i % cols * (cw + GAP) + cw / 2, gridY + i / cols * (ch + GAP) - (int) scroll + ch / 2}; }
+}

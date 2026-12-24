@@ -10,13 +10,13 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /** Helle Graustufen-Kopie eines Skins, damit sich die Figur sauber einfärben lässt (Gold, Eis, Geist …). */
-final class GreySkin {
+public final class GreySkin {
     private static final Map<Identifier, Identifier> CACHE = new LinkedHashMap<>();
     private static int next;
 
     private GreySkin() {}
 
-    static Identifier of(Identifier skin) {
+    public static Identifier of(Identifier skin) {
         Identifier id = CACHE.get(skin);
         if (id != null) return id;
         id = skin; // klappt es nicht, bleibt der normale Skin

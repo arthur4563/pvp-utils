@@ -45,6 +45,7 @@ public final class PvpUtilsClient implements ClientModInitializer {
             dev.pvputils.fx.PopEffects.tick(client);
             dev.pvputils.fx.PopEvents.tick(client);
             dev.pvputils.fx.PearlTrails.tick(client);
+            dev.pvputils.cos.Cosmetics.tick(client);
             dev.pvputils.warn.TotemWarning.tick(client);
             dev.pvputils.warn.ArmorWarning.tick(client);
             dev.pvputils.round.RoundReset.tick(client);
@@ -81,6 +82,13 @@ public final class PvpUtilsClient implements ClientModInitializer {
         net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents.AFTER_ENTITIES.register(dev.pvputils.fx.NeonRings::render);
         net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents.AFTER_ENTITIES.register(dev.pvputils.fx.PopEffects::render);
         net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents.AFTER_ENTITIES.register(dev.pvputils.fx.PearlTrails::render);
+        // Cosmetics: Hut, Gesicht und Rücken hängen an der eigenen Spieler-Figur, Aura, Spur und Haustier in der Welt
+        net.fabricmc.fabric.api.client.rendering.v1.LivingEntityFeatureRendererRegistrationCallback.EVENT.register((type, renderer, helper, context) -> {
+            if (renderer instanceof net.minecraft.client.render.entity.PlayerEntityRenderer<?> r) helper.register(new dev.pvputils.cos.CosRender.Feature(r));
+        });
+        net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents.START_MAIN.register(c -> dev.pvputils.cos.CosRender.world = true);
+        net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents.END_MAIN.register(c -> dev.pvputils.cos.CosRender.world = false);
+        net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents.AFTER_ENTITIES.register(dev.pvputils.cos.CosWorld::render);
         if (Boolean.getBoolean("pvputils.prodtest")) ProdTest.register();
         DrawItemStackOverlayCallback.EVENT.register((ctx, tr, stack, x, y) -> {
             if (dev.pvputils.blast.BlastArmor.shouldFrame(stack)) dev.pvputils.blast.BlastArmor.drawFrame(ctx, x, y);

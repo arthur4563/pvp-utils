@@ -318,6 +318,7 @@ public class MainMenuScreen extends Screen {
         fx.add(new Setting.Toggle("Landepunkt", "Kurzer Ring, wo die Perle landet", () -> c().pearlTrailLand, v -> c().pearlTrailLand = v));
 
         fx.add(new Setting.Header("Hand-Items"));
+        fx.add(new Setting.Button("Cosmetics", "Hüte, Flügel, Haustiere, Waffen-Skins, Kumpel als Totem …", "Öffnen", true, () -> client.setScreen(new CosmeticsScreen(this))));
         fx.add(new Setting.Slider("Haupthand-Größe", "Item in der rechten/Haupthand", 30, 200, () -> c().handMainScale, v -> c().handMainScale = v, v -> v + " %"));
         fx.add(new Setting.Slider("Offhand-Größe", "Item in der Offhand (z.B. Totem)", 30, 200, () -> c().handOffScale, v -> c().handOffScale = v, v -> v + " %"));
         fx.add(new Setting.Slider("Seitlich", "Nach außen / innen schieben", -100, 100, () -> c().handX, v -> c().handX = v, v -> String.valueOf(v)));
@@ -484,7 +485,7 @@ public class MainMenuScreen extends Screen {
         NAV_H = wh < 260 ? 16 : 18;
         iconScale = Ui.crisp(0.75f);
         int need = (int) Math.ceil(16 * iconScale) + 4;
-        if (navY + TABS.length * Math.max(NAV_H, need) > wh - 34) { iconScale = Ui.crispDown(0.75f); need = (int) Math.ceil(16 * iconScale) + 4; }
+        if (navY + (TABS.length + 1) * Math.max(NAV_H, need) > wh - 34) { iconScale = Ui.crispDown(0.75f); need = (int) Math.ceil(16 * iconScale) + 4; }
         NAV_H = Math.max(NAV_H, need);
         int prevW = showPreview ? Math.max(120, Math.min(160, ww / 4)) : 0;
         prevX = wx + ww - prevW;
@@ -808,7 +809,14 @@ public class MainMenuScreen extends Screen {
             if (!compact()) ctx.drawText(textRenderer, TABS[i], Math.round(tx0 + tile + 6), ny + (NAV_H - 2 - 8) / 2 + 1, navText(sel, hover), false);
             if (hasMaster(i) && !compact()) Ui.roundHi(ctx, wx + side - 15, ny + (NAV_H - 2) / 2f - 2.5f, 5, 5, 2.5f, masterGet.get(i).get() ? 0xFF22C55E : (style() == 1 ? 0xFFC9C9D2 : 0xFF3A3D45));
         }
-        if (!compact() && showPreview) ctx.drawText(textRenderer, "Rechts-Shift = Menü", wx + 10, wy + wh - 14, Ui.MUTED, false);
+        { // Cosmetics: eigener Bildschirm
+            int ny = wy + navY + TABS.length * NAV_H; boolean hover = Ui.in(mx, my, wx + 6, ny, side - 12, NAV_H - 2); float isz = 16 * iconScale, tile = isz + 3, tx0 = wx + (compact() ? 7 : 8), ty0 = ny + (NAV_H - 2 - tile) / 2f;
+            if (hover) Ui.roundHi(ctx, wx + 6, ny, side - 12, NAV_H - 2, 7, style() == 1 ? 0x0D000000 : 0x12FFFFFF);
+            Ui.roundHi(ctx, tx0, ty0, tile, tile, 5, Ui.withAlpha(0xEC4899, 0x33));
+            ctx.getMatrices().pushMatrix(); ctx.getMatrices().translate(Ui.snap(tx0 + 1.5f), Ui.snap(ty0 + 1.5f)); ctx.getMatrices().scale(iconScale, iconScale); ctx.drawItem(new ItemStack(Items.GOLDEN_HELMET), 0, 0); ctx.getMatrices().popMatrix();
+            if (!compact()) { ctx.drawText(textRenderer, "Cosmetics", Math.round(tx0 + tile + 6), ny + (NAV_H - 2 - 8) / 2 + 1, navText(false, hover), false); Ui.roundHi(ctx, wx + side - 15, ny + (NAV_H - 2) / 2f - 2.5f, 5, 5, 2.5f, dev.pvputils.cos.Cosmetics.on() ? 0xFF22C55E : (style() == 1 ? 0xFFC9C9D2 : 0xFF3A3D45)); }
+        }
+        if (!compact() && showPreview && navY + (TABS.length + 1) * NAV_H < wh - 16) ctx.drawText(textRenderer, "Rechts-Shift = Menü", wx + 10, wy + wh - 14, Ui.MUTED, false);
 
         // ---------- Kopf
         boolean searching = !search.isBlank();
@@ -1215,6 +1223,7 @@ public class MainMenuScreen extends Screen {
                 return true;
             }
         }
+        if (Ui.in(mx, my, wx + 6, wy + navY + TABS.length * NAV_H, side - 12, NAV_H - 2)) { client.setScreen(new CosmeticsScreen(this)); return true; }
         // Hauptschalter
         if (search.isBlank() && hasMaster(tab) && Ui.in(mx, my, listX + listW - 22, wy + 12, 30, 18)) {
             masterSet.get(tab).accept(!masterGet.get(tab).get());

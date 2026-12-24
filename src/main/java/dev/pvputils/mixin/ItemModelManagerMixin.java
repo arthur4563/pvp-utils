@@ -17,6 +17,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class ItemModelManagerMixin {
     @Inject(method = "update", at = @At("RETURN"))
     private void pvputils$markBlastArmor(ItemRenderState state, ItemStack stack, ItemDisplayContext ctx, World world, HeldItemContext held, int seed, CallbackInfo ci) {
+        dev.pvputils.cos.CosItems.swap(state, stack, ctx, held);
         boolean blast = BlastArmor.shouldTintItem(stack);
         ((BlastTintable) state).pvputils$setTinted(blast);
         if (blast) state.addModelKey(BlastArmor.modelKey());

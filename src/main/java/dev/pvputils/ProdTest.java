@@ -34,8 +34,17 @@ final class ProdTest {
                 case 9 -> { mc.setScreen(new InvseeItemsScreen(null)); wait = 10; }
                 case 10 -> { mc.setScreen(new InvseeItemsScreen(null, true)); wait = 10; }
                 case 11 -> { mc.setScreen(new HudEditorScreen(null)); wait = 10; }
-                case 12 -> { System.out.println("[PRODTEST] OK – alle Menüs geöffnet"); wait = 100; }
-                case 13 -> { System.out.println("[PRODTEST] Update-Status: " + dev.pvputils.update.Updater.statusLines() + " Jar: " + dev.pvputils.update.Updater.ownJar()); mc.scheduleStop(); }
+                case 12 -> {
+                    var pick = new java.util.LinkedHashMap<>(dev.pvputils.config.ModConfig.get().cosPick);
+                    dev.pvputils.cos.Cosmetics.pick(dev.pvputils.cos.CosLibrary.Cat.TOTEM, "teddy");
+                    var st = new net.minecraft.client.render.item.ItemRenderState();
+                    mc.getItemModelManager().clearAndUpdate(st, new net.minecraft.item.ItemStack(net.minecraft.item.Items.TOTEM_OF_UNDYING), net.minecraft.item.ItemDisplayContext.FIXED, null, null, 0);
+                    System.out.println("[PRODTEST] Totem getauscht: " + (st.isAnimated() ? "OK" : "FEHLER"));
+                    dev.pvputils.config.ModConfig.get().cosPick = pick;
+                    mc.setScreen(new dev.pvputils.screen.CosmeticsScreen(null)); wait = 5; }
+                case 13, 14, 15, 16, 17, 18, 19, 20, 21, 22 -> { ((dev.pvputils.screen.CosmeticsScreen) mc.currentScreen).testCat(dev.pvputils.cos.CosLibrary.Cat.values()[step - 14]); wait = 4; }
+                case 23 -> { System.out.println("[PRODTEST] OK – alle Menüs geöffnet"); wait = 100; }
+                case 24 -> { System.out.println("[PRODTEST] Update-Status: " + dev.pvputils.update.Updater.statusLines() + " Jar: " + dev.pvputils.update.Updater.ownJar()); mc.scheduleStop(); }
                 default -> {}
             }
         } catch (Throwable t) {

@@ -9,6 +9,7 @@ Fabric-Mod für Minecraft 1.21.11 (nur Client).
 - **InvSee-Übersicht**: zählt die Items im Fenster, wenn der Server `/invsee` anbietet
 - **Item Lock**: gesperrte Items können nicht gedroppt werden (Taste K)
 - **Pop- und Kill-Effekte**: 70 eigene Effekte mit Live-Galerie, Favoriten und Zufall
+- **Cosmetics**: über 160 Hüte, Flügel, Umhänge, Auren, Haustiere, Waffen- und Totem-Figuren, auch mit dem Skin von Freunden
 - **Neon-Ringe, Perlen-Spur, Item-Größen**: alles einstellbar
 - **HUD-Editor und Menü**: Größe, Farben und Stil anpassen, Einstellungen als Code teilen
 - **Auto-Update** über die Releases dieses Repositories

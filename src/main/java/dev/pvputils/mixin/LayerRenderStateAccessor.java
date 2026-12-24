@@ -12,6 +12,8 @@ import java.util.List;
 public interface LayerRenderStateAccessor {
     @Accessor("tints") int[] pvputils$getTints();
     @Accessor("tints") void pvputils$setTints(int[] tints);
+    @Accessor("transform") net.minecraft.client.render.model.json.Transformation pvputils$getTransform();
+    @Accessor("particle") net.minecraft.client.texture.Sprite pvputils$getParticle();
     @Accessor("quads") List<BakedQuad> pvputils$getQuads();
     @Mutable @Accessor("quads") void pvputils$setQuads(List<BakedQuad> quads);
 }

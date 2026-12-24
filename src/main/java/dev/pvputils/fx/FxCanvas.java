@@ -32,7 +32,7 @@ public abstract class FxCanvas {
         SHARK(0, 9, 2), JAW(2, 9, 2), KRAKEN(4, 9, 2), MEDUSA(6, 9, 2), GATE(0, 11, 2), CANNON(2, 11, 2, 1), FAIL(4, 11, 2, 1), FIN(6, 11), BLADE(7, 11),
         WHEEL(2, 12), BALL(3, 12), SNAKE(4, 12), DOOR(5, 12), TOTEM_L(6, 12), TOTEM_R(7, 12),
         LOCO(0, 13, 3, 2), WAGON(3, 13, 2, 2), SAND(5, 13, 2), QUEEN(7, 13, 1, 2), KNIGHT(0, 15, 1, 2), BOARD(1, 15, 2), MATE(3, 15, 4, 1), KING_BASE(7, 15), KING_CROWN(3, 16), CROSSING(4, 16);
-        final int x, y, w, h;
+        public final int x, y, w, h;
         Sp(int cx, int cy) { this(cx, cy, 1); }
         Sp(int cx, int cy, int size) { this(cx, cy, size, size); }
         Sp(int cx, int cy, int cw, int ch) { x = cx * 128 + 1; y = cy * 128 + 1; w = cw * 128 - 2; h = ch * 128 - 2; }
