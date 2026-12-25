@@ -20,7 +20,7 @@ import java.util.Map;
 public final class CosWorld {
     private CosWorld() {}
     /** Wo der Begleiter eines Spielers gerade ist */
-    private static final class Pet { Vec3d pos; float yaw, walk; long at; }
+    private static final class Pet { Vec3d pos; float yaw, walk, run; long at; }
     private static final Map<Integer, Pet> PETS = new HashMap<>();
 
     static void tick(MinecraftClient mc) { if (mc.player == null || mc.world == null) PETS.clear(); else PETS.keySet().removeIf(id -> mc.world.getEntityById(id) == null); }
@@ -70,6 +70,6 @@ public final class CosWorld {
         float to = sp > .7 ? (float) Math.toDegrees(Math.atan2(mv.x, mv.z)) : first ? (float) Math.toDegrees(Math.atan2(cam.x - q.pos.x, cam.z - q.pos.z)) : -(float) Math.toDegrees(yaw);
         q.yaw += MathHelper.wrapDegrees(to - q.yaw) * Math.min(1, dt * 7);
         if (q.pos.add(0, .4, 0).distanceTo(cam) < .7) return;
-        Cos g = canvas(l, Cat.PET); g.walk = q.walk; if (pl != null) g.move(0, pl[1] * px * 16, 0); g.ry(q.yaw); if (pl != null) g.move(0, 4, 0).ry(pl[3]).rx(pl[4]).rz(pl[5]).move(0, -4, 0); g.scale(l.size(Cat.PET) / 100.); d.draw().draw(g); draw(ctx, g, q.pos, cam, mc);
+        Cos g = canvas(l, Cat.PET); g.walk = q.walk; g.run = q.run = (q.run + dt * q.walk) % 3600; if (pl != null) g.move(0, pl[1] * px * 16, 0); g.ry(q.yaw); if (pl != null) g.move(0, 4, 0).ry(pl[3]).rx(pl[4]).rz(pl[5]).move(0, -4, 0); g.scale(l.size(Cat.PET) / 100.); d.draw().draw(g); draw(ctx, g, q.pos, cam, mc);
     }
 }

@@ -19,7 +19,7 @@ import java.util.Random;
 /** Auswahl und Einstellungen der eigenen Cosmetics; findet auch das Outfit anderer Spieler mit der Mod. */
 public final class Cosmetics {
     private Cosmetics() {}
-    public static final String[] FIRST = {"Alles", "Nur Begleiter", "Nichts"}, MODES = {"Original", "Eigene", "Regenbogen"}, WEAPONS = {"Schwerter", "+ Äxte", "+ Mace"};
+    public static final String[] FIRST = {"Alles", "Nur Begleiter", "Nichts"}, MODES = {"Original", "Eigene", "Regenbogen"}, ELYTRA = {"Normal", "Flügel", "Umhang"}, WEAPONS = {"Schwerter", "+ Äxte", "+ Mace"};
 
     private static ModConfig c() { return ModConfig.get(); }
     private static String id(Cat k) { return k.name().toLowerCase(Locale.ROOT); }
@@ -110,7 +110,7 @@ public final class Cosmetics {
         for (int i = 0; i < 2; i++) { float h = dt / 2; vSwing += ((a - swing) * 110 - vSwing * 11) * h; swing += vSwing * h; vSide += ((b - side) * 110 - vSide * 10) * h; side += vSide * h; }
     }
     /** Zustand des eigenen Spielers für die Bewegung eintragen. */
-    static Cos state(Cos g, Look l, float walk, boolean flying) { g.walk = walk; g.flying = flying; g.swing = l.self ? swing : walk * 24; g.side = l.self ? side : 0; return g; }
+    static Cos state(Cos g, Look l, float walk, boolean flying) { l.move(g, walk, flying); g.swing = l.self ? swing : walk * 24; g.side = l.self ? side : 0; return g; }
 
     /** Wird dieses Item in der Hand als Waffen-Skin gezeigt? */
     static boolean weapon(Look l, ItemStack s) {

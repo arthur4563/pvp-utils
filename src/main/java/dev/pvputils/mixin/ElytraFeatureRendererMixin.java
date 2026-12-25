@@ -11,11 +11,11 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Elytra weglassen, solange Cosmetic-Flügel sie ersetzen. */
+/** Elytra durch die Flügel oder den Umhang aus den Cosmetics ersetzen. */
 @Mixin(ElytraFeatureRenderer.class)
 public abstract class ElytraFeatureRendererMixin {
     @Inject(method = "render(Lnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/client/render/command/OrderedRenderCommandQueue;ILnet/minecraft/client/render/entity/state/BipedEntityRenderState;FF)V", at = @At("HEAD"), cancellable = true, require = 0)
     private void pvputils$wings(MatrixStack ms, OrderedRenderCommandQueue queue, int light, BipedEntityRenderState state, float yaw, float pitch, CallbackInfo ci) {
-        if (state instanceof PlayerEntityRenderState p && CosRender.hideElytra(p)) ci.cancel();
+        if (state instanceof PlayerEntityRenderState p && ((net.minecraft.client.render.entity.feature.FeatureRenderer<?, ?>) (Object) this).getContextModel() instanceof net.minecraft.client.render.entity.model.PlayerEntityModel m && CosRender.elytra(ms, queue, light, p, m)) ci.cancel();
     }
 }

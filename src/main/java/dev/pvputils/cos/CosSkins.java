@@ -146,7 +146,7 @@ public final class CosSkins {
 
     // ------------------------------------------------------------ Umhang
 
-    private static final java.util.Set<String> LIVING = java.util.Set.of("nebula", "aurora", "magma", "void", "frost", "carbon");
+    private static final java.util.Set<String> LIVING = java.util.Set.of("drachen", "oni", "torii", "schaedel", "diamant", "kristall", "gewitter", "platine", "wolf", "nebula", "aurora", "magma", "void", "frost", "carbon");
     /** Umhang-Bild (Minecraft-Vorlage, 8-fach): leuchtende Stellen pulsieren, dazu Farbe oder Regenbogen nach der Einstellung. */
     public static Identifier cape(String key) { return cape(key, Cosmetics.me()); }
     static Identifier cape(String key, Look l) {
@@ -175,6 +175,8 @@ public final class CosSkins {
 
     // ------------------------------------------------------------ Eigener Skin
 
+    /** Ohne eigenes Bild würde Minecraft den Umhang auf die Elytra strecken. */
+    private static final AssetInfo.TextureAsset ELYTRA = new AssetInfo.TextureAssetInfo(Identifier.ofVanilla("entity/equipment/wings/elytra"), Identifier.ofVanilla("textures/entity/equipment/wings/elytra.png"));
     /** Vom Mixin: Skin eines Spielers mit Umhang; Kumpel-Skin nur bei dir selbst, damit niemand wie jemand anderes aussieht. */
     public static SkinTextures apply(net.minecraft.entity.Entity e, SkinTextures s) {
         if (e == MinecraftClient.getInstance().player) Cosmetics.me().original = s;
@@ -183,7 +185,7 @@ public final class CosSkins {
         String skin = l.self ? l.pick(Cat.SKIN) : null, cape = l.def(Cat.CAPE) == null ? null : l.pick(Cat.CAPE);
         if (skin == null && cape == null) return s;
         AssetInfo.TextureAsset body = s.body(), cp = s.cape(), el = s.elytra(); PlayerSkinType model = s.model();
-        if (cape != null) { Identifier id = cape(cape, l); cp = el = new AssetInfo.TextureAssetInfo(id, id); }
+        if (cape != null) { Identifier id = cape(cape, l); if (el == null) el = cp != null ? cp : ELYTRA; cp = new AssetInfo.TextureAssetInfo(id, id); }
         if (skin != null) { Cos.Who w = skinned(skin, new Cos.Who(body.texturePath(), model == PlayerSkinType.SLIM), l.friendOf(Cat.SKIN)); if (!w.skin().equals(body.texturePath())) body = new AssetInfo.TextureAssetInfo(w.skin(), w.skin()); model = w.slim() ? PlayerSkinType.SLIM : PlayerSkinType.WIDE; }
         return new SkinTextures(body, cp, el, model, s.secure());
     }

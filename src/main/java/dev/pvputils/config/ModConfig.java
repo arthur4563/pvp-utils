@@ -319,6 +319,8 @@ public final class ModConfig {
     /** Waffen-Skin: 0 Schwerter, 1 auch Äxte, 2 auch Mace */
     public int cosWeaponFor = 0;
     public boolean cosHideElytra = true, cosTotemGui = true;
+    /** Elytra: 0 = normal, 1 = deine Flügel, 2 = dein Umhang (cosHideElytra ist der alte Schalter davon) */
+    public int cosElytra = 1;
 
     // ---------- Andere Spieler mit der Mod ----------
     public boolean syncShare = true, syncShow = true, syncKills = true, syncExtras = true, syncHinted = false;
@@ -513,7 +515,8 @@ public final class ModConfig {
         cosFriends.removeIf(n -> !dev.pvputils.cos.CosSkins.validName(n));
         while (cosFriends.size() > 30) cosFriends.removeLast();
         syncRange = Math.max(8, Math.min(128, syncRange)); if (teamKey == null) teamKey = "";
-        cosFirst = Math.floorMod(cosFirst, 3); cosWeaponFor = Math.floorMod(cosWeaponFor, 3);
+        if (!cosHideElytra) { cosHideElytra = true; cosElytra = 2; }
+        cosElytra = Math.floorMod(cosElytra, 3); cosFirst = Math.floorMod(cosFirst, 3); cosWeaponFor = Math.floorMod(cosWeaponFor, 3);
         dev.pvputils.cos.Cosmetics.clean(cosPick);
         // Einmalig (Version 2): Items mit Anzahl 0 in der InvSee-Übersicht standardmäßig ausblenden
         if (configVersion < 2) { invseeHideZero = true; configVersion = 2; }

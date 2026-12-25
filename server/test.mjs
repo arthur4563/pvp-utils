@@ -13,5 +13,18 @@ l = await list(l.rev); ok("nur Neues kommt, Unfug wird entfernt", !l.users[A] &&
 await put(A, K, { p: { head: "krone" }, t: { head: [4, -8, 0, 15, 0, -180], back: [1, 2], face: [0, 0, 0, 0, 0, 999] } }); l = await list(l.rev); ok("Lage kommt an, kaputte wird entfernt", JSON.stringify(l.users[A].t) === '{"head":[4,-8,0,15,0,-180]}');
 await put(A, K, null); l = await list(l.rev); ok("löschen", l.users[A] === null && !(A in (await list()).users));
 ok("ungültige UUID", (await put("x", K, {}))[0] === 400); ok("zu groß", (await put(A, K, { p: { a: "x".repeat(5000) } }))[0] === 413); ok("höhere Nummer = alles neu", (await list(1e9)).full === true && B in (await list(1e9)).users);
+// Echtzeit
+const open = async (since) => { const m = [], w = new WebSocket(U.replace("http", "ws") + "/v1/live?since=" + since); w.onmessage = (e) => m.push(e.data === "pong" ? "pong" : JSON.parse(e.data)); await new Promise((r, f) => { w.onopen = r; w.onerror = f; }); return [w, m]; };
+const until = async (f, t = 3000) => { const t0 = performance.now(); while (performance.now() - t0 < t) { if (f()) return Math.round(performance.now() - t0) || 1; await new Promise((r) => setTimeout(r, 5)); } return 0; };
+const C = crypto.randomUUID(), KC = "c".repeat(32), [w1, m1] = await open(0), [w2, m2] = await open(0);
+ok("Verbindung: erst die ganze Liste", await until(() => m1.length && m2.length) && m1[0].full === true && B in m1[0].users);
+w1.send(JSON.stringify({ id: C, key: KC, data: { p: { cape: "koi" } } })); let ms = await until(() => m2.some((x) => x.users?.[C]?.p.cape === "koi")); ok("andere sehen es sofort (" + ms + " ms)", ms > 0);
+ok("Absender bekommt nur die Bestätigung", await until(() => m1.some((x) => x.ok)) && !m1.slice(1).some((x) => x.users));
+for (let i = 0; i < 20; i++) w1.send(JSON.stringify({ id: C, key: KC, data: { p: { cape: "koi" }, s: { cape: 80 + i } } })); ok("20 schnelle Wechsel, letzter Stand stimmt", await until(() => m2.at(-1).users?.[C]?.s.cape === 99) > 0 && (await list()).users[C].s.cape === 99);
+w2.send(JSON.stringify({ id: C, key: K2, data: { p: {} } })); ok("fremder Schlüssel auch hier abgelehnt", await until(() => m2.some((x) => x.error === "falscher Schlüssel")) > 0);
+w2.send("Unfug"); ok("Unfug wird abgelehnt", await until(() => m2.some((x) => x.error === "kein JSON")) > 0); w2.send("ping"); ok("Lebenszeichen", await until(() => m2.includes("pong")) > 0);
+await put(C, KC, { p: { cape: "wolf" } }); ok("Änderung über den alten Weg kommt auch sofort", await until(() => m2.some((x) => x.users?.[C]?.p.cape === "wolf")) > 0);
+const [w3, m3] = await open((await list()).rev); ok("wieder verbunden: nur Neues", await until(() => m3.length) > 0 && Object.keys(m3[0].users).length === 0);
+w1.send(JSON.stringify({ id: C, key: KC, data: null })); ok("löschen sofort", await until(() => m2.some((x) => x.users && x.users[C] === null)) > 0); w1.close(); w2.close(); w3.close();
 let n = 0; for (let i = 0; i < 25; i++) if ((await put(B, K2, { p: { back: "engel" }, s: { back: 100 + i } }))[0] === 429) n++; ok("Bremse bei zu vielen Anfragen", n > 0);
 await new Promise((r) => setTimeout(r, 1)); console.log(bad ? "FEHLER: " + bad : "ALLES OK"); process.exit(bad ? 1 : 0);

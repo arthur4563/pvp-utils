@@ -57,7 +57,7 @@ public class CosmeticsScreen extends Screen {
 
     // ------------------------------------------------------------ Leiste mit Einstellungen
 
-    private enum Ctl { SIZE, MODE, HUE, PLACE, RESET, FIRST, ELYTRA, TOTEM_GUI, WEAPON_FOR, FRIEND, ADD, FOLDER }
+    private enum Ctl { SIZE, MODE, HUE, PLACE, RESET, FLY, FIRST, ELYTRA, TOTEM_GUI, WEAPON_FOR, FRIEND, ADD, FOLDER }
     private record Item(Ctl id, int x, int y, int w, String arg) {}
     private final List<Item> bar = new ArrayList<>();
     private static boolean usesFriends(Cat k) { return CosLibrary.of(k).stream().anyMatch(Def::friend); }
@@ -74,7 +74,7 @@ public class CosmeticsScreen extends Screen {
         if (cat != Cat.SKIN) put(Ctl.MODE, tw("Farbe: Regenbogen") + 14, null);
         if (cat != Cat.SKIN && Cosmetics.mode(cat) == 1) put(Ctl.HUE, 92, null);
         if (cat == Cat.AURA || cat == Cat.PET) put(Ctl.FIRST, tw(firstText()) + 14, null);
-        if (cat == Cat.BACK) put(Ctl.ELYTRA, tw("Statt Elytra") + 38, null);
+        if (cat == Cat.BACK || cat == Cat.CAPE) { put(Ctl.ELYTRA, tw("Elytra: Umhang") + 14, null); if (prevW > 0) put(Ctl.FLY, tw("Flug-Vorschau") + 14, null); }
         if (cat == Cat.TOTEM) put(Ctl.TOTEM_GUI, tw("Auch im Inventar") + 38, null);
         if (cat == Cat.WEAPON) put(Ctl.WEAPON_FOR, tw(weaponText()) + 14, null);
         if (usesFriends(cat)) {
@@ -157,10 +157,11 @@ public class CosmeticsScreen extends Screen {
                 float[] h = java.awt.Color.RGBtoHSB(Cosmetics.color(cat) >> 16 & 255, Cosmetics.color(cat) >> 8 & 255, Cosmetics.color(cat) & 255, null);
                 float x = it.x + (h[1] < .1f ? 90 : h[0] * 82); Ui.roundHi(ctx, x - 2, it.y + 2, 5, 13, 2.5f, 0xFFFFFFFF); Ui.roundHi(ctx, x - 1, it.y + 3, 3, 11, 1.5f, 0xFF000000 | Cosmetics.color(cat));
             }
+            case FLY -> { chip(ctx, it, CosRender.flyView, mx, my); ctx.drawText(textRenderer, "Flug-Vorschau", it.x + 7, ty, CosRender.flyView ? Ui.textOn(Ui.accent()) : Ui.TEXT, false); }
             case PLACE -> { chip(ctx, it, place(), mx, my); ctx.drawText(textRenderer, placeText(), it.x + 7, ty, place() ? Ui.textOn(Ui.accent()) : Ui.TEXT, false); }
             case RESET -> { chip(ctx, it, false, mx, my); ctx.drawText(textRenderer, "Zurücksetzen", it.x + 7, ty, Ui.TEXT, false); }
             case FIRST -> { chip(ctx, it, false, mx, my); ctx.drawText(textRenderer, firstText(), it.x + 7, ty, Ui.TEXT, false); }
-            case ELYTRA -> { ctx.drawText(textRenderer, "Statt Elytra", it.x + 2, ty, Ui.TEXT, false); Ui.toggle(ctx, it.x + it.w - 28, it.y + 3, c().cosHideElytra); }
+            case ELYTRA -> { chip(ctx, it, false, mx, my); ctx.drawText(textRenderer, "Elytra: " + Cosmetics.ELYTRA[c().cosElytra], it.x + 7, ty, Ui.TEXT, false); }
             case TOTEM_GUI -> { ctx.drawText(textRenderer, "Auch im Inventar", it.x + 2, ty, Ui.TEXT, false); Ui.toggle(ctx, it.x + it.w - 28, it.y + 3, c().cosTotemGui); }
             case WEAPON_FOR -> { chip(ctx, it, false, mx, my); ctx.drawText(textRenderer, weaponText(), it.x + 7, ty, Ui.TEXT, false); }
             case FRIEND -> {
@@ -311,10 +312,11 @@ public class CosmeticsScreen extends Screen {
             case SIZE -> { sliding = true; slide(mx); return; }
             case HUE -> { hueing = true; slide(mx); return; }
             case MODE -> Cosmetics.mode(cat, (Cosmetics.mode(cat) + 1) % 3);
+            case FLY -> CosRender.flyView = !CosRender.flyView;
             case PLACE -> { placing = !place(); scroll = 0; touched = 0; }
             case RESET -> Cosmetics.unplace(cat);
             case FIRST -> c().cosFirst = (c().cosFirst + 1) % 3;
-            case ELYTRA -> c().cosHideElytra = !c().cosHideElytra;
+            case ELYTRA -> { c().cosElytra = (c().cosElytra + 1) % 3; hint(new String[]{"Elytra bleibt, wie sie ist.", "Mit Elytra siehst du deine Flügel (ohne Flügel den Umhang).", "Mit Elytra breitet sich dein Umhang beim Fliegen aus."}[c().cosElytra]); }
             case TOTEM_GUI -> c().cosTotemGui = !c().cosTotemGui;
             case WEAPON_FOR -> c().cosWeaponFor = (c().cosWeaponFor + 1) % 3;
             case FRIEND -> {
@@ -362,11 +364,12 @@ public class CosmeticsScreen extends Screen {
     private static String clean(String s) { s = s.replaceAll("[^A-Za-z0-9_]", ""); return s.length() > 16 ? s.substring(0, 16) : s; }
     @Override public boolean charTyped(CharInput in) { if (typing) input = clean(input + Character.toString(in.codepoint())); return true; }
 
-    @Override public void close() { ModConfig.save(); client.setScreen(parent); }
+    @Override public void close() { CosRender.flyView = false; ModConfig.save(); client.setScreen(parent); }
     @Override public boolean shouldPause() { return false; }
 
     // Für den automatischen Test
     public void testCat(Cat k) { cat = k; scroll = 0; layout(); }
+    public void testYaw(float y) { yaw = y; touched = System.currentTimeMillis() + 60_000; }
     public void testPlace(boolean on) { placing = on; touched = 0; layout(); }
     /** Mitte von Regler i, Breite, und Mitte der Vorschau */
     public int[] testRow(int i) { style(this::layout); return new int[]{rowX(i) + rowW() / 2, rowY(i) + 18, rowW(), wx + ww - prevW / 2 - 8, wy + wh / 2}; }

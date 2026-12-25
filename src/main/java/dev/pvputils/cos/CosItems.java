@@ -60,7 +60,7 @@ public final class CosItems {
             else { ms.translate(.5f, .5f - 8 * s, .5f); ms.scale(s, s, s); }
             if (ctx != ItemDisplayContext.GUI) CosRender.place(ms, d.cat(), data.look, data.look.size(d.cat()) / 100f);
             CosRender.face(g, ms, ctx == ItemDisplayContext.GUI || ctx.isFirstPerson());
-            d.draw().draw(g); CosRender.submit(g.out, ms, queue, light);
+            if (d.cat() == Cat.WEAPON) CosLibrary.hold(d, g); else d.draw().draw(g); CosRender.submit(g.out, ms, queue, light);
             ms.pop();
         }
         @Override public void collectVertices(Consumer<Vector3fc> c) { for (Vector3fc v : BOX) c.accept(v); }

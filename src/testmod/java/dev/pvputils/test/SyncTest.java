@@ -68,6 +68,12 @@ final class SyncTest {
             kill(mc, mate, 7); PopEffects.testAt = .45f;
         }));
         l.add(new CosTest.Shot("sync_kill_kollege", 12, () -> {}));
+        if (System.getenv("PVPU_ALT") == null) l.add(new CosTest.Shot(null, 3, () -> {
+            // Kollege klickt sich durch Umhänge; und ich mich auch
+            java.util.function.BiFunction<java.util.function.BooleanSupplier, Integer, Long> wait = (f, max) -> { long t = System.nanoTime(); while (!f.getAsBoolean() && System.nanoTime() - t < max * 1_000_000L) try { Thread.sleep(5); } catch (InterruptedException ignored) {} return (System.nanoTime() - t) / 1_000_000; };
+            for (String k : new String[]{"koi", "wolf", "karte"}) { http("/v1/me", "{\"id\":\"" + MATE + "\",\"key\":\"" + "c".repeat(32) + "\",\"data\":{\"p\":{\"head\":\"kabuto\",\"face\":\"oni\",\"back\":\"phoenix\",\"cape\":\"" + k + "\",\"pet\":\"drache\",\"aura\":\"runen\",\"weapon\":\"frost\",\"totem\":\"herz\"},\"k\":{\"style\":\"zug\",\"size\":120}}}"); long t = wait.apply(() -> Sync.look(MATE) != null && k.equals(Sync.look(MATE).pick(Cat.CAPE)), 1500); ck("Kollege wechselt auf " + k + ", ich sehe es nach " + t + " ms", t < 400); }
+            String me = mc.player.getUuid().toString(); for (String k : new String[]{"koi", "aurora", "nebula"}) { Cosmetics.pick(Cat.CAPE, k); for (int i = 0; i < 6; i++) Sync.tick(mc); long t = wait.apply(() -> http("/v1/list", null).contains("\"" + me + "\":{\"p\":{\"head\":\"krone\",\"cape\":\"" + k), 1500); ck("Ich wechsle auf " + k + ", beim Dienst nach " + t + " ms", t < 700); }
+        }));
         l.add(new CosTest.Shot("sync_aus", 12, () -> { PopEffects.testAt = -1; PopEffects.clear(); ModConfig.get().syncShow = false; }));
         l.add(new CosTest.Shot("sync_schleicht", 12, () -> { ModConfig.get().syncShow = true; mate.setSneaking(true); mate.setPose(net.minecraft.entity.EntityPose.CROUCHING); }));
         l.add(new CosTest.Shot("sync_unsichtbar", 12, () -> { mate.setSneaking(false); mate.setPose(net.minecraft.entity.EntityPose.STANDING); mate.setInvisible(true); }));

@@ -62,7 +62,7 @@ public final class CosRender {
     private static void quad(VertexConsumer vc, MatrixStack.Entry e, Q q, int light) {
         Vector3f o = q.o(), u = q.u(), v = q.v(); int li = q.kind() == Kind.LIT ? light : 0xF000F0;
         v(vc, e, q, o.x, o.y, o.z, q.u0(), q.v0(), li); v(vc, e, q, o.x + v.x, o.y + v.y, o.z + v.z, q.u0(), q.v1(), li);
-        v(vc, e, q, o.x + u.x + v.x, o.y + u.y + v.y, o.z + u.z + v.z, q.u1(), q.v1(), li); v(vc, e, q, o.x + u.x, o.y + u.y, o.z + u.z, q.u1(), q.v0(), li);
+        Vector3f b = q.bend(); v(vc, e, q, o.x + u.x + v.x + b.x, o.y + u.y + v.y + b.y, o.z + u.z + v.z + b.z, q.u1(), q.v1(), li); v(vc, e, q, o.x + u.x, o.y + u.y, o.z + u.z, q.u1(), q.v0(), li);
         if (q.kind() != Kind.GLOW) return;
         // diese Zeichenart zeigt nur die Vorderseite: Rückseite dazu
         v(vc, e, q, o.x + u.x, o.y + u.y, o.z + u.z, q.u1(), q.v0(), li); v(vc, e, q, o.x + u.x + v.x, o.y + u.y + v.y, o.z + u.z + v.z, q.u1(), q.v1(), li);
@@ -87,8 +87,28 @@ public final class CosRender {
     // ------------------------------------------------------------ Am Spieler
 
     private static boolean armor(ItemStack s) { var e = s.get(DataComponentTypes.EQUIPPABLE); return e != null && e.assetId().isPresent(); }
-    /** Flügel ersetzen die Elytra, wenn man das möchte. */
-    public static boolean hideElytra(PlayerEntityRenderState s) { Look l = Cosmetics.of(s.id); Def d = l == null ? null : l.def(Cat.BACK); return d != null && d.wings() && l.hideElytra(); }
+    private static boolean wearsElytra(PlayerEntityRenderState s) { return s.equippedChestStack.contains(DataComponentTypes.GLIDER); }
+    /** Vom Mixin: Elytra weglassen, weil Flügel sie ersetzen, oder den Umhang an ihrer Stelle zeichnen. */
+    public static boolean elytra(MatrixStack ms, OrderedRenderCommandQueue queue, int light, PlayerEntityRenderState s, PlayerEntityModel model) {
+        Look l = Cosmetics.of(s.id); int e = l == null || s.invisible ? 0 : l.elytra(); if (e != 2 || !wearsElytra(s)) return e == 1;
+        ms.push(); model.body.applyTransform(ms); ms.multiply(RotationAxis.POSITIVE_X.rotationDegrees(180)); ms.scale(1 / 16f, 1 / 16f, 1 / 16f); ms.translate(0, -24, 0);
+        Cos g = Cosmetics.state(Cosmetics.canvas(l, Cat.CAPE), l, Math.min(1, s.limbSwingAmplitude), s.isGliding);
+        // so weit offen wie die echte Elytra (angelegt 15 Grad, ganz offen 90 Grad)
+        glider(g, CosSkins.cape(l.pick(Cat.CAPE), l), Math.max(0, Math.min(1, (Math.abs(s.leftWingRoll) - .3f) / 1.1f)), l.size(Cat.CAPE) / 100f); submit(g.out, ms, queue, light); ms.pop(); return true;
+    }
+    /** Umhang als Stoff: geschlossen ein ganz normaler Umhang, beim Gleiten spannt er sich zu zwei Flügeln auf, das Bild geht durch. */
+    static void glider(Cos g, Identifier tex, float open, float size) {
+        float o = open * open * (3 - 2 * open), t = g.t, still = 1 - o;
+        g.push().move(0, 24, -2.7 - o * .3).scale(size).rx((7 + g.walk * 34 + g.swing * .4 + Cos.sin(t * 1.7) * 2) * still + 6 * o);
+        for (int s = -1; s <= 1; s += 2) g.cloth(tex, s, 1 - o * .8f, (a, b) -> {
+            // offen: oben wie über ausgebreitete Arme gespannt, unten Zacken zwischen den Falten
+            float arc = (float) Math.pow(a, .85), top = 2.6f * Cos.sin(a * 2.2), len = 19 - 6.5f * a * a + 1.6f * a - 2.6f * Math.abs(Cos.sin(a * Math.PI * 3)) * (.35f + .65f * a);
+            float x = arc * 14.5f + b * (2.5f + a * 4.5f) * a, y = top - b * len, fold = Cos.sin(a * Math.PI * 3 + Math.PI / 2) * .35f * b;
+            float z = -Cos.sin(b * Math.PI * .8) * 1.5f - a * a * 2.2f + fold + (Cos.sin(t * 5.2 - a * 3.4 - b * 1.6) * .75f + Cos.sin(t * 8.3 - a * 5) * .25f) * (a * .7f + b * .6f) + Cos.sin(t * 1.9 - a) * 1.4f * a;
+            return new Vector3f(a * 5 * still + x * o, -b * 16 * still + y * o, z * o);
+        });
+        g.pop();
+    }
 
     /** Hut, Gesicht und Rücken als Teil der Spieler-Figur (auch im Inventar und in der dritten Person). */
     public static final class Feature extends FeatureRenderer<PlayerEntityRenderState, PlayerEntityModel> {
@@ -98,7 +118,7 @@ public final class CosRender {
             Look l = Cosmetics.of(s.id); if (l == null) return;
             for (Cat k : new Cat[]{Cat.HEAD, Cat.FACE, Cat.BACK}) {
                 Def d = l.def(k);
-                if (d == null) continue;
+                if (d == null || k == Cat.BACK && d.wings() && wearsElytra(s) && l.elytra() == 2) continue;
                 boolean head = k != Cat.BACK; float size = l.size(k) / 100f;
                 ms.push();
                 (head ? getContextModel().head : getContextModel().body).applyTransform(ms);
@@ -126,7 +146,7 @@ public final class CosRender {
     // ------------------------------------------------------------ Vorschau im Menü
 
     /** Sammelt mehrere Cosmetics (jedes mit eigener Farbe) in einer gemeinsamen Ansicht. */
-    private static final class View {
+    private static class View {
         final List<Q> out = new ArrayList<>(); final float yaw, pitch;
         View(float yaw, float pitch) { this.yaw = yaw; this.pitch = pitch; }
         View add(Cat k, Consumer<Cos> f) { Cos g = Cosmetics.canvas(k); g.rx(pitch).ry(yaw); f.accept(g); out.addAll(g.out); return this; }
@@ -137,15 +157,19 @@ public final class CosRender {
     /** So viele Bildschirm-Pixel ist ein Skin-Pixel in der Vorschau groß. */
     public static float outfitScale(int w, int h) { return Math.min(h / 54f, w / 40f); }
 
+    /** Vorschau zeigt, wie es beim Fliegen aussieht. */
+    public static boolean flyView; private static float flySoft; private static long flyAt;
+
     /** Der eigene Spieler mit allem, was "of" für jede Kategorie liefert, im Feld (x, y, w, h). */
     public static void outfit(DrawContext ctx, int x, int y, int w, int h, float yaw, float pitch, java.util.function.Function<Cat, Def> of) {
-        View v = new View(yaw, pitch); Def skin = of.apply(Cat.SKIN); Cos.Who me = CosSkins.self();
+        View v = new View(yaw, pitch) { @Override View add(Cat k, Consumer<Cos> f) { return super.add(k, g -> { g.fly = flySoft; f.accept(g); }); } }; Def skin = of.apply(Cat.SKIN); Cos.Who me = CosSkins.self();
         if (skin != null) me = CosSkins.skinned(skin.key(), me, Cosmetics.friendOf(Cat.SKIN));
         Cos.Who who = me; Def wp = of.apply(Cat.WEAPON), to = of.apply(Cat.TOTEM), pet = of.apply(Cat.PET); float t = Cosmetics.canvas(Cat.SKIN).t, i = Cos.sin(t * 1.5) * 1.6f;
         Pose po = new Pose().arms(i, -i).out(4 + Math.abs(i)); if (wp != null) po.armR = 24 + i; if (to != null) po.armL = 38 - i;
+        long ft = System.nanoTime(); float fd = Math.min(.1f, (ft - flyAt) / 1e9f); flyAt = ft; flySoft += ((flyView ? 1 : 0) - flySoft) * Math.min(1, fd * 5); float fly = flySoft; int el = Cosmetics.me().elytra(); if (fly > .01f) { po.armR += (-12 - po.armR) * fly; po.armL += (-12 - po.armL) * fly; po.armOut += 14 * fly; po.legOut = 3 * fly; }
         v.add(Cat.SKIN, g -> g.doll(who, po));
-        for (Cat k : new Cat[]{Cat.HEAD, Cat.FACE, Cat.BACK, Cat.CAPE, Cat.AURA}) { Def d = of.apply(k); if (d != null) v.add(k, g -> sized(g, k, k == Cat.HEAD ? 31 : k == Cat.FACE ? 28 : k == Cat.BACK ? 19 : k == Cat.CAPE ? 24 : 0, d)); }
-        if (wp != null) v.add(Cat.WEAPON, g -> { g.push().move(-6, 22, 0).rx(-24 - i).move(0, -9.5, .5).rx(78); placed(g, Cat.WEAPON); g.scale(Cosmetics.size(Cat.WEAPON) / 100.); wp.draw().draw(g); g.pop(); });
+        for (Cat k : new Cat[]{Cat.HEAD, Cat.FACE, Cat.BACK, Cat.CAPE, Cat.AURA}) { Def d = of.apply(k); if (fly > .01f && d != null) { if (k == Cat.CAPE) { if (el == 2) v.add(k, g -> glider(g, CosSkins.cape(d.key()), fly, Cosmetics.size(k) / 100f)); continue; } if (k == Cat.BACK && d.wings() && el == 2) continue; } if (d != null) v.add(k, g -> sized(g, k, k == Cat.HEAD ? 31 : k == Cat.FACE ? 28 : k == Cat.BACK ? 19 : k == Cat.CAPE ? 24 : 0, d)); }
+        if (wp != null) v.add(Cat.WEAPON, g -> { g.push().move(-6, 22, 0).rx(-24 - i).move(0, -9.5, .5).rx(78); placed(g, Cat.WEAPON); g.scale(Cosmetics.size(Cat.WEAPON) / 100.); CosLibrary.hold(wp, g); g.pop(); });
         if (to != null) v.add(Cat.TOTEM, g -> { g.push().move(6, 22, 0).rx(-38 + i).move(0, -9.5, 0).rx(38 - i).move(0, -1, 1.5).scale(.62); placed(g, Cat.TOTEM); g.scale(Cosmetics.size(Cat.TOTEM) / 100.); to.draw().draw(g); g.pop(); });
         if (pet != null) v.add(Cat.PET, g -> { g.push().move(14, 0, 5); placed(g, Cat.PET); g.ry(-16).scale(Cosmetics.size(Cat.PET) / 100.); pet.draw().draw(g); g.pop(); });
         float s = outfitScale(w, h); CosGui.add(ctx, v.out, x, y, w, h, s, 0, s * 17.5f, null);

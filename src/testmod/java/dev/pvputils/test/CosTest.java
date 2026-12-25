@@ -19,6 +19,7 @@ import java.util.List;
 /** Fotografiert alle Cosmetics: Galerie, am Spieler, in der Hand. */
 final class CosTest {
     record Shot(String name, int ticks, Runnable setup) {}
+    private static void ck0(String t, boolean ok) { System.out.println("[AUTOTEST] " + t + ": " + (ok ? "OK" : "FEHLER")); }
     static List<Shot> shots(MinecraftClient mc) {
         List<Shot> l = new ArrayList<>(); String only = System.getenv("PVPU_COS"); if (only == null) only = "galerie,welt,hand";
         try { Files.createDirectories(CosSkins.FOLDER); try (var in = mc.getResourceManager().open(net.minecraft.util.Identifier.ofVanilla("textures/entity/player/slim/noor.png"))) { Files.write(CosSkins.FOLDER.resolve("Testkumpel.png"), in.readAllBytes()); } } catch (Exception e) { e.printStackTrace(); }
@@ -49,7 +50,7 @@ final class CosTest {
             java.util.function.Consumer<int[]> click = q -> { g[0].mouseClicked(new net.minecraft.client.gui.Click(q[0], q[1], new net.minecraft.client.input.MouseInput(0, 0)), false); g[0].mouseReleased(new net.minecraft.client.gui.Click(q[0], q[1], new net.minecraft.client.input.MouseInput(0, 0))); };
             l.add(new Shot(null, 5, () -> { mc.setScreen(g[0] = new CosmeticsScreen(null)); g[0].testCat(Cat.HEAD); }));
             l.add(new Shot(null, 5, () -> {
-                click.accept(g[0].testCard(2)); ck.accept("Karte anklicken", "heiligenschein".equals(Cosmetics.pick(Cat.HEAD)));
+                click.accept(g[0].testCard(2)); ck.accept("Karte anklicken", CosLibrary.of(Cat.HEAD).get(1).key().equals(Cosmetics.pick(Cat.HEAD)));
                 click.accept(g[0].testCard(2)); ck.accept("Nochmal klicken = aus", Cosmetics.pick(Cat.HEAD) == null);
                 click.accept(g[0].testBar("SIZE", null)); ck.accept("Größe " + Cosmetics.size(Cat.HEAD), Cosmetics.size(Cat.HEAD) != 100);
                 click.accept(g[0].testBar("MODE", null)); click.accept(g[0].testBar("HUE", null)); ck.accept("Farbe " + Integer.toHexString(Cosmetics.color(Cat.HEAD)), Cosmetics.mode(Cat.HEAD) == 1 && Cosmetics.color(Cat.HEAD) != 0x8B5CF6);
@@ -81,6 +82,37 @@ final class CosTest {
             l.add(new Shot("cos_menue", 20, () -> { mc.options.getGuiScale().setValue(2); mc.onResolutionChanged(); mc.setScreen(new dev.pvputils.screen.MainMenuScreen(null)); }));
         }
         if (only.contains("sync")) SyncTest.add(mc, l);
+        if (only.contains("flug")) {
+            List<String> w = CosLibrary.of(Cat.BACK).stream().filter(CosLibrary.Def::wings).map(CosLibrary.Def::key).toList(); String part = System.getenv("PVPU_TEIL");
+            l.add(new Shot(null, 6, () -> { mc.setScreen(null); mc.options.hudHidden = true; mc.options.setPerspective(Perspective.THIRD_PERSON_BACK); mc.player.setPitch(8); mc.player.networkHandler.sendChatCommand("gamemode survival"); mc.player.networkHandler.sendChatCommand("effect give @s resistance infinite 10"); mc.player.networkHandler.sendChatCommand("item replace entity @s armor.chest with elytra[unbreakable={}]"); }));
+            Runnable fly = () -> { mc.player.setPitch(0); mc.player.networkHandler.sendChatCommand("tp @s ~ 260 ~ 0 0"); };
+            Runnable go = () -> { mc.player.startGliding(); mc.player.networkHandler.sendPacket(new net.minecraft.network.packet.c2s.play.ClientCommandC2SPacket(mc.player, net.minecraft.network.packet.c2s.play.ClientCommandC2SPacket.Mode.START_FALL_FLYING)); };
+            for (String k : w) { l.add(new Shot("flug_a_" + k, 8, () -> { mc.options.sneakKey.setPressed(false); Cosmetics.pick(Cat.BACK, k); })); l.add(new Shot("flug_b_" + k, 14, () -> {})); l.add(new Shot("flug_c_" + k, 6, () -> mc.options.sneakKey.setPressed(true))); l.add(new Shot("flug_d_" + k, 4, () -> { mc.options.sneakKey.setPressed(false); mc.options.setPerspective(Perspective.THIRD_PERSON_FRONT); mc.player.setPitch(-6); })); l.add(new Shot(null, 1, () -> { mc.options.setPerspective(Perspective.THIRD_PERSON_BACK); mc.player.setPitch(8); })); }
+            ModConfig.get().cosElytra = 2;
+            for (int e = 0; e < 3; e++) { int q = e; l.add(new Shot("flug_u" + e, 10, () -> { Cosmetics.pick(Cat.BACK, null); Cosmetics.pick(Cat.CAPE, "kristall"); ModConfig.get().cosElytra = q; })); }
+            l.add(new Shot("flug_v0", 16, () -> { mc.setScreen(new CosmeticsScreen(null)); ((CosmeticsScreen) mc.currentScreen).testCat(Cat.CAPE); ((CosmeticsScreen) mc.currentScreen).testYaw(168); ModConfig.get().cosElytra = 2; dev.pvputils.cos.CosRender.flyView = true; }));
+            for (String k : new String[]{"welle", "karte", "diamant"}) l.add(new Shot("flug_v_" + k, 12, () -> Cosmetics.pick(Cat.CAPE, k)));
+            l.add(new Shot(null, 3, () -> { dev.pvputils.cos.CosRender.flyView = false; mc.setScreen(null); }));
+            // Bewegung darf beim Loslaufen, Stehenbleiben und Abheben nicht springen
+            l.add(new Shot(null, 2, () -> { for (String k : w) { try {
+                var m = Class.forName("dev.pvputils.cos.Look").getDeclaredMethod("move", dev.pvputils.cos.Cos.class, float.class, boolean.class); m.setAccessible(true); var at = Class.forName("dev.pvputils.cos.Look").getDeclaredField("at"); at.setAccessible(true); Object look = Cosmetics.me(); float worst = 0, soft = 0; float[] last = null; var d = CosLibrary.get(Cat.BACK, k); float t0 = 2500;
+                for (int i = 0; i < 400; i++) { soft += (((i / 60) % 2 == 0 ? 0 : 1) - soft) * .13f; float walk = soft; var g = Cosmetics.canvas(Cat.BACK); g.t = t0 + i / 60f; at.setLong(look, System.nanoTime() - 16_666_667L); m.invoke(look, g, walk, i > 240 && i < 330); d.draw().draw(g); float[] p = new float[200]; int cn = 0; for (var q : g.out) if (q.kind() == dev.pvputils.cos.Cos.Kind.LIT && cn < 200) p[cn++] = q.o().x + q.o().z; if (last != null) for (int j = 0; j < cn; j++) worst = Math.max(worst, Math.abs(p[j] - last[j])); last = p; }
+                ck0("Keine Sprünge: " + k + " " + Math.round(worst * 10) / 10f, worst < 4.5f); } catch (Exception e) { ck0("Keine Sprünge: " + k + " " + e, false); } } }));
+            l.add(new Shot(null, 12, fly)); l.add(new Shot(null, 8, go));
+            for (String k : w) { l.add(new Shot("flug_f_" + k, 7, () -> { Cosmetics.pick(Cat.CAPE, null); Cosmetics.pick(Cat.BACK, k); ModConfig.get().cosElytra = 1; if (mc.player.getY() < 120) { fly.run(); } go.run(); })); }
+            for (String k : new String[]{"kristall", "welle", "karte"}) l.add(new Shot("flug_uf_" + k, 8, () -> { Cosmetics.pick(Cat.BACK, null); Cosmetics.pick(Cat.CAPE, k); ModConfig.get().cosElytra = 2; go.run(); }));
+            l.add(new Shot("flug_uf_oben", 8, () -> { mc.player.setPitch(35); go.run(); })); l.add(new Shot("flug_uf_vorne", 8, () -> { mc.player.setPitch(-20); mc.options.setPerspective(Perspective.THIRD_PERSON_FRONT); go.run(); }));
+        }
+        if (only.contains("halt")) {
+            l.add(new Shot(null, 8, () -> { mc.setScreen(null); mc.options.hudHidden = false; mc.player.setPitch(2); mc.player.networkHandler.sendChatCommand("item replace entity @s hotbar.0 with diamond_sword"); mc.player.networkHandler.sendChatCommand("item replace entity @s weapon.offhand with air"); mc.player.getInventory().setSelectedSlot(0); }));
+            for (int v = 1; v < 2; v++) { int w = v; for (String k : new String[]{"blut", "katana", "odachi"}) l.add(new Shot("halt_" + (w == 0 ? "alt_" : "neu_") + k, 8, () -> { mc.options.setPerspective(Perspective.FIRST_PERSON); Cosmetics.pick(Cat.WEAPON, k); }));
+                l.add(new Shot("halt_" + (w == 0 ? "alt" : "neu") + "_seite", 8, () -> { Cosmetics.pick(Cat.WEAPON, "blut"); mc.setScreen(new CosmeticsScreen(null)); ((CosmeticsScreen) mc.currentScreen).testCat(Cat.WEAPON); ((CosmeticsScreen) mc.currentScreen).testYaw(90); })); l.add(new Shot(null, 2, () -> mc.setScreen(null))); }
+        }
+        if (only.contains("pro")) {
+            String[][] n = {{"kasa", "mempo", "daisho", null, null, "lung"}, {"kapuze", "augen", "schwebe", null, "drachen", "katze"}, {"schattenkrone", "led", "greifer", null, "hoelle", "wolf"}, {"schwerthalo", null, "ring", null, "ki", null}, {"katzen", null, "weiss", null, null, "katze"}, {"flammen", "hannya", "ender", null, null, null},
+                    {null, null, "schweife", null, null, "fuchs"}, {null, null, "titan", null, null, null}, {null, null, "odachi", null, null, null}, {null, null, "trio", null, null, null}, {null, null, "schwarz", null, null, null}, {null, null, "gold", null, null, null}, {null, null, "fledermaus", null, null, null}, {null, null, null, "drachen", null, null}, {null, null, null, "oni", null, null}, {null, null, null, "klingen", null, null}, {null, null, null, "torii", null, null}, {null, null, null, "schaedel", null, null}};
+            for (int i = 0; i < n.length; i++) { String[] q = n[i]; for (int v = 0; v < 2; v++) { int w = v; if (i > 6 && v == 0) continue; l.add(new Shot("cos_p_" + (i < 10 ? "0" : "") + i + (v == 0 ? "_vorne" : "_hinten"), 14, () -> { mc.setScreen(null); mc.options.hudHidden = true; mc.options.setPerspective(w == 0 ? Perspective.THIRD_PERSON_FRONT : Perspective.THIRD_PERSON_BACK); mc.player.setPitch(w == 0 ? -4 : 10); for (int k = 0; k < 6; k++) Cosmetics.pick(Cat.values()[k], q[k]); })); } }
+        }
         if (only.contains("neu")) {
             String[][] n = {{"ritterhelm", null, "schild", null, "klingen", "pinguin"}, {"eiskrone", null, "eisdrache", null, "blitz", "axolotl"}, {"diadem", null, "schmetterling", null, "falter", "axolotl"}, {"pirat", "schaedel", "seelen", null, "seelen", "phoenix"}, {"pilot", null, "adler", null, null, "phoenix"},
                     {"pharao", null, "pfau", null, "galaxie", null}, {"cowboy", null, "gitarre", null, null, "pinguin"}, {null, "gasmaske", "hologramm", null, null, "drohne"}, {null, "ninja", "schriftrolle", null, null, "fuchs"}, {null, null, "koecher", null, null, null}, {"diadem", null, "rosen", null, null, null},

@@ -18,8 +18,11 @@ public final class Cos {
     public static final Identifier ATLAS = Identifier.of("pvputils", "textures/cos/atlas.png"), GLOWS = Identifier.of("pvputils", "textures/cos/glow.png"), FX = Identifier.of("pvputils", "textures/fx/atlas.png");
     /** LIT = normal beleuchtet, SHINE = leuchtende Schicht darüber, GLOW = Schein-Bild */
     public enum Kind { LIT, SHINE, GLOW }
-    /** Fläche: Ecke o, Achsen u (nach rechts) und v (nach unten), n = Richtung nach außen */
-    public record Q(Identifier tex, Kind kind, Vector3f o, Vector3f u, Vector3f v, Vector3f n, float u0, float v0, float u1, float v1, int argb) {}
+    /** Fläche: Ecke o, Achsen u (nach rechts) und v (nach unten), n = Richtung nach außen, bend = Verschiebung der vierten Ecke (für Stoff) */
+    public record Q(Identifier tex, Kind kind, Vector3f o, Vector3f u, Vector3f v, Vector3f n, float u0, float v0, float u1, float v1, int argb, Vector3f bend) {
+        Q(Identifier tex, Kind kind, Vector3f o, Vector3f u, Vector3f v, Vector3f n, float u0, float v0, float u1, float v1, int argb) { this(tex, kind, o, u, v, n, u0, v0, u1, v1, argb, NONE); }
+        private static final Vector3f NONE = new Vector3f();
+    }
     /** Skin für Kumpel-Figuren */
     public record Who(Identifier skin, boolean slim) {}
 
@@ -28,7 +31,10 @@ public final class Cos {
     public float t, walk;
     /** Nachschwingen in Grad: nach hinten und zur Seite (Stoff, Zipfel, Laterne) */
     public float swing, side;
-    public boolean flying;
+    /** Gleitet gerade: 0 = nein, 1 = ganz, dazwischen weicher Übergang */
+    public float fly;
+    /** Aufsummierte Lauf- und Flugzeit. Für schnellere Bewegung immer diese dazuzählen und nie das Tempo mit t malnehmen, sonst springt sie bei jedem Tempowechsel. */
+    public float run, air;
     public Who who;
     /** Richtung zum Betrachter, für Bilder, die sich mitdrehen */
     public final Vector3f right = new Vector3f(1, 0, 0), up = new Vector3f(0, 1, 0);
@@ -109,6 +115,26 @@ public final class Cos {
         add(id, Kind.LIT, X, y, z, -w, 0, 0, 0, -h, 0, u, v, 11 * u, 17 * v, c); add(id, Kind.LIT, x, y, Z, w, 0, 0, 0, -h, 0, 12 * u, v, 22 * u, 17 * v, c);
         add(id, Kind.LIT, x, y, z, 0, 0, 1, 0, -h, 0, 0, v, u, 17 * v, c); add(id, Kind.LIT, X, y, Z, 0, 0, -1, 0, -h, 0, 11 * u, v, 12 * u, 17 * v, c);
         add(id, Kind.LIT, x, y, z, w, 0, 0, 0, 0, 1, u, 0, 11 * u, v, c); add(id, Kind.LIT, x, y - h, Z, w, 0, 0, 0, 0, -1, 11 * u, 0, 21 * u, v, c); return this;
+    }
+
+    /** Punkt vom Stoff: a = 0..1 von der Mitte nach außen, b = 0..1 von oben nach unten */
+    interface Cloth { Vector3f at(float a, float b); }
+    /** Eine Hälfte vom Umhang als Stoff-Netz (s = 1: linke Körperseite, -1: rechte), d = Dicke. */
+    void cloth(Identifier id, int s, float d, Cloth f) {
+        int na = 9, nb = 8, c = argb(0xFFFFFF); Vector3f[][][] p = new Vector3f[2][na + 1][nb + 1]; Vector3f back = m.transformDirection(new Vector3f(0, 0, -d / 2)), fore = new Vector3f(back).negate();
+        for (int i = 0; i <= na; i++) for (int j = 0; j <= nb; j++) { Vector3f q = f.at(i / (float) na, j / (float) nb); q.x *= s; m.transformPosition(q); p[0][i][j] = new Vector3f(q).add(back); p[1][i][j] = q.add(fore); }
+        for (int i = 0; i < na; i++) for (int j = 0; j < nb; j++) for (int k = 0; k < 2; k++) {
+            // von hinten gesehen liegt +x links im Bild; die Vorderseite ist gespiegelt daneben in der Vorlage
+            float a0 = 5 - s * 5f * i / na, a1 = 5 - s * 5f * (i + 1) / na, x0 = k == 0 ? 1 + a0 : 22 - a0, x1 = k == 0 ? 1 + a1 : 22 - a1;
+            patch(id, p[k][i][j], p[k][i + 1][j], p[k][i][j + 1], p[k][i + 1][j + 1], x0, 1 + 16f * j / nb, x1, 1 + 16f * (j + 1) / nb, k == 0 ? back : fore, c);
+        }
+        float edge = s > 0 ? 1.1f : 10.9f; Vector3f out = m.transformDirection(new Vector3f(s, 0, 0)), down = m.transformDirection(new Vector3f(0, -1, 0)), up = new Vector3f(down).negate();
+        for (int j = 0; j < nb; j++) patch(id, p[0][na][j], p[1][na][j], p[0][na][j + 1], p[1][na][j + 1], edge, 1 + 16f * j / nb, edge + .1f, 1 + 16f * (j + 1) / nb, out, c);
+        for (int i = 0; i < na; i++) { float a0 = 6 - s * 5f * i / na, a1 = 6 - s * 5f * (i + 1) / na; patch(id, p[0][i][nb], p[0][i + 1][nb], p[1][i][nb], p[1][i + 1][nb], a0, 16.8f, a1, 16.9f, down, c); patch(id, p[0][i][0], p[0][i + 1][0], p[1][i][0], p[1][i + 1][0], a0, 1.1f, a1, 1.2f, up, c); }
+    }
+    private void patch(Identifier id, Vector3f o, Vector3f u, Vector3f v, Vector3f w, float u0, float v0, float u1, float v1, Vector3f side, int c) {
+        Vector3f x = new Vector3f(u).sub(o), y = new Vector3f(v).sub(o), n = new Vector3f(x).cross(y); if (n.lengthSquared() < 1e-9f) return; n.normalize(); if (n.dot(side) < 0) n.negate();
+        out.add(new Q(id, Kind.LIT, new Vector3f(o), x, y, n, u0 / 64f, v0 / 32f, u1 / 64f, v1 / 32f, c, new Vector3f(w).sub(o).sub(x).sub(y)));
     }
 
     // ------------------------------------------------------------ Spieler-Figur

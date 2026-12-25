@@ -71,7 +71,7 @@ public final class Sync {
 
     private static int ticks;
     public static void tick(MinecraftClient mc) {
-        if (ticks++ % 20 != 0) return;
+        if (ticks++ % 4 != 0) return;
         boolean test = System.getProperty("pvputils.syncUrl") != null;
         online = mc.world != null && mc.player != null && (mc.getCurrentServerEntry() != null || test);
         ModConfig c = ModConfig.get();
@@ -96,7 +96,7 @@ public final class Sync {
             int[] pl = Cosmetics.me().place(k); if (pl != null) { JsonArray a = new JsonArray(); for (int v : pl) a.add(v); t0.add(n, a); }
             String fr = d.friend() ? Cosmetics.friendOf(k) : null; if (fr != null && c.cosFriends.contains(fr)) f.addProperty(n, fr);
         }
-        if (c.cosWeaponFor != 0) x.addProperty("w", c.cosWeaponFor); if (!c.cosHideElytra) x.addProperty("e", 0);
+        if (c.cosWeaponFor != 0) x.addProperty("w", c.cosWeaponFor); if (c.cosElytra != 1) x.addProperty("e", c.cosElytra);
         o.add("p", p); o.add("s", s); o.add("m", m); o.add("c", col); o.add("f", f); o.add("t", t0); o.add("o", x);
         if (PopEffects.on(true)) {
             PopEffects.Style t = PopEffects.own(true); JsonObject k = new JsonObject(); JsonArray fav = new JsonArray(); if (t.key().equals(PopEffects.RANDOM)) t.fav().stream().limit(40).forEach(fav::add);
@@ -107,12 +107,44 @@ public final class Sync {
 
     // ------------------------------------------------------------ Im Hintergrund
 
+    /** Offene Verbindung zum Dienst: Änderungen gehen sofort raus und kommen sofort an. */
+    private static final class Live implements java.net.http.WebSocket.Listener {
+        final java.util.concurrent.ConcurrentLinkedQueue<String> in = new java.util.concurrent.ConcurrentLinkedQueue<>(); final StringBuilder part = new StringBuilder(); volatile boolean closed;
+        @Override public java.util.concurrent.CompletionStage<?> onText(java.net.http.WebSocket w, CharSequence d, boolean last) { part.append(d); if (part.length() > MAX) { closed = true; w.abort(); return null; } if (last) { in.add(part.toString()); part.setLength(0); } w.request(1); return null; }
+        @Override public java.util.concurrent.CompletionStage<?> onClose(java.net.http.WebSocket w, int code, String why) { closed = true; return null; }
+        @Override public void onError(java.net.http.WebSocket w, Throwable t) { closed = true; }
+    }
+    private static java.net.http.WebSocket ws; private static Live live; private static long liveAt, pingAt, heardAt, sendAt; private static boolean waiting, noLive;
+    private static void hangUp() { if (ws != null) { try { ws.sendClose(1000, ""); } catch (Exception ignored) {} ws.abort(); } ws = null; live = null; waiting = false; }
+
+    /** true = die offene Verbindung steht; false = es geht nur über das Nachfragen alle 30 Sekunden (alter Dienst). */
+    private static boolean live(UUID id, String m, long now) throws Exception {
+        if (noLive && now - liveAt < 600_000) return false;
+        if (ws != null && (live.closed || now - heardAt > 100_000)) { hangUp(); liveAt = now; return true; }
+        if (ws == null) {
+            if (now - liveAt < 3000L << Math.min(6, fails)) return true;
+            liveAt = now; Live l = new Live();
+            try { ws = http.newWebSocketBuilder().connectTimeout(Duration.ofSeconds(10)).header("User-Agent", "pvp-utils").buildAsync(URI.create(url.replaceFirst("^http", "ws") + "/v1/live?since=" + rev), l).get(15, java.util.concurrent.TimeUnit.SECONDS); }
+            catch (java.util.concurrent.ExecutionException e) { if (e.getCause() instanceof java.net.http.WebSocketHandshakeException h && h.getResponse().statusCode() == 404) { noLive = true; return false; } throw e; }
+            noLive = false; live = l; heardAt = pingAt = now; sent = null; sentAt = 0; // nach dem Verbinden immer einmal melden
+        }
+        for (String t; (t = live.in.poll()) != null; ) {
+            heardAt = now; if (t.equals("pong")) continue; JsonObject o = JsonParser.parseString(t).getAsJsonObject();
+            if (o.has("users")) take(o, id);
+            else { waiting = false; if (o.has("ok")) saved(now); else if (o.get("error").getAsString().equals("falscher Schlüssel")) { refused = true; status = "Outfit gehört zu einem anderen Computer"; } else sent = null; }
+        }
+        if (now - pingAt > 40_000) { pingAt = now; ws.sendText("ping", true); }
+        // höchstens 4x pro Sekunde und erst, wenn das Letzte angekommen ist: so ist immer der neueste Stand unterwegs
+        if (id != null && !refused && now - sendAt > 250 && (!waiting || now - sendAt > 8000)) { loadKey(); if (sentAt == 0 ? m != null || stored : m == null ? stored : !m.equals(sent)) { keepKey(); sendAt = sentAt = now; waiting = true; sent = m; ws.sendText(body(id, m), true); } }
+        fails = 0; return true;
+    }
+
     private static void loop() {
         http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
         while (true) {
-            try { Thread.sleep(1000); if (online) step(System.currentTimeMillis()); }
+            try { Thread.sleep(50); if (online) step(System.currentTimeMillis()); else if (ws != null) hangUp(); }
             catch (InterruptedException e) { return; }
-            catch (Exception e) { fails++; waitUntil = System.currentTimeMillis() + Math.min(600_000, 15_000L << Math.min(5, fails)); status = "Dienst nicht erreichbar"; }
+            catch (Exception e) { hangUp(); fails++; waitUntil = System.currentTimeMillis() + Math.min(600_000, 15_000L << Math.min(5, fails)); status = "Dienst nicht erreichbar"; }
         }
     }
 
@@ -124,6 +156,7 @@ public final class Sync {
             if (url == null) { status = "Dienst noch nicht eingerichtet"; return; }
         }
         ModConfig c = ModConfig.get(); UUID id = self; String m = mine;
+        if (live(id, m, now)) return;
         // Hochladen: 3 Sekunden nach der letzten Änderung, sonst einmal am Tag als Lebenszeichen
         if (id != null && !refused && now - mineAt > 3000) { loadKey(); if (m == null ? stored : !m.equals(sent) || now - sentAt > 86_400_000L) upload(id, m, now); }
         if ((c.syncShow || c.syncKills) && now - polledAt > POLL) { polledAt = now; download(id); }
@@ -149,18 +182,25 @@ public final class Sync {
     }
 
     private static void upload(UUID id, String data, long now) throws Exception {
-        if (!Files.exists(KEY)) Files.writeString(KEY, key + "\n0\n"); // vor dem Senden sichern, sonst könnte man sein eigenes Outfit nie mehr ändern
-        String a = send(HttpRequest.newBuilder(URI.create(url + "/v1/me")).header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString("{\"id\":\"" + id + "\",\"key\":\"" + key + "\",\"data\":" + (data == null ? "null" : data) + "}")), 200);
+        keepKey();
+        String a = send(HttpRequest.newBuilder(URI.create(url + "/v1/me")).header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString(body(id, data))), 200);
         if (a == null) { refused = true; status = "Outfit gehört zu einem anderen Computer"; return; }
-        sent = data; sentAt = now; stored = data != null; Files.writeString(KEY, key + "\n" + (stored ? 1 : 0) + "\n"); if (stored) hint = true;
+        sent = data; saved(now);
     }
+    private static String body(UUID id, String data) { return "{\"id\":\"" + id + "\",\"key\":\"" + key + "\",\"data\":" + (data == null ? "null" : data) + "}"; }
+    /** Vor dem Senden sichern, sonst könnte man sein eigenes Outfit nie mehr ändern. */
+    private static void keepKey() throws Exception { if (!Files.exists(KEY)) Files.writeString(KEY, key + "\n0\n"); }
+    private static void saved(long now) throws Exception { sentAt = now; boolean s = sent != null; if (s != stored || !Files.exists(KEY)) Files.writeString(KEY, key + "\n" + (s ? 1 : 0) + "\n"); stored = s; if (s) hint = true; }
 
     private static void download(UUID me) throws Exception {
-        JsonObject o = JsonParser.parseString(send(HttpRequest.newBuilder(URI.create(url + "/v1/list?since=" + rev)).GET(), 200)).getAsJsonObject();
+        JsonObject o = JsonParser.parseString(send(HttpRequest.newBuilder(URI.create(url + "/v1/list?since=" + rev)).GET(), 200)).getAsJsonObject(); take(o, me);
+    }
+    /** Neue Outfits übernehmen. */
+    private static void take(JsonObject o, UUID me) {
         if (o.get("full").getAsBoolean()) PEERS.clear();
         for (var e : o.getAsJsonObject("users").entrySet()) try {
             UUID id = UUID.fromString(e.getKey());
-            if (e.getValue().isJsonNull() || id.equals(me)) PEERS.remove(id); else PEERS.put(id, peer(e.getValue().getAsJsonObject()));
+            if (e.getValue().isJsonNull() || id.equals(me)) PEERS.remove(id); else { Peer p = peer(e.getValue().getAsJsonObject()), old = PEERS.get(id); if (p.look != null && old != null) p.look.from(old.look); PEERS.put(id, p); }
         } catch (Exception ignored) {} // ein kaputter Eintrag soll nicht alle anderen verhindern
         rev = o.get("rev").getAsInt(); if (!refused) status = "Verbunden, " + PEERS.size() + (PEERS.size() == 1 ? " anderer Spieler" : " andere Spieler");
     }
@@ -181,7 +221,7 @@ public final class Sync {
             if (f.has(n) && CosSkins.validName(f.get(n).getAsString())) friend.put(n, f.get(n).getAsString());
             if (t.has(n) && t.get(n).isJsonArray() && t.getAsJsonArray(n).size() == 6) { int[] v = new int[6]; for (int i = 0; i < 6; i++) { int max = i < 3 ? Cosmetics.MOVE : Cosmetics.TURN; v[i] = Math.max(-max, Math.min(max, t.getAsJsonArray(n).get(i).getAsInt())); } place.put(n, v); }
         }
-        Look look = pick.isEmpty() ? null : new Look(pick, size, mode, color, friend, place, num(x, "w", 0, 0, 2), num(x, "e", 1, 0, 1) == 1);
+        Look look = pick.isEmpty() ? null : new Look(pick, size, mode, color, friend, place, num(x, "w", 0, 0, 2), num(x, "e", 1, 0, 2));
         PopEffects.Style kill = null; JsonObject k = sub(o, "k");
         if (k.has("style")) {
             String st = k.get("style").getAsString(); List<String> fav = new ArrayList<>();
