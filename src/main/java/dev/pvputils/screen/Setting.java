@@ -215,7 +215,8 @@ public abstract class Setting {
         private final Supplier<String> get; private final Consumer<String> set; private final String placeholder;
         private boolean focused; private int tick;
         public TextInput(String l, String d, String placeholder, Supplier<String> get, Consumer<String> set) { super(l, d); this.placeholder = placeholder; this.get = get; this.set = set; }
-        private int fw(int w) { return Math.min(150, w * 2 / 5); }
+        protected int fw(int w) { return Math.min(150, w * 2 / 5); }
+        protected int max() { return 120; }
         @Override protected int controlWidth(int w) { return fw(w); }
         @Override protected void renderControl(DrawContext c, int x, int y, int w, int mx, int my) {
             int fw = fw(w), fx = x + w - fw;
@@ -244,15 +245,43 @@ public abstract class Setting {
             }
             if (key == 257 || key == 335) { focused = false; return true; } // Enter
             if (ctrl && key == 86) { // Strg+V
-                set.accept(v + MinecraftClient.getInstance().keyboard.getClipboard().replace("\n", ""));
+                String p = v + MinecraftClient.getInstance().keyboard.getClipboard().replace("\n", "").replace("\r", ""); set.accept(p.length() > max() ? p.substring(0, max()) : p);
                 return true;
             }
             return key != 256; // Escape schließt trotzdem
         }
         @Override public boolean chr(String s) {
             if (!focused) return false;
-            if (get.get().length() < 120) set.accept(get.get() + s);
+            if (get.get().length() < max()) set.accept(get.get() + s);
             return true;
         }
+    }
+
+    /** Auto-Text: Feld für die Nachricht, rechts die Taste. */
+    public static class KeyText extends TextInput {
+        private static final int KEY = 74;
+        private final dev.pvputils.config.ModConfig.KeyText t; private boolean waiting;
+        public KeyText(int n, dev.pvputils.config.ModConfig.KeyText t) { super("Text " + n, "Auto-Text: Nachricht oder /Befehl auf eine Taste legen", n == 1 ? "z. B. gg oder /spawn" : "Text oder /Befehl", () -> t.text, v -> t.text = v); this.t = t; }
+        @Override protected int fw(int w) { return w; }
+        @Override protected int max() { return 240; }
+        @Override public void render(DrawContext c, int x, int y, int w, int mx, int my) {
+            super.renderControl(c, x, y, w - KEY - 5, mx, my); int kx = x + w - KEY; boolean hov = Ui.in(mx, my, kx, y + 4, KEY, 17), bad = !waiting && dev.pvputils.text.AutoText.taken(t.key);
+            Ui.box(c, kx, y + 4, KEY, 17, waiting ? Ui.withAlpha(Ui.accent(), 0x40) : Ui.inputBg(), waiting || hov ? Ui.withAlpha(Ui.accent(), 0xB0) : bad ? 0x90F59E0B : Ui.inputBorder(), 6);
+            String s = fit(waiting ? "Taste …" : t.key.isEmpty() ? "Keine Taste" : dev.pvputils.text.AutoText.show(t.key), KEY - 8);
+            c.drawText(tr(), s, kx + (KEY - tr().getWidth(s)) / 2, y + 9, !waiting && t.key.isEmpty() ? Ui.MUTED : Ui.TEXT, false);
+        }
+        @Override public boolean click(double mx, double my, int x, int y, int w) {
+            if (Ui.in(mx, my, x + w - KEY, y + 4, KEY, 17)) { waiting = !waiting; return true; }
+            return super.click(mx, my, x, y, w - KEY - 5);
+        }
+        @Override public void unfocus() { super.unfocus(); waiting = false; }
+        @Override public boolean key(int key, boolean ctrl) {
+            if (!waiting) return super.key(key, ctrl);
+            if (key == 256 || key == 259 || key == 261) t.key = ""; else if (key > 0) t.key = dev.pvputils.text.AutoText.keyName(key); // Escape, Rücktaste, Entf = keine Taste
+            waiting = false; return true;
+        }
+        /** Seitentasten der Maus gehen auch. */
+        public boolean mouse(int button) { if (!waiting || button < 2) return false; t.key = dev.pvputils.text.AutoText.mouseName(button); waiting = false; return true; }
+        @Override public boolean chr(String s) { return waiting || super.chr(s); }
     }
 }

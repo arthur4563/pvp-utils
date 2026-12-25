@@ -31,19 +31,20 @@ import java.util.UUID;
 /** Hauptmenü "Seitenleiste": Module links, Einstellungen in der Mitte, Live-Vorschau rechts. */
 public class MainMenuScreen extends Screen {
     private static int lastTab = 0;
-    private static final String[] TABS = {"Blast", "Totem Pops", "Warnungen", "InvSee", "Item Lock", "Effekte", "HUD", "Allgemein"};
-    private static final String[] TITLES = {"Blast Checker", "Totem Pops", "Warnungen", "InvSee", "Item Lock", "Effekte", "HUD", "Allgemein"};
+    private static final String[] TABS = {"Blast", "Totem Pops", "Warnungen", "InvSee", "Item Lock", "Effekte", "HUD", "Allgemein", "Auto-Text"};
+    private static final String[] TITLES = {"Blast Checker", "Totem Pops", "Warnungen", "InvSee", "Item Lock", "Effekte", "HUD", "Allgemein", "Auto-Text"};
     private static final String[] DESCS = {
-            "Färbt Rüstung mit Explosionsschutz ein", "Zählt, wer wie viele Totems poppt",
+            "Färbt Explosionsschutz und Egaps ein", "Zählt, wer wie viele Totems poppt",
             "Kein Totem, Rüstung fast kaputt",
             "Zeigt bei /invsee, was der Gegner hat", "Gesperrte Items kann man nicht droppen",
             "Pop-Effekte und Item-Größen",
-            "Listen und Anzeigen verschieben", dev.pvputils.update.Updater.ENABLED ? "Updates, Tasten und Konfig" : "Runden, Menü und Konfig"};
+            "Listen und Anzeigen verschieben", dev.pvputils.update.Updater.ENABLED ? "Updates, Tasten und Konfig" : "Runden, Menü und Konfig",
+            "Taste drücken = Text oder Befehl senden"};
     private static final Item[] ICONS = {Items.NETHERITE_CHESTPLATE, Items.TOTEM_OF_UNDYING, Items.BELL,
-            Items.ENDER_EYE, Items.TRIPWIRE_HOOK, Items.FIREWORK_ROCKET, Items.FILLED_MAP, Items.COMPARATOR};
+            Items.ENDER_EYE, Items.TRIPWIRE_HOOK, Items.FIREWORK_ROCKET, Items.FILLED_MAP, Items.COMPARATOR, Items.WRITABLE_BOOK};
     /** Welche Konfig-Felder "Zurücksetzen" pro Modul auf Standard setzt (Feldname beginnt mit …). */
-    private static final String[][] RESET_PREFIX = {{"blast"}, {"totem"}, {"warn", "armorWarn"}, {"invsee"}, {"lock"}, {"popFx", "hand", "dropped", "ring", "pearl", "sync"},
-            {"hud", "totemHud", "hideOnTab"}, {"update", "accentColor", "round", "menu", "moduleColors", "smoothFont", "darkGlass"}};
+    private static final String[][] RESET_PREFIX = {{"blast", "egap"}, {"totem"}, {"warn", "armorWarn"}, {"invsee"}, {"lock"}, {"popFx", "hand", "dropped", "ring", "pearl", "sync"},
+            {"hud", "totemHud", "hideOnTab"}, {"update", "accentColor", "round", "menu", "moduleColors", "smoothFont", "darkGlass"}, {"autoText"}};
     /** Höhe einer Zeile in der Seitenleiste (bei wenig Höhe etwas kleiner). */
     private int NAV_H = 18;
     /** Größe der Item-Icons in der Seitenleiste (scharf: ganze Bildschirm-Pixel pro Icon-Pixel). */
@@ -52,7 +53,7 @@ public class MainMenuScreen extends Screen {
     private boolean showPreview = true;
     /** Eigene Farbe pro Modul (einstellbar unter Allgemein → Farben). */
     /** Farb-Platz pro Tab (Effekte hat keinen eigenen und nimmt Lila). */
-    private static final int[] COLOR_SLOT = {0, 1, 2, 4, 5, -1, 6, 7};
+    private static final int[] COLOR_SLOT = {0, 1, 2, 4, 5, -1, 6, 7, -1};
     private int moduleColor(int i) { int k = COLOR_SLOT[i]; return k < 0 ? ModConfig.LILA : c().moduleColors.get(k) & 0xFFFFFF; }
     /** Breite der Seitenleiste: 118 normal, 30 kompakt (nur Icons) bei wenig Platz. */
     private int side = 118, navY = 58;
@@ -101,6 +102,12 @@ public class MainMenuScreen extends Screen {
         }
         blast.add(new Setting.Cycle("Mindest-Stufe", "Ab welcher Stufe markiert wird", new String[]{"Stufe I", "Stufe II", "Stufe III", "Stufe IV"},
                 () -> c().blastMinLevel - 1, v -> c().blastMinLevel = v + 1));
+        blast.add(0, new Setting.Header("Blast Checker"));
+        blast.add(new Setting.Header("Egap-Färber"));
+        blast.add(new Setting.Toggle("Egaps färben", "Verzauberte Goldäpfel: Inventar, Hand, Boden, Gegner", () -> c().egapEnabled, v -> c().egapEnabled = v));
+        blast.add(new Setting.ColorPick("Egap-Farbe", "Farbe für verzauberte Goldäpfel", () -> c().egapColor, v -> c().egapColor = v));
+        blast.add(new Setting.Toggle("Normale Goldäpfel", "Auch normale Goldäpfel färben", () -> c().egapNormal, v -> c().egapNormal = v));
+        blast.add(new Setting.ColorPick("Goldapfel-Farbe", "Farbe für normale Goldäpfel", () -> c().egapNormalColor, v -> c().egapNormalColor = v));
         tabs.add(blast);
 
         // ---------------- Totem
@@ -429,6 +436,12 @@ public class MainMenuScreen extends Screen {
         }));
         tabs.add(gen);
 
+        // ---------------- Auto-Text
+        List<Setting> txt = new ArrayList<>(); c().fillKeyTexts();
+        for (int i = 0; i < ModConfig.KEY_TEXTS; i++) txt.add(new Setting.KeyText(i + 1, c().autoTexts.get(i)));
+        txt.add(new Setting.Cycle("Beim Drücken", "Sofort senden oder erst im Chat ansehen", new String[]{"Senden", "Chat öffnen"}, () -> c().autoTextMode, v -> c().autoTextMode = v));
+        tabs.add(txt);
+
         // Hauptschalter im Kopf (statt einer Zeile "Modul aktiv")
         masterGet.clear(); masterSet.clear();
         master(() -> c().blastEnabled, v -> c().blastEnabled = v);
@@ -439,6 +452,7 @@ public class MainMenuScreen extends Screen {
         master(() -> c().popFxEnabled, v -> c().popFxEnabled = v);
         master(null, null);
         master(null, null);
+        master(() -> c().autoTextEnabled, v -> c().autoTextEnabled = v);
         for (List<Setting> l : tabs) l.removeIf(st -> st.label.equals("Modul aktiv"));
         tabs.get(4).removeIf(st -> st.label.equals("Übersicht"));
     }
@@ -930,7 +944,22 @@ public class MainMenuScreen extends Screen {
         y += 14;
         ModConfig cfg = c();
         switch (TABS[tab]) {
+            case "Auto-Text" -> {
+                int n = 0; for (ModConfig.KeyText t : cfg.autoTexts) if (!t.key.isEmpty() && !t.text.isBlank() && n < 6) {
+                    n++; String k = Setting.fit(dev.pvputils.text.AutoText.show(t.key), 40); int kw = textRenderer.getWidth(k) + 10;
+                    Ui.box(ctx, x, y, kw, 15, previewBg(), Ui.fieldBorder(), 4); ctx.drawText(textRenderer, k, x + 5, y + 4, Ui.TEXT, false);
+                    ctx.drawText(textRenderer, Setting.fit(t.text, w - kw - 6), x + kw + 6, y + 4, Ui.MUTED, false); y += 19;
+                }
+                for (var part : textRenderer.wrapLines(Text.literal((n == 0 ? "Links den Text eintragen, rechts auf die Taste klicken und eine drücken. " : "") + "Mit / am Anfang ist es ein Befehl. Escape oder Entf löscht die Taste. Orange = Taste ist schon belegt."), w)) { ctx.drawText(textRenderer, part, x, y + 2, Ui.MUTED, false); y += 11; }
+            }
             case "Blast" -> {
+                if (search.isBlank() && subIndex() == 1) {
+                    float bs = Ui.crisp(2f); int boxH = 60; Item[] it = {Items.ENCHANTED_GOLDEN_APPLE, Items.GOLDEN_APPLE};
+                    Ui.box(ctx, x, y, w, boxH, previewBg(), Ui.fieldBorder(), 8);
+                    for (int i = 0; i < 2; i++) { var m = ctx.getMatrices(); m.pushMatrix(); m.translate(Ui.snap(x + w * (i * 2 + 1) / 4f - 8 * bs), Ui.snap(y + boxH / 2f - 8 * bs)); m.scale(bs, bs); ctx.drawItem(new ItemStack(it[i]), 0, 0); m.popMatrix(); }
+                    ctx.drawText(textRenderer, "Links Egap, rechts normal", x, y + boxH + 6, Ui.MUTED, false);
+                    return;
+                }
                 // Die Item-Bilder haben unterschiedlich viel leeren Rand: so versetzt, dass die Abstände gleich sind
                 // (sichtbare Zeilen laut Textur: Helm 3–11, Brust 2–14, Hose 2–13, Schuhe 3–12, 2 Pixel Abstand).
                 int[] off = {0, 12, 27, 40};
@@ -1232,6 +1261,7 @@ public class MainMenuScreen extends Screen {
 
     private boolean clicked(Click click, boolean doubled) {
         double mx = click.x(), my = click.y();
+        if (click.button() > 1) for (Setting st : visible()) if (st instanceof Setting.KeyText k && k.mouse(click.button())) { ModConfig.save(); return true; }
         if (click.button() != 0) return super.mouseClicked(click, doubled);
         // Suchfeld
         boolean wasSearch = searchFocused;

@@ -149,6 +149,7 @@ final class CosTest {
             }
             dev.pvputils.cos.CosRender.reuse = true;
         }));
+        if (only.contains("text")) TextTest.add(mc, l);
         if (only.contains("emote")) {
             l.add(new Shot(null, 4, () -> { ModConfig.get().cosPick.clear(); mc.setScreen(null); mc.options.hudHidden = true;
                 float[][] box = {{-4, 24, -4, 8, 8, 8}, {-4, 12, -2, 8, 12, 4}, {-8, 12, -2, 4, 12, 4}, {4, 12, -2, 4, 12, 4}, {-4, 0, -2, 4, 12, 4}, {0, 0, -2, 4, 12, 4}}, joint = {{0, 24}, {0, 24}, {-5, 22}, {5, 22}, {-2, 12}, {2, 12}}; int bad = 0;

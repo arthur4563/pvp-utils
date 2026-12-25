@@ -29,6 +29,15 @@ public final class ModConfig {
     /** Version der Konfig, für einmalige Umstellungen. */
     public int configVersion = 0;
 
+    /** Immer genau KEY_TEXTS Plätze, nichts davon null. */
+    public void fillKeyTexts() {
+        if (autoTexts == null) autoTexts = new ArrayList<>();
+        while (autoTexts.size() > KEY_TEXTS) autoTexts.removeLast();
+        while (autoTexts.size() < KEY_TEXTS) autoTexts.add(new KeyText());
+        for (int i = 0; i < KEY_TEXTS; i++) { KeyText t = autoTexts.get(i); if (t == null) autoTexts.set(i, t = new KeyText()); if (t.key == null) t.key = ""; if (t.text == null) t.text = ""; if (t.text.length() > 240) t.text = t.text.substring(0, 240); }
+        autoTextMode = Math.max(0, Math.min(1, autoTextMode));
+    }
+
     // ---------- Allgemein ----------
     public int accentColor = 0xFF000000 | LILA;
 
@@ -45,6 +54,23 @@ public final class ModConfig {
     /** Auch einfärben, wenn die Mod "Blast Checker" installiert ist (sonst färbt nur sie). */
     public boolean blastWithOther = false;
     public int blastMinLevel = 1;
+
+    // ---------- Egap-Färber ----------
+    /** Verzauberte Goldäpfel in eigener Farbe (alles, was ein Item zeigt: Inventar, Hand, Boden) */
+    public boolean egapEnabled = true;
+    public int egapColor = 0xFFB14CFF;
+    /** Auch normale Goldäpfel */
+    public boolean egapNormal = false;
+    public int egapNormalColor = 0xFFFFC83D;
+
+    // ---------- Auto-Text ----------
+    /** Taste drücken = Nachricht oder Befehl */
+    public static final class KeyText { public String key = "", text = ""; }
+    public static final int KEY_TEXTS = 10;
+    public boolean autoTextEnabled = true;
+    /** 0 = sofort senden, 1 = Chat öffnen und Text eintragen */
+    public int autoTextMode = 0;
+    public List<KeyText> autoTexts = new ArrayList<>();
 
     // ---------- Totem Pop Counter ----------
     public boolean totemEnabled = true;
@@ -506,6 +532,7 @@ public final class ModConfig {
         if (totemChatFormat == null) totemChatFormat = new ModConfig().totemChatFormat;
         if (totemDeathFormat == null) totemDeathFormat = new ModConfig().totemDeathFormat;
         blastMinLevel = Math.max(1, Math.min(4, blastMinLevel));
+        fillKeyTexts();
         while (invseeItems.size() > 42) invseeItems.remove(invseeItems.size() - 1);
         if (cosPick == null) cosPick = new java.util.LinkedHashMap<>();
         if (cosSize == null) cosSize = new java.util.LinkedHashMap<>();
