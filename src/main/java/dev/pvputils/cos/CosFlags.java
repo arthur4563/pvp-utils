@@ -48,9 +48,9 @@ public final class CosFlags {
         float t = g.t, s = 1 + g.walk * .5f;
         cloth(g, false, flip ? 1 : 0, flip ? 0 : 1, 0, 1, g.far ? 6 : 12, g.far ? 2 : 5, (a, b) -> { float k = a * a * (3 - 2 * a) * .6f + a * .4f, z = (Cos.sin(t * 4.1 - a * 5.4 + b * .7 + lag) * 1.05f + Cos.sin(t * 6.7 - a * 9 - b * 1.3 + lag) * .34f) * k * w * .085f * s; return new Vector3f(a * w * .97f, -b * h - a * a * h * .10f * (1 - g.walk * .8f) + Cos.sin(t * 3.3 - a * 4 + lag) * k * h * .03f, z); });
     }
-    /** Hochkantes Banner, oben fest. */
+    /** Hochkantes Banner, oben fest; bleibt immer vor der Ebene z = 0, damit nichts durchsticht. */
     static void banner(Cos g, float w, float h, double lag) {
-        float t = g.t; cloth(g, true, 0, 1, 0, 1, 5, 9, (a, b) -> new Vector3f((a - .5f) * w, -b * h, (Cos.sin(t * 2.6 - b * 3.6 + a * 1.1 + lag) * .7f + Cos.sin(t * 4.4 - b * 6 + lag) * .22f) * b * h * .06f - b * b * h * (.05f + g.walk * .35f)));
+        float t = g.t; cloth(g, true, 0, 1, 0, 1, 5, 9, (a, b) -> new Vector3f((a - .5f) * w, -b * h, (Cos.sin(t * 2.6 - b * 3.6 + a * 1.1 + lag) * .7f + Cos.sin(t * 4.4 - b * 6 + lag) * .22f) * b * h * .05f + b * h * (.055f + b * g.walk * .22f)));
     }
     /** Kleine gerade Flagge (z. B. auf Wangen, Hut, Sockel): Mitte im Nullpunkt, schaut nach +z. */
     static void flat(Cos g, float w, float h) { cloth(g, false, 0, 1, 0, 1, 1, 1, (a, b) -> new Vector3f((a - .5f) * w, (.5f - b) * h, 0)); }
