@@ -361,6 +361,7 @@ public class MainMenuScreen extends Screen {
         gen.add(new Setting.Header("Updates"));
         gen.add(new Setting.Toggle("Nach Updates suchen", "Beim Start auf GitHub nachschauen", () -> c().updateCheck, v -> c().updateCheck = v));
         gen.add(new Setting.Toggle("Automatisch installieren", "Neue Version laden, aktiv nach Neustart", () -> c().updateAuto, v -> c().updateAuto = v));
+        gen.add(new Setting.Toggle("Bei jedem Neustart updaten", "Lädt beim Schließen, nächster Start = neueste Version", () -> c().updateOnRestart, v -> c().updateOnRestart = v));
         gen.add(new Setting.Button("Jetzt prüfen", "Sofort nach einer neuen Version suchen", "Prüfen", true, () -> dev.pvputils.update.Updater.check(true)));
         gen.add(new Setting.Header("Runden-Reset"));
         gen.add(new Setting.Toggle("Runden-Reset", "Zähler leeren, wenn ein neues Duel anfängt", () -> c().roundReset, v -> c().roundReset = v));

@@ -264,6 +264,8 @@ public final class ModConfig {
     // ---------- Updates ----------
     public boolean updateCheck = true;
     public boolean updateAuto = true;
+    /** Beim Schließen nach Updates schauen, damit der nächste Start sofort die neueste Version hat */
+    public boolean updateOnRestart = true;
 
     // ---------- Runden-Reset ----------
     public boolean roundReset = true;

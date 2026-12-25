@@ -32,6 +32,7 @@ public final class PvpUtilsClient implements ClientModInitializer {
     public void onInitializeClient() {
         ModConfig.load();
         dev.pvputils.update.Updater.onStart();
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STOPPING.register(c -> dev.pvputils.update.Updater.onStop());
         KeyBinding.Category category = KeyBinding.Category.create(Identifier.of(MOD_ID, "main"));
         menuKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.pvputils.menu", InputUtil.Type.KEYSYM, InputUtil.GLFW_KEY_RIGHT_SHIFT, category));
 

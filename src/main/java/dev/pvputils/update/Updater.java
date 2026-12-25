@@ -70,6 +70,8 @@ public final class Updater {
         Path own = ownJar();
         if (own == null || own.getParent() == null) return;
         String cur = currentVersion();
+        // Reste von abgebrochenen Downloads
+        try (DirectoryStream<Path> ds = Files.newDirectoryStream(own.getParent(), "pvp-utils-*.jar.download")) { for (Path p : ds) Files.deleteIfExists(p); } catch (Exception ignored) {}
         try (DirectoryStream<Path> ds = Files.newDirectoryStream(own.getParent(), "pvp-utils-*.jar")) {
             for (Path p : ds) {
                 if (p.equals(own)) continue;
@@ -83,20 +85,37 @@ public final class Updater {
     }
 
     /** Neueste Version auf GitHub suchen (im Hintergrund). */
-    public static void check(boolean manual) {
+    public static void check(boolean manual) { start(manual, false); }
+
+    private static volatile Thread worker;
+    /** install = auch laden, wenn "Automatisch installieren" aus ist. */
+    private static synchronized void start(boolean manual, boolean install) {
         if (running) return;
         running = true;
         status = "prüfe…";
         Thread t = new Thread(() -> {
-            try { run(manual); }
+            try { run(manual, install); }
             catch (Exception e) { status = "Fehler: " + e.getClass().getSimpleName(); System.out.println("[PvP Utils] Update-Check fehlgeschlagen: " + e); }
             finally { running = false; }
         }, "PvPUtils-Updater");
         t.setDaemon(true);
+        worker = t;
         t.start();
     }
 
-    private static void run(boolean manual) throws Exception {
+    /** Beim Schließen: neueste Version schon jetzt laden, dann ist sie direkt beim nächsten Start aktiv. Wartet höchstens 12 Sekunden. */
+    public static void onStop() {
+        if (!ModConfig.get().updateOnRestart || ownJar() == null) return;
+        long end = System.currentTimeMillis() + 12_000;
+        try {
+            Thread t = worker; if (running && t != null) t.join(Math.max(1, end - System.currentTimeMillis())); // läuft gerade schon eine Suche?
+            start(false, true); t = worker;
+            if (t != null) t.join(Math.max(1, end - System.currentTimeMillis()));
+            System.out.println("[PvP Utils] Update beim Schließen: " + status);
+        } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+    }
+
+    private static void run(boolean manual, boolean install) throws Exception {
         HttpClient http = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).connectTimeout(Duration.ofSeconds(10)).build();
         String api = System.getProperty("pvputils.updateApi", "https://api.github.com/repos/" + REPO + "/releases/latest");
         HttpRequest req = HttpRequest.newBuilder(URI.create(api))
@@ -128,7 +147,7 @@ public final class Updater {
             }
         }
         Path own = ownJar();
-        if (!ModConfig.get().updateAuto || own == null || url == null) {
+        if (!ModConfig.get().updateAuto && !install || own == null || url == null) {
             status = "Update " + tag + " verfügbar";
             toast("PvP Utils " + tag + " verfügbar", own == null ? "Bitte von GitHub laden" : "Im Menü installieren");
             return;
