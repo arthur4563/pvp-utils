@@ -82,7 +82,7 @@ final class CosTest {
         }
         if (only.contains("sync")) SyncTest.add(mc, l);
         if (only.contains("spinne")) {
-            for (int v = 0; v < 4; v++) { int w = v; l.add(new Shot("spinne_" + v, 14, () -> { mc.setScreen(null); mc.options.hudHidden = true; Cosmetics.pick(Cat.BACK, "spinne"); Cosmetics.pick(Cat.HEAD, "hoerner"); mc.options.setPerspective(w == 2 ? Perspective.THIRD_PERSON_FRONT : Perspective.THIRD_PERSON_BACK); mc.player.setPitch(w == 2 ? -4 : 12); mc.options.forwardKey.setPressed(w == 1); if (w == 3) mc.player.equipStack(EquipmentSlot.CHEST, new ItemStack(Items.NETHERITE_CHESTPLATE)); })); }
+            for (int v = 0; v < 4; v++) { int w = v; l.add(new Shot("spinne_" + v, 14, () -> { mc.setScreen(null); mc.options.hudHidden = true; Cosmetics.pick(Cat.BACK, "spinne"); Cosmetics.pick(Cat.HEAD, "zylinder"); mc.options.setPerspective(w == 2 ? Perspective.THIRD_PERSON_FRONT : Perspective.THIRD_PERSON_BACK); mc.player.setPitch(w == 2 ? -4 : 12); mc.options.forwardKey.setPressed(w == 1); if (w == 3) mc.player.equipStack(EquipmentSlot.CHEST, new ItemStack(Items.NETHERITE_CHESTPLATE)); })); }
             l.add(new Shot("spinne_karte", 12, () -> { mc.player.equipStack(EquipmentSlot.CHEST, ItemStack.EMPTY); mc.setScreen(new CosmeticsScreen(null)); ((CosmeticsScreen) mc.currentScreen).testCat(Cat.BACK); ((CosmeticsScreen) mc.currentScreen).testScroll(120); }));
             for (int gs = 2; gs <= 4; gs++) { int q = gs; l.add(new Shot("nav_" + gs, 14, () -> { mc.options.getGuiScale().setValue(q); mc.onResolutionChanged(); var m = new dev.pvputils.screen.MainMenuScreen(null); mc.setScreen(m); m.testSelectTab(7); })); }
         }

@@ -67,7 +67,7 @@ public final class CosLibrary {
             switch (b) { case "a" -> m.rotateY(d(g.flying ? 6 + s * 4 : 34 + s * 7 * k)).rotateZ(d(g.flying ? -14 + s * 5 : s * 4 * k)); case "b" -> m.rotateZ(d(g.flying ? -4 : l * 4 * k)); case "c" -> m.rotateZ(d(g.flying ? 16 : -4 + l * 6 * k)); default -> { int i = b.charAt(1) - '0'; m.rotateZ(d((1.5 - i) * (g.flying ? 1.5 : -5 + slow(g, 1.25, 1.1) * 2.4 * k))); } } });
         wings("aether", "Ätherklingen", (g, b, m) -> { if (b.equals("a")) { m.rotateY(d(g.flying ? 8 : 26 + slow(g, 1, 0) * 5)); return; } int i = b.charAt(1) - '0'; float p = sin(g.t * 1.7 - i * .7); m.rotateZ(d((g.flying ? -i * 3 + 8 : 0) + p * 2.6)).translate(p * .55f + (g.flying ? 1.4f : 0), 0, sin(g.t * 1.1 + i) * .3f); });
         wings("mecha", "Mecha-Flügel", (g, b, m) -> { double s = slow(g, .9, 0); switch (b) { case "a" -> m.rotateY(d(g.flying ? 6 : 30 + s * 4)).rotateZ(d(s * 2)); case "b" -> m.rotateZ(d(g.flying ? 14 : s * 3)); default -> { int i = b.charAt(1) - '0'; double st = Math.max(0, sin(g.t * .7 - i * .35)); m.rotateZ(d(g.flying ? 16 - i * 2 : st * st * 7)).translate(0, (float) (-st * st * .5), 0); } } });
-        add("spinne", "Spinnenbeine", g -> { CosModel.draw(g, "spinne_kern", CosModel.REST); spider(g, 0); g.push().scale(-1, 1, 1); spider(g, 2.1); g.pop(); });
+        add("spinne", "Spinnenbeine", g -> pair(g, "spinne", (q, b, m) -> { char p = b.charAt(0); if (p == 'a' || p == 'b') m.rotateZ(d(sin(q.t * 2.6 + (b.charAt(1) - '0') * 1.3) * 7)); }));
         model("katana", "Katana", "katana", (g, b, m) -> { if (b.equals("band")) m.rotateX(d(g.swing * .9 + g.walk * 16 + sin(g.t * 2.1) * 3)).rotateZ(d(g.side * .6)); });
         still("klingen", "Zwillingsklingen");
         add("rucksack", "Rucksack", g -> { CosModel.draw(g, "rucksack", (b, m) -> { if (b.equals("laterne")) m.rotateX(d(g.swing * 1.1 + sin(g.t * 1.6) * 3)).rotateZ(d(g.side * 1.1 + sin(g.t * 1.1) * 2)); }); g.bill(Sp.GLOW, 4.9, 15.6, -5.4, 4.2 + sin(g.t * 9) * .2, 0xFFB43C, .4); });
@@ -125,17 +125,6 @@ public final class CosLibrary {
             pair(g, key, (q, b, m) -> { if (g.flying) switch (b) { case "a" -> m.rotateY(d(5 + s * 4)).rotateZ(d(-18 + s * 6)); case "b" -> m.rotateZ(d(-6 + l * 4)); default -> m.rotateZ(d(24 + e * 4)); }
                 else switch (b) { case "a" -> m.rotateY(d(33 + s * 6 * k)).rotateZ(d(6 + s * 4 * k)); case "b" -> m.rotateY(d(4 + l * 4 * k)).rotateZ(d(l * 3 * k)); default -> m.rotateY(d(6 + e * 6 * k)).rotateZ(d(-14 + e * 5 * k)); } });
             if (extra != null) extra.draw(g); });
-    }
-    /** Vier Beine einer Seite: tasten im Stehen einzeln herum, krabbeln beim Laufen, strecken sich beim Gleiten nach hinten. off = Versatz der Seite. */
-    private static void spider(Cos g, double off) {
-        CosModel.draw(g, "spinne", (b, m) -> {
-            int k = b.charAt(1) - '0'; double t = g.t + off, slow = t * 1.5 - k * 1.1, run = g.t * 11 + k * Math.PI * .5 + off * 1.5, w = g.walk, tap = Math.max(0, sin(t * .9 + k * 1.9) - .82) * 5.5;
-            switch (b.charAt(0)) {
-                case 'a' -> m.rotateY(d(g.flying ? 34 - k * 4 : sin(slow * .8) * 4 + sin(run) * 9 * w + g.swing * .25)).rotateZ(d(g.flying ? 16 - k * 12 + sin(slow) * 2 : sin(slow) * 4.5 + sin(run + 1.2) * 9 * w + tap * 15));
-                case 'b' -> m.rotateZ(d(g.flying ? 44 + sin(slow - .6) * 3 : sin(slow - .8) * 6 + sin(run + .4) * 11 * w - tap * 18));
-                default -> m.rotateZ(d(g.flying ? 18 : sin(slow - 1.5) * 7 + sin(run - .4) * 9 * w + Math.max(0, tap * sin(g.t * 24)) * 16));
-            }
-        });
     }
     /** Kurzes Zucken alle paar Sekunden (0..1). */
     private static float twitch(double t) { double p = t % 4.6; return p < .5 ? Math.abs(sin(p * 12.6)) * (float) (1 - p * 2) : 0; }

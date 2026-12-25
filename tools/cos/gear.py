@@ -109,31 +109,12 @@ for r0, y, h in ((2.6, 1.4, 1.2), (3.8, 2.4, 1.8), (4.4, 4, 4), (4, 7.8, 2.6), (
 n_ = m.bone('nest'); 
 for i in range(10): n_.box(-2.6, 0, 3, 5.2, 1.6 + i % 3 * .4, 1.2, wood(0x6A4A30), rot=(8, i * 36, (i % 3 - 1) * 9), pivot=(0, .8, 0))
 
-# =============================================================== Spinnenbeine (rechte Seite, die linke ist gespiegelt)
-def chitin(c, band=None, hair=.10):
-    """Panzer mit feinen Härchen, heller Kante oben und dunklen Ringen."""
-    r = ramp(c, 9, .38, 1.55, .06)
-    def f(q):
-        q.base(.07, .20, .16, 1.6, 4); q.L += hair * (noise(q.w, q.h, q.seed + 3, 1, 3) - .5); l = q.x if q.w >= q.h else q.y
-        if q.face in ('south', 'north', 'up') and min(q.w, q.h) > 2: q.L += .13 * (q.y == 1)
-        q.paint(r)
-        if band is not None and max(q.w, q.h) > 8: n = max(q.w, q.h); q.put((l == 2) | (l == n - 3), band)
+# =============================================================== Spinnenbeine (rechte Seite, die linke ist gespiegelt): schlicht und dünn, nur die Spitzen rot
+def plain(c, soft=.26):
+    def f(q): q.c = rgb(c) * (1 - soft + soft * np.random.RandomState(q.seed % 2**31).rand(q.h, q.w))[..., None]
     return f
-CH, CJ, CL_ = chitin(0x3A3048, 0x1A1522), chitin(0x241D30), with_(chitin(0x7A1428), lambda q: q.g.__setitem__(slice(None), .35))
-RG = lamp(0xFF2A48)
-m = Model('spinne')
-for k, (y, up, fwd, L1, L2) in enumerate(((21.6, 58, 14, 8.6, 9.6), (19.6, 30, 24, 8.2, 9.2), (17.6, 2, 24, 7.6, 8.4), (15.6, -24, 14, 6.8, 7.4))):
-    a = m.bone(f'a{k}', (1.9, y, -3.4), rot=(0, fwd, up)); x = 1.9
-    a.cbox(x, y, -3.4, 2, 2, 1.9, CJ); a.box(x + .6, y - .85, -4.2, L1 * .62, 1.7, 1.6, CH).box(x + .6 + L1 * .6, y - .7, -4.1, L1 * .4, 1.4, 1.4, CH)
-    for i in range(3): a.box(x + 1.6 + i * 1.9, y + .7, -3.55, .35, 1.1 - i * .15, .3, CJ, rot=(0, 0, -34))
-    a.box(x + 1.4, y - .3, -4.36, L1 * .34, .5, .2, RG)
-    X = x + .6 + L1; b = m.bone(f'b{k}', (X, y, -3.4), f'a{k}', rot=(0, 0, -78 + k * 6))
-    b.cbox(X, y, -3.4, 1.9, 1.9, 1.8, CJ).cbox(X, y, -4.4, .8, .8, .3, RG); b.box(X + .5, y - .65, -4.05, L2 * .6, 1.3, 1.3, CH).box(X + .5 + L2 * .58, y - .5, -3.9, L2 * .42, 1, 1, CH)
-    for i in range(2): b.box(X + 1.6 + i * 2, y + .5, -3.55, .3, .9, .3, CJ, rot=(0, 0, -34))
-    Z = X + .5 + L2; c = m.bone(f'c{k}', (Z, y, -3.4), f'b{k}', rot=(0, 0, -30)); c.cbox(Z, y, -3.4, 1.2, 1.2, 1.2, CJ).box(Z + .3, y - .4, -3.8, 1.8, .8, .8, CL_).box(Z + 2, y - .25, -3.65, 1.5, .5, .5, CL_)
-m = Model('spinne_kern'); b = m.bone('b')
-def hour(q):
-    chitin(0x2E2640)(q)
-    if q.face == 'north': q.art(['RRRRR', '.RRR.', '..R..', '.RRR.', 'RRRRR'], {'R': 0xFF2A48}, glow='R')
-b.box(-2.4, 14.2, -4.3, 4.8, 8.8, 2.2, chitin(0x3A3048)).box(-1.9, 15.6, -5.2, 3.8, 6, 1.1, hour).box(-1.5, 22.8, -4.1, 3, 1, 1.8, CJ).box(-1.3, 13, -4.1, 2.6, 1.4, 1.8, CJ).both(1.7, 16.6, -4.9, .9, .9, .9, CJ).both(1.7, 19.4, -4.9, .9, .9, .9, CJ)
-b.both(2, 12.8, 2.05, 1, 11.2, .35, leather(0x1C1824)).both(2, 23.9, -2.4, 1, .35, 4.8, leather(0x1C1824))
+m = Model('spinne'); X, Y0, Z = 1.4, 20, -2.6
+for k in range(4):
+    y = Y0 - k * 2; m.bone(f'h{k}', (X, y, Z), rot=(0, 24, 0)); a = m.bone(f'a{k}', (X, y, Z), f'h{k}', rot=(0, 0, 62 - k * 34)); a.box(X, y - .6, Z - .6, 7.4, 1.2, 1.2, plain(0x2A2030), dens=1)
+    b = m.bone(f'b{k}', (X + 7.2, y, Z), f'a{k}', rot=(0, 0, -62)); b.box(X + 7.2, y - .5, Z - .5, 7.4, 1, 1, plain(0x352840), dens=1)
+    c = m.bone(f'c{k}', (X + 14.4, y, Z), f'b{k}', rot=(0, 0, -24)); c.box(X + 14.4, y - .3, Z - .3, 2.2, .6, .6, plain(0xB01E3C, .07), dens=1)
