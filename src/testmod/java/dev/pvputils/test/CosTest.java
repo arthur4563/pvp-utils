@@ -81,6 +81,11 @@ final class CosTest {
             l.add(new Shot("cos_menue", 20, () -> { mc.options.getGuiScale().setValue(2); mc.onResolutionChanged(); mc.setScreen(new dev.pvputils.screen.MainMenuScreen(null)); }));
         }
         if (only.contains("sync")) SyncTest.add(mc, l);
+        if (only.contains("spinne")) {
+            for (int v = 0; v < 4; v++) { int w = v; l.add(new Shot("spinne_" + v, 14, () -> { mc.setScreen(null); mc.options.hudHidden = true; Cosmetics.pick(Cat.BACK, "spinne"); Cosmetics.pick(Cat.HEAD, "hoerner"); mc.options.setPerspective(w == 2 ? Perspective.THIRD_PERSON_FRONT : Perspective.THIRD_PERSON_BACK); mc.player.setPitch(w == 2 ? -4 : 12); mc.options.forwardKey.setPressed(w == 1); if (w == 3) mc.player.equipStack(EquipmentSlot.CHEST, new ItemStack(Items.NETHERITE_CHESTPLATE)); })); }
+            l.add(new Shot("spinne_karte", 12, () -> { mc.player.equipStack(EquipmentSlot.CHEST, ItemStack.EMPTY); mc.setScreen(new CosmeticsScreen(null)); ((CosmeticsScreen) mc.currentScreen).testCat(Cat.BACK); ((CosmeticsScreen) mc.currentScreen).testScroll(120); }));
+            for (int gs = 2; gs <= 4; gs++) { int q = gs; l.add(new Shot("nav_" + gs, 14, () -> { mc.options.getGuiScale().setValue(q); mc.onResolutionChanged(); var m = new dev.pvputils.screen.MainMenuScreen(null); mc.setScreen(m); m.testSelectTab(7); })); }
+        }
         if (only.contains("hand")) {
             l.add(new Shot(null, 6, () -> { mc.setScreen(null); mc.options.hudHidden = false; mc.options.forwardKey.setPressed(false); mc.options.setPerspective(Perspective.FIRST_PERSON); mc.player.setPitch(6); ModConfig.get().cosPick.clear(); mc.player.networkHandler.sendChatCommand("item replace entity @s weapon.offhand with totem_of_undying"); mc.player.networkHandler.sendChatCommand("item replace entity @s hotbar.0 with diamond_sword"); mc.player.networkHandler.sendChatCommand("item replace entity @s hotbar.1 with totem_of_undying"); mc.player.networkHandler.sendChatCommand("item replace entity @s hotbar.2 with air"); mc.player.getInventory().setSelectedSlot(0); }));
             List<CosLibrary.Def> w = CosLibrary.of(Cat.WEAPON), t = CosLibrary.of(Cat.TOTEM), s = CosLibrary.of(Cat.SKIN), p = CosLibrary.of(Cat.PET);

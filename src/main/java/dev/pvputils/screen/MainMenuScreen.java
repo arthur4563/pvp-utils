@@ -499,6 +499,10 @@ public class MainMenuScreen extends Screen {
         int need = (int) Math.ceil(16 * iconScale) + 4;
         if (navY + (TABS.length + 1) * Math.max(NAV_H, need) > wh - 34) { iconScale = Ui.crispDown(0.75f); need = (int) Math.ceil(16 * iconScale) + 4; }
         NAV_H = Math.max(NAV_H, need);
+        // bei wenig Höhe Zeilen und Icons kleiner, damit nichts hinter den Knöpfen unten verschwindet
+        if (!compact() && wh < 260) navY = 54;
+        int room = (wh - (showPreview ? 8 : 30) - navY) / (TABS.length + 1);
+        if (room < NAV_H) { NAV_H = Math.max(10, room); while (16 * iconScale + 3 > NAV_H && iconScale > .45f) iconScale -= 1 / Ui.guiScale(); iconScale = Math.max(.3f, iconScale); }
         int prevW = showPreview ? Math.max(120, Math.min(160, ww / 4)) : 0;
         prevX = wx + ww - prevW;
         listX = wx + side + 18;
@@ -807,7 +811,7 @@ public class MainMenuScreen extends Screen {
             int mc = style() == 2 ? dg() : moduleColor(i);
             if (sel) {
                 Ui.roundHi(ctx, wx + 6, ny, side - 12, NAV_H - 2, 7, Ui.withAlpha(mc, 0x2E));
-                Ui.roundHi(ctx, wx + 3, ny + 4, 2.5f, NAV_H - 10, 1.25f, 0xFF000000 | mc);
+                Ui.roundHi(ctx, wx + 3, ny + 3, 2.5f, NAV_H - 8, 1.25f, 0xFF000000 | mc);
             } else if (hover) Ui.roundHi(ctx, wx + 6, ny, side - 12, NAV_H - 2, 7, style() == 1 ? 0x0D000000 : 0x12FFFFFF);
             // Icon auf einem kleinen Feld in der Modul-Farbe (Icon scharf skaliert)
             float isz = 16 * iconScale, tile = isz + 3;
