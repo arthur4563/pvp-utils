@@ -311,6 +311,8 @@ public final class ModConfig {
     public Map<String, String> cosPick = new java.util.LinkedHashMap<>();
     public Map<String, Integer> cosSize = new java.util.LinkedHashMap<>(), cosMode = new java.util.LinkedHashMap<>(), cosColor = new java.util.LinkedHashMap<>();
     public Map<String, String> cosFriendOf = new java.util.LinkedHashMap<>();
+    /** Verschobene Cosmetics: "kategorie_name" -> zur Seite, hoch, nach vorne (Viertel-Pixel), drehen, neigen, kippen (Grad) */
+    public Map<String, int[]> cosPlace = new java.util.LinkedHashMap<>();
     public List<String> cosFriends = new ArrayList<>();
     /** In der Ego-Sicht: 0 alles, 1 nur Begleiter, 2 nichts */
     public int cosFirst = 1;
@@ -504,6 +506,8 @@ public final class ModConfig {
         if (cosColor == null) cosColor = new java.util.LinkedHashMap<>();
         if (cosFriendOf == null) cosFriendOf = new java.util.LinkedHashMap<>();
         if (cosFriends == null) cosFriends = new ArrayList<>();
+        if (cosPlace == null) cosPlace = new java.util.LinkedHashMap<>();
+        dev.pvputils.cos.Cosmetics.cleanPlace(cosPlace);
         cosSize.replaceAll((k, v) -> v == null ? 100 : Math.max(50, Math.min(160, v)));
         cosMode.values().removeIf(java.util.Objects::isNull); cosColor.values().removeIf(java.util.Objects::isNull);
         cosFriends.removeIf(n -> !dev.pvputils.cos.CosSkins.validName(n));

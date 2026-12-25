@@ -103,6 +103,7 @@ public final class CosRender {
                 ms.push();
                 (head ? getContextModel().head : getContextModel().body).applyTransform(ms);
                 ms.multiply(RotationAxis.POSITIVE_X.rotationDegrees(180)); ms.scale(1 / 16f, 1 / 16f, 1 / 16f); ms.translate(0, -24, 0);
+                place(ms, k, l, 1);
                 if (head) { float h = size * (armor(s.equippedHeadStack) ? 1.17f : 1), y = k == Cat.HEAD ? 31 : 28; ms.translate(0, y, 0); ms.scale(h, h, k == Cat.FACE && size != 1 ? 1 + (h - 1) * .4f : h); ms.translate(0, -y, 0); }
                 else { ms.translate(0, 19, armor(s.equippedChestStack) ? -3 : -2); ms.scale(size, size, size); ms.translate(0, -19, 2); }
                 Cos g = Cosmetics.state(Cosmetics.canvas(l, k), l, Math.min(1, s.limbSwingAmplitude), s.isGliding);
@@ -110,6 +111,16 @@ public final class CosRender {
                 ms.pop();
             }
         }
+    }
+
+    /** Eigene Lage dazu (ms rechnet in Skin-Pixeln). */
+    static void place(MatrixStack ms, Cat k, Look l, float size) { var m = Cosmetics.matrix(k, l.place(k), size); if (m != null) ms.multiplyPositionMatrix(m); }
+    /** Umhang (zeichnet Minecraft selbst): Lage und Größe davor setzen. false = nichts geändert */
+    public static boolean cape(MatrixStack ms, PlayerEntityRenderState s) {
+        Look l = Cosmetics.of(s.id); if (l == null || l.def(Cat.CAPE) == null || l.place(Cat.CAPE) == null && l.size(Cat.CAPE) == 100) return false;
+        float q = l.size(Cat.CAPE) / 100f; ms.push();
+        ms.multiply(RotationAxis.POSITIVE_X.rotationDegrees(180)); ms.scale(1 / 16f, 1 / 16f, 1 / 16f); ms.translate(0, -24, 0); place(ms, Cat.CAPE, l, 1);
+        ms.translate(0, 24, -2); ms.scale(q, q, q); ms.translate(0, 0, 2); ms.scale(16, 16, 16); ms.multiply(RotationAxis.POSITIVE_X.rotationDegrees(180)); return true;
     }
 
     // ------------------------------------------------------------ Vorschau im Menü
@@ -120,7 +131,11 @@ public final class CosRender {
         View(float yaw, float pitch) { this.yaw = yaw; this.pitch = pitch; }
         View add(Cat k, Consumer<Cos> f) { Cos g = Cosmetics.canvas(k); g.rx(pitch).ry(yaw); f.accept(g); out.addAll(g.out); return this; }
     }
-    private static void sized(Cos g, Cat k, double y, Def d) { double s = Cosmetics.size(k) / 100.; g.push().move(0, y, 0).scale(s).move(0, -y, 0); d.draw().draw(g); g.pop(); }
+    private static void sized(Cos g, Cat k, double y, Def d) { double s = Cosmetics.size(k) / 100.; g.push(); placed(g, k); g.move(0, y, 0).scale(s).move(0, -y, 0); d.draw().draw(g); g.pop(); }
+
+    private static void placed(Cos g, Cat k) { var m = Cosmetics.matrix(k, Cosmetics.me().place(k), 1); if (m != null) g.m.mul(m); }
+    /** So viele Bildschirm-Pixel ist ein Skin-Pixel in der Vorschau groß. */
+    public static float outfitScale(int w, int h) { return Math.min(h / 54f, w / 40f); }
 
     /** Der eigene Spieler mit allem, was "of" für jede Kategorie liefert, im Feld (x, y, w, h). */
     public static void outfit(DrawContext ctx, int x, int y, int w, int h, float yaw, float pitch, java.util.function.Function<Cat, Def> of) {
@@ -130,10 +145,10 @@ public final class CosRender {
         Pose po = new Pose().arms(i, -i).out(4 + Math.abs(i)); if (wp != null) po.armR = 24 + i; if (to != null) po.armL = 38 - i;
         v.add(Cat.SKIN, g -> g.doll(who, po));
         for (Cat k : new Cat[]{Cat.HEAD, Cat.FACE, Cat.BACK, Cat.CAPE, Cat.AURA}) { Def d = of.apply(k); if (d != null) v.add(k, g -> sized(g, k, k == Cat.HEAD ? 31 : k == Cat.FACE ? 28 : k == Cat.BACK ? 19 : k == Cat.CAPE ? 24 : 0, d)); }
-        if (wp != null) v.add(Cat.WEAPON, g -> { g.push().move(-6, 22, 0).rx(-24 - i).move(0, -9.5, .5).rx(78).scale(Cosmetics.size(Cat.WEAPON) / 100.); wp.draw().draw(g); g.pop(); });
-        if (to != null) v.add(Cat.TOTEM, g -> { g.push().move(6, 22, 0).rx(-38 + i).move(0, -9.5, 0).rx(38 - i).move(0, -1, 1.5).scale(.62 * Cosmetics.size(Cat.TOTEM) / 100.); to.draw().draw(g); g.pop(); });
-        if (pet != null) v.add(Cat.PET, g -> { g.push().move(14, 0, 5).ry(-16).scale(Cosmetics.size(Cat.PET) / 100.); pet.draw().draw(g); g.pop(); });
-        float s = Math.min(h / 54f, w / 40f); CosGui.add(ctx, v.out, x, y, w, h, s, 0, s * 17.5f, null);
+        if (wp != null) v.add(Cat.WEAPON, g -> { g.push().move(-6, 22, 0).rx(-24 - i).move(0, -9.5, .5).rx(78); placed(g, Cat.WEAPON); g.scale(Cosmetics.size(Cat.WEAPON) / 100.); wp.draw().draw(g); g.pop(); });
+        if (to != null) v.add(Cat.TOTEM, g -> { g.push().move(6, 22, 0).rx(-38 + i).move(0, -9.5, 0).rx(38 - i).move(0, -1, 1.5).scale(.62); placed(g, Cat.TOTEM); g.scale(Cosmetics.size(Cat.TOTEM) / 100.); to.draw().draw(g); g.pop(); });
+        if (pet != null) v.add(Cat.PET, g -> { g.push().move(14, 0, 5); placed(g, Cat.PET); g.ry(-16).scale(Cosmetics.size(Cat.PET) / 100.); pet.draw().draw(g); g.pop(); });
+        float s = outfitScale(w, h); CosGui.add(ctx, v.out, x, y, w, h, s, 0, s * 17.5f, null);
     }
 
     /** Passende Größe und Mitte pro Karte, einmal ausgerechnet: {Radius um die Hochachse, unten, oben} */

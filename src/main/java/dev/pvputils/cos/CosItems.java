@@ -58,6 +58,7 @@ public final class CosItems {
             else if (ctx.isFirstPerson()) { s *= .5f; ms.translate(ctx.isLeftHand() ? .56f : .44f, .64f - 8 * s, .5f); ms.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(ctx.isLeftHand() ? 24 : -24)); ms.multiply(RotationAxis.POSITIVE_X.rotationDegrees(6)); ms.scale(s, s, s); }
             else if (ctx == ItemDisplayContext.GUI) { ms.translate(.5f, .02f, .5f); ms.scale(1 / 17f, 1 / 17f, 1 / 17f); }
             else { ms.translate(.5f, .5f - 8 * s, .5f); ms.scale(s, s, s); }
+            if (ctx != ItemDisplayContext.GUI) CosRender.place(ms, d.cat(), data.look, data.look.size(d.cat()) / 100f);
             CosRender.face(g, ms, ctx == ItemDisplayContext.GUI || ctx.isFirstPerson());
             d.draw().draw(g); CosRender.submit(g.out, ms, queue, light);
             ms.pop();

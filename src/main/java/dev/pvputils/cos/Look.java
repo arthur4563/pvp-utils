@@ -13,13 +13,14 @@ import java.util.Map;
 public final class Look {
     public final boolean self;
     private final Map<String, String> pick, friend; private final Map<String, Integer> size, mode, color;
+    private final Map<String, int[]> place;
     private final int weaponFor; private final boolean hideElytra;
     /** Echter Skin dieses Spielers (zuletzt gesehen) */
     SkinTextures original;
 
-    Look(ModConfig c) { self = true; pick = c.cosPick; friend = c.cosFriendOf; size = c.cosSize; mode = c.cosMode; color = c.cosColor; weaponFor = 0; hideElytra = true; }
-    public Look(Map<String, String> pick, Map<String, Integer> size, Map<String, Integer> mode, Map<String, Integer> color, Map<String, String> friend, int weaponFor, boolean hideElytra) {
-        self = false; this.pick = pick; this.size = size; this.mode = mode; this.color = color; this.friend = friend; this.weaponFor = weaponFor; this.hideElytra = hideElytra;
+    Look(ModConfig c) { self = true; pick = c.cosPick; friend = c.cosFriendOf; size = c.cosSize; mode = c.cosMode; color = c.cosColor; place = c.cosPlace; weaponFor = 0; hideElytra = true; }
+    public Look(Map<String, String> pick, Map<String, Integer> size, Map<String, Integer> mode, Map<String, Integer> color, Map<String, String> friend, Map<String, int[]> place, int weaponFor, boolean hideElytra) {
+        self = false; this.pick = pick; this.size = size; this.mode = mode; this.color = color; this.friend = friend; this.place = place; this.weaponFor = weaponFor; this.hideElytra = hideElytra;
     }
 
     static String id(Cat k) { return k.name().toLowerCase(Locale.ROOT); }
@@ -30,6 +31,8 @@ public final class Look {
     public int color(Cat k) { return color.getOrDefault(id(k), 0x8B5CF6) & 0xFFFFFF; }
     /** Kumpel für diese Kategorie; beim eigenen Outfit ohne Wahl der erste in der Liste. */
     public String friendOf(Cat k) { String n = friend.get(id(k)); if (n != null || !self) return n; List<String> l = Cosmetics.friends(); return l.isEmpty() ? null : l.getFirst(); }
+    /** Eigene Lage {Seite, hoch, vor, drehen, neigen, kippen} oder null; bei anderen steht sie unter der Kategorie. */
+    public int[] place(Cat k) { return place.isEmpty() ? null : place.get(self ? id(k) + "_" + pick(k) : id(k)); }
     public int weaponFor() { return self ? ModConfig.get().cosWeaponFor : weaponFor; }
     public boolean hideElytra() { return self ? ModConfig.get().cosHideElytra : hideElytra; }
 }

@@ -29,6 +29,11 @@ public class CosmeticsScreen extends Screen {
     private float yaw = -28;
     private boolean turning, sliding, hueing, typing;
     private long touched;
+    /** Platzieren: Regler statt Karten; slider = welcher Regler gerade gezogen wird, moving = in der Vorschau ziehen */
+    private static boolean placing;
+    private int slider = -1; private boolean moving; private float dragX, dragY;
+    private static final int ROW = 28;
+    private static final String[] ROWS = {"Links / Rechts", "Runter / Hoch", "Zurück / Vor", "Drehen", "Neigen", "Kippen"};
     private String input = "", hint = "";
     private long hintUntil;
     private static final int HEAD = 34, FOOT = 18, GAP = 6;
@@ -40,15 +45,19 @@ public class CosmeticsScreen extends Screen {
     protected void init() {
         ww = Math.min(width - 12, 780); wh = Math.min(height - 12, 440);
         wx = (width - ww) / 2; wy = (height - wh) / 2;
-        navW = ww < 460 ? 72 : 96; prevW = ww < 400 ? 0 : Math.max(110, Math.min(190, ww / 4));
-        gx = wx + navW + 10; gw = ww - navW - 10 - prevW - 10;
-        cols = Math.max(2, Math.min(5, gw / 82)); cw = (gw - (cols - 1) * GAP) / cols; ch = Math.min(104, cw + 12);
         layout();
     }
+    private void measure() {
+        navW = ww < 460 ? 72 : 96; prevW = ww < 400 ? (place() ? 84 : 0) : Math.max(110, Math.min(190, ww / 4));
+        gx = wx + navW + 10; gw = ww - navW - 10 - prevW - 10;
+        cols = Math.max(2, Math.min(5, gw / 82)); cw = (gw - (cols - 1) * GAP) / cols; ch = Math.min(104, cw + 12);
+    }
+    /** Wird gerade platziert? Nur, wenn in der Kategorie etwas ausgesucht ist. */
+    private static boolean place() { return placing && cat != Cat.SKIN && Cosmetics.pick(cat) != null; }
 
     // ------------------------------------------------------------ Leiste mit Einstellungen
 
-    private enum Ctl { SIZE, MODE, HUE, FIRST, ELYTRA, TOTEM_GUI, WEAPON_FOR, FRIEND, ADD, FOLDER }
+    private enum Ctl { SIZE, MODE, HUE, PLACE, RESET, FIRST, ELYTRA, TOTEM_GUI, WEAPON_FOR, FRIEND, ADD, FOLDER }
     private record Item(Ctl id, int x, int y, int w, String arg) {}
     private final List<Item> bar = new ArrayList<>();
     private static boolean usesFriends(Cat k) { return CosLibrary.of(k).stream().anyMatch(Def::friend); }
@@ -58,8 +67,10 @@ public class CosmeticsScreen extends Screen {
 
     /** Bedienelemente der Kategorie nebeneinander legen, bei wenig Platz in mehreren Reihen. */
     private void layout() {
-        bar.clear(); fx = gx; fy = wy + HEAD + 2;
-        if (cat != Cat.SKIN && cat != Cat.CAPE) put(Ctl.SIZE, 118, null);
+        measure(); bar.clear(); fx = gx; fy = wy + HEAD + 2;
+        if (cat != Cat.SKIN) put(Ctl.SIZE, 118, null);
+        if (cat != Cat.SKIN && Cosmetics.pick(cat) != null) put(Ctl.PLACE, tw(placeText()) + 14, null);
+        if (place()) { if (Cosmetics.placed(cat)) put(Ctl.RESET, tw("Zurücksetzen") + 14, null); gridY = fy + 22; return; }
         if (cat != Cat.SKIN) put(Ctl.MODE, tw("Farbe: Regenbogen") + 14, null);
         if (cat != Cat.SKIN && Cosmetics.mode(cat) == 1) put(Ctl.HUE, 92, null);
         if (cat == Cat.AURA || cat == Cat.PET) put(Ctl.FIRST, tw(firstText()) + 14, null);
@@ -74,10 +85,11 @@ public class CosmeticsScreen extends Screen {
         gridY = fy + 22;
     }
     private static boolean removable(String f) { return c().cosFriends.contains(f); }
+    private static String placeText() { return place() ? "Zur Auswahl" : "Platzieren"; }
     private static String firstText() { return "Ego-Sicht: " + Cosmetics.FIRST[c().cosFirst]; }
     private static String weaponText() { return "Für: " + (c().cosWeaponFor == 0 ? "Schwerter" : c().cosWeaponFor == 1 ? "Schwerter, Äxte" : "Schwerter, Äxte, Mace"); }
 
-    private int contentH() { int n = CosLibrary.of(cat).size() + 1; return (n + cols - 1) / cols * (ch + GAP) - GAP; }
+    private int contentH() { if (place()) return (pair() ? 3 : 6) * ROW; int n = CosLibrary.of(cat).size() + 1; return (n + cols - 1) / cols * (ch + GAP) - GAP; }
 
     // ------------------------------------------------------------ Zeichnen
 
@@ -124,7 +136,7 @@ public class CosmeticsScreen extends Screen {
             if (Cosmetics.pick(k) != null) Ui.roundHi(ctx, wx + navW - 9, y + (nh - 2) / 2f - 2.5f, 5, 5, 2.5f, sel ? 0xFFFFFFFF : 0xFF22C55E);
         }
         for (Item it : bar) control(ctx, it, mx, my);
-        grid(ctx, mx, my);
+        if (place()) sliders(ctx, mx, my); else grid(ctx, mx, my);
         preview(ctx);
         boolean h = System.currentTimeMillis() < hintUntil;
         String f = h ? hint : !c().cosOn ? "Cosmetics sind ausgeschaltet (Schalter oben)." : CosLibrary.count() + (c().syncShare && dev.pvputils.sync.Sync.connected() ? " Cosmetics. Andere mit PvP Utils sehen dein Outfit auch." : c().syncShare ? " Cosmetics. Gerade siehst nur du dein Outfit (nicht verbunden)." : " Cosmetics. Nur du siehst dein Outfit (Teilen ist aus).");
@@ -145,6 +157,8 @@ public class CosmeticsScreen extends Screen {
                 float[] h = java.awt.Color.RGBtoHSB(Cosmetics.color(cat) >> 16 & 255, Cosmetics.color(cat) >> 8 & 255, Cosmetics.color(cat) & 255, null);
                 float x = it.x + (h[1] < .1f ? 90 : h[0] * 82); Ui.roundHi(ctx, x - 2, it.y + 2, 5, 13, 2.5f, 0xFFFFFFFF); Ui.roundHi(ctx, x - 1, it.y + 3, 3, 11, 1.5f, 0xFF000000 | Cosmetics.color(cat));
             }
+            case PLACE -> { chip(ctx, it, place(), mx, my); ctx.drawText(textRenderer, placeText(), it.x + 7, ty, place() ? Ui.textOn(Ui.accent()) : Ui.TEXT, false); }
+            case RESET -> { chip(ctx, it, false, mx, my); ctx.drawText(textRenderer, "Zurücksetzen", it.x + 7, ty, Ui.TEXT, false); }
             case FIRST -> { chip(ctx, it, false, mx, my); ctx.drawText(textRenderer, firstText(), it.x + 7, ty, Ui.TEXT, false); }
             case ELYTRA -> { ctx.drawText(textRenderer, "Statt Elytra", it.x + 2, ty, Ui.TEXT, false); Ui.toggle(ctx, it.x + it.w - 28, it.y + 3, c().cosHideElytra); }
             case TOTEM_GUI -> { ctx.drawText(textRenderer, "Auch im Inventar", it.x + 2, ty, Ui.TEXT, false); Ui.toggle(ctx, it.x + it.w - 28, it.y + 3, c().cosTotemGui); }
@@ -189,6 +203,47 @@ public class CosmeticsScreen extends Screen {
         ctx.disableScissor();
     }
 
+    // ------------------------------------------------------------ Platzieren
+    private boolean pair() { return gw >= 250; }
+    private int rowW() { return pair() ? (gw - 8) / 2 : gw; }
+    private int rowX(int i) { return pair() && i >= 3 ? gx + rowW() + 8 : gx; }
+    private int rowY(int i) { return gridY + (pair() ? i % 3 : i) * ROW - (int) scroll; }
+    private static String value(int i, int v) {
+        if (i >= 3) return v + "°";
+        double d = v / 4.; if (cat == Cat.PET) return String.format(java.util.Locale.GERMAN, "%.2f Blöcke", d / 16 * Cosmetics.reach(cat));
+        return String.format(java.util.Locale.GERMAN, v % 4 == 0 ? "%.0f" : v % 2 == 0 ? "%.1f" : "%.2f", d) + " px";
+    }
+    private void sliders(DrawContext ctx, int mx, int my) {
+        int bottom = wy + wh - FOOT, w = rowW(); scroll = Math.max(0, Math.min(Math.max(0, contentH() - (bottom - gridY)), scroll));
+        ctx.enableScissor(gx - 1, gridY, gx + gw + 1, bottom);
+        for (int i = 0; i < 6; i++) {
+            int x = rowX(i), y = rowY(i), v = Cosmetics.place(cat, i), max = i < 3 ? Cosmetics.MOVE : Cosmetics.TURN; if (y + ROW <= gridY || y >= bottom) continue;
+            ctx.drawText(textRenderer, ROWS[i], x + 2, y + 2, Ui.TEXT, false); String t = value(i, v); ctx.drawText(textRenderer, t, x + w - tw(t) - 2, y + 2, v == 0 ? Ui.MUTED : Ui.accent(), false);
+            for (int s = 0; s < 2; s++) { int bx = s == 0 ? x : x + w - 15; Ui.box(ctx, bx, y + 12, 15, 13, Ui.fieldBg(Ui.in(mx, my, bx, y + 12, 15, 13)), Ui.fieldBorder(), 6); ctx.fill(bx + 5, y + 18, bx + 10, y + 19, Ui.TEXT); if (s == 1) ctx.fill(bx + 7, y + 16, bx + 8, y + 21, Ui.TEXT); }
+            Ui.slider(ctx, x + 21, y + 14, w - 42, (v + max) / (2f * max)); ctx.fill(x + w / 2, y + 23, x + w / 2 + 1, y + 26, Ui.MUTED);
+        }
+        ctx.disableScissor();
+        int y = gridY + contentH() + 6; if (y + 34 > bottom) return;
+        String[] h = movable() ? new String[]{"Am einfachsten: rechts in der Vorschau", "mit der Maus dorthin ziehen, wo es sitzen soll."} : new String[]{"Gilt in der Hand, auch bei dir in der Ego-Sicht.", "Die Vorschau zeigt es sofort."};
+        for (int i = 0; i < 2; i++) ctx.drawText(textRenderer, Setting.fit(h[i], gw), gx + 2, y + i * 12, Ui.MUTED, false);
+    }
+    private static boolean movable() { return cat != Cat.WEAPON && cat != Cat.TOTEM; }
+    /** Klick auf - oder +: ein kleiner Schritt; auf den Regler: ziehen. */
+    private void clickRow(double mx, double my) {
+        for (int i = 0; i < 6; i++) {
+            int x = rowX(i), y = rowY(i), w = rowW(); if (!Ui.in(mx, my, x, y + 9, w, ROW - 9)) continue;
+            if (mx < x + 16) Cosmetics.place(cat, i, Cosmetics.place(cat, i) - 1); else if (mx >= x + w - 16) Cosmetics.place(cat, i, Cosmetics.place(cat, i) + 1); else { slider = i; slide(mx); }
+            ModConfig.save(); return;
+        }
+    }
+    /** In der Vorschau ziehen: nach der Blickrichtung zur Seite oder nach vorne und hinten. */
+    private void drag(double dx, double dy) {
+        float s = CosRender.outfitScale(prevW - 2, wh - HEAD - FOOT - 6), k = 4 / s; double a = Math.toRadians(yaw), c = Math.cos(a), n = Math.sin(a);
+        dragX += (float) dx * k; dragY -= (float) dy * k; int ix = (int) dragX, iy = (int) dragY; dragX -= ix; dragY -= iy;
+        if (ix != 0) { if (Math.abs(c) >= .6) Cosmetics.place(cat, 0, Cosmetics.place(cat, 0) - ix * (c > 0 ? 1 : -1)); else Cosmetics.place(cat, 2, Cosmetics.place(cat, 2) + ix * (n > 0 ? 1 : -1)); }
+        if (iy != 0) Cosmetics.place(cat, 1, Cosmetics.place(cat, 1) + iy);
+    }
+
     private final java.util.Map<String, Float> turns = new java.util.HashMap<>(); private long drawnAt;
     /** Karte dreht sich nach dem Überfahren weich in die Ausgangslage zurück. */
     private static float backTo(float v, float dt) { v = (v % 360 + 540) % 360 - 180; return Math.abs(v) < .3f ? 0 : v * (float) Math.exp(-dt * 7); }
@@ -204,9 +259,11 @@ public class CosmeticsScreen extends Screen {
         stage(ctx, x, y, w, h, Ui.fieldBorder());
         long now = System.currentTimeMillis(); boolean back = cat == Cat.BACK || cat == Cat.CAPE;
         // nach dem Loslassen langsam zu der Seite drehen, auf der man die Kategorie gut sieht
-        if (!turning && now - touched > 2500) { float want = (back ? 152 : -28) + 10 * (float) Math.sin(now / 2100.), d = ((want - yaw) % 360 + 540) % 360 - 180; yaw += d * .06f; }
+        if (place()) { if (touched == 0) yaw = back ? 152 : -28; }
+        else if (!turning && now - touched > 2500) { float want = (back ? 152 : -28) + 10 * (float) Math.sin(now / 2100.), d = ((want - yaw) % 360 + 540) % 360 - 180; yaw += d * .06f; }
         CosRender.outfit(ctx, x + 1, y + 1, w - 2, h - 2, yaw, 9, k -> c().cosOn ? CosLibrary.get(k, Cosmetics.pick(k)) : null);
-        String t = "Ziehen = drehen"; ctx.drawText(textRenderer, t, x + (w - tw(t)) / 2, y + h - 12, 0x90FFFFFF, false);
+        if (place()) { Ui.box(ctx, x + 5, y + 5, w - 10, 17, 0xB0100E18, 0x50FFFFFF, 8); String b = Setting.fit("Ansicht drehen", w - 14); ctx.drawText(textRenderer, b, x + (w - tw(b)) / 2, y + 10, 0xFFEDEBF5, false); }
+        String t = Setting.fit(place() && movable() ? "Ziehen = verschieben" : "Ziehen = drehen", w - 6); ctx.drawText(textRenderer, t, x + (w - tw(t)) / 2, y + h - 12, 0x90FFFFFF, false);
     }
 
     // ------------------------------------------------------------ Bedienen
@@ -215,6 +272,7 @@ public class CosmeticsScreen extends Screen {
 
     @Override
     public boolean mouseClicked(Click click, boolean doubled) {
+        if (click.button() == 1 && prevW > 0 && click.x() > wx + ww - prevW - 8) turning = true;
         if (click.button() != 0) return true;
         style(() -> { layout(); clicked(click.x(), click.y()); });
         return true;
@@ -230,10 +288,15 @@ public class CosmeticsScreen extends Screen {
             ModConfig.save(); return;
         }
         int nh = navH();
-        for (Cat k : Cat.values()) if (Ui.in(mx, my, wx + 6, wy + HEAD + 2 + k.ordinal() * nh, navW - 4, nh - 2)) { cat = k; scroll = 0; layout(); return; }
+        for (Cat k : Cat.values()) if (Ui.in(mx, my, wx + 6, wy + HEAD + 2 + k.ordinal() * nh, navW - 4, nh - 2)) { if (cat != k) placing = false; cat = k; scroll = 0; layout(); return; }
         for (Item it : bar) if (Ui.in(mx, my, it.x, it.y, it.w, 18)) { use(it, mx); return; }
-        if (prevW > 0 && mx > wx + ww - prevW - 8) { turning = true; return; }
+        if (prevW > 0 && mx > wx + ww - prevW - 8) {
+            if (place() && my < wy + HEAD + 26) { yaw = (float) Math.floor((yaw + 1) / 90) * 90 + 90; touched = System.currentTimeMillis(); return; }
+            if (place() && movable()) { moving = true; dragX = dragY = 0; touched = System.currentTimeMillis(); } else turning = true;
+            return;
+        }
         if (my < gridY || my >= wy + wh - FOOT) return;
+        if (place()) { clickRow(mx, my); return; }
         List<Def> l = CosLibrary.of(cat);
         for (int i = 0; i <= l.size(); i++) if (Ui.in(mx, my, gx + i % cols * (cw + GAP), gridY + i / cols * (ch + GAP) - (int) scroll, cw, ch)) {
             Def d = i == 0 ? null : l.get(i - 1);
@@ -248,6 +311,8 @@ public class CosmeticsScreen extends Screen {
             case SIZE -> { sliding = true; slide(mx); return; }
             case HUE -> { hueing = true; slide(mx); return; }
             case MODE -> Cosmetics.mode(cat, (Cosmetics.mode(cat) + 1) % 3);
+            case PLACE -> { placing = !place(); scroll = 0; touched = 0; }
+            case RESET -> Cosmetics.unplace(cat);
             case FIRST -> c().cosFirst = (c().cosFirst + 1) % 3;
             case ELYTRA -> c().cosHideElytra = !c().cosHideElytra;
             case TOTEM_GUI -> c().cosTotemGui = !c().cosTotemGui;
@@ -272,14 +337,15 @@ public class CosmeticsScreen extends Screen {
     }
 
     private void slide(double mx) {
+        if (slider >= 0) { int max = slider < 3 ? Cosmetics.MOVE : Cosmetics.TURN, st = slider < 3 ? 2 : 5; Cosmetics.place(cat, slider, (int) Math.round(((mx - rowX(slider) - 21) / (rowW() - 42) * 2 - 1) * max / st) * st); }
         for (Item it : bar) {
             if (sliding && it.id == Ctl.SIZE) Cosmetics.size(cat, Math.round(50 + 110 * (float) Math.max(0, Math.min(1, (mx - it.x - 36) / 50))));
             if (hueing && it.id == Ctl.HUE) Cosmetics.color(cat, hue((float) Math.max(0, Math.min(1, (mx - it.x) / 90))));
         }
     }
 
-    @Override public boolean mouseDragged(Click click, double dx, double dy) { if (turning) { yaw += (float) dx * 1.1f; touched = System.currentTimeMillis(); } slide(click.x()); return true; }
-    @Override public boolean mouseReleased(Click click) { if (sliding || hueing) ModConfig.save(); turning = sliding = hueing = false; return true; }
+    @Override public boolean mouseDragged(Click click, double dx, double dy) { if (turning) { yaw += (float) dx * 1.1f; touched = System.currentTimeMillis(); } if (moving) drag(dx, dy); slide(click.x()); return true; }
+    @Override public boolean mouseReleased(Click click) { if (sliding || hueing || moving || slider >= 0) ModConfig.save(); turning = sliding = hueing = moving = false; slider = -1; return true; }
     @Override public boolean mouseScrolled(double mx, double my, double h, double v) { scroll -= v * 32; return true; }
 
     @Override
@@ -301,6 +367,9 @@ public class CosmeticsScreen extends Screen {
 
     // Für den automatischen Test
     public void testCat(Cat k) { cat = k; scroll = 0; layout(); }
+    public void testPlace(boolean on) { placing = on; touched = 0; layout(); }
+    /** Mitte von Regler i, Breite, und Mitte der Vorschau */
+    public int[] testRow(int i) { style(this::layout); return new int[]{rowX(i) + rowW() / 2, rowY(i) + 18, rowW(), wx + ww - prevW / 2 - 8, wy + wh / 2}; }
     public void testScroll(double v) { scroll = v; }
     /** Mitte vom Bedienelement bzw. von Karte i (0 = Nichts) */
     public int[] testBar(String id, String arg) { style(this::layout); for (Item it : bar) if (it.id.name().equals(id) && (arg == null || arg.equals(it.arg))) return new int[]{it.x + it.w / 2, it.y + 8, it.w}; return null; }

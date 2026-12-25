@@ -41,7 +41,7 @@ public final class CosWorld {
         if (mode == 2) return;
         float td = mc.getRenderTickCounter().getTickProgress(false); Vec3d cam = mc.gameRenderer.getCamera().getCameraPos(), at = p.getLerpedPos(td);
         Def aura = mode == 0 ? l.def(Cat.AURA) : null, pd = l.def(Cat.PET);
-        if (aura != null) { Cos g = canvas(l, Cat.AURA); g.scale(l.size(Cat.AURA) / 100.); aura.draw().draw(g); draw(ctx, g, at, cam, mc); }
+        if (aura != null) { Cos g = canvas(l, Cat.AURA); var pm = Cosmetics.matrix(Cat.AURA, l.place(Cat.AURA), 1); if (pm != null) g.m.mul(pm); g.scale(l.size(Cat.AURA) / 100.); aura.draw().draw(g); draw(ctx, g, at, cam, mc); }
         if (pd != null) pet(ctx, mc, pd, l, p, at, cam, first, td); else PETS.remove(p.getId());
     }
 
@@ -58,6 +58,7 @@ public final class CosWorld {
     private static void pet(WorldRenderContext ctx, MinecraftClient mc, Def d, Look l, AbstractClientPlayerEntity p, Vec3d at, Vec3d cam, boolean first, float td) {
         double yaw = Math.toRadians(MathHelper.lerpAngleDegrees(td, p.lastBodyYaw, p.bodyYaw)), fw = first ? 2.9 : .35, side = first ? -2.05 : -1.15;
         if (first) yaw = Math.toRadians(p.getYaw(td));
+        int[] pl = l.place(Cat.PET); double px = Cosmetics.reach(Cat.PET) / 64.; if (pl != null) { fw += pl[2] * px; side += pl[0] * px; }
         Vec3d want = at.add(-Math.sin(yaw) * fw - Math.cos(yaw) * side * -1, 0, Math.cos(yaw) * fw - Math.sin(yaw) * side * -1);
         for (int k = 0; k < 2 && !mc.world.getBlockState(BlockPos.ofFloored(want.x, want.y + .05, want.z)).getCollisionShape(mc.world, BlockPos.ofFloored(want.x, want.y + .05, want.z)).isEmpty(); k++) want = want.add(0, 1 - MathHelper.fractionalPart(want.y), 0);
         Pet q = PETS.computeIfAbsent(p.getId(), i -> new Pet());
@@ -69,6 +70,6 @@ public final class CosWorld {
         float to = sp > .7 ? (float) Math.toDegrees(Math.atan2(mv.x, mv.z)) : first ? (float) Math.toDegrees(Math.atan2(cam.x - q.pos.x, cam.z - q.pos.z)) : -(float) Math.toDegrees(yaw);
         q.yaw += MathHelper.wrapDegrees(to - q.yaw) * Math.min(1, dt * 7);
         if (q.pos.add(0, .4, 0).distanceTo(cam) < .7) return;
-        Cos g = canvas(l, Cat.PET); g.walk = q.walk; g.ry(q.yaw).scale(l.size(Cat.PET) / 100.); d.draw().draw(g); draw(ctx, g, q.pos, cam, mc);
+        Cos g = canvas(l, Cat.PET); g.walk = q.walk; if (pl != null) g.move(0, pl[1] * px * 16, 0); g.ry(q.yaw); if (pl != null) g.move(0, 4, 0).ry(pl[3]).rx(pl[4]).rz(pl[5]).move(0, -4, 0); g.scale(l.size(Cat.PET) / 100.); d.draw().draw(g); draw(ctx, g, q.pos, cam, mc);
     }
 }

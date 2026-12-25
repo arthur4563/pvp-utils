@@ -28,7 +28,7 @@ export function clean(d) {
   if (!d || typeof d !== "object" || Array.isArray(d)) return null;
   const word = (v) => typeof v === "string" && /^[a-z0-9_]{1,24}$/.test(v), name = (v) => typeof v === "string" && /^[A-Za-z0-9_]{2,16}$/.test(v), num = (v) => Number.isInteger(v) && v >= -1000 && v <= 0xffffff;
   const map = (o, ok) => { const r = {}; if (o && typeof o === "object") for (const [k, v] of Object.entries(o).slice(0, 12)) if (word(k) && ok(v)) r[k] = v; return r; };
-  const out = { p: map(d.p, word), s: map(d.s, num), m: map(d.m, num), c: map(d.c, num), f: map(d.f, name), o: map(d.o, num) };
+  const out = { p: map(d.p, word), s: map(d.s, num), m: map(d.m, num), c: map(d.c, num), f: map(d.f, name), o: map(d.o, num), t: map(d.t, (v) => Array.isArray(v) && v.length === 6 && v.every((n) => Number.isInteger(n) && Math.abs(n) <= 180)) };
   if (d.k && typeof d.k === "object") { out.k = map(d.k, num); if (word(d.k.style)) out.k.style = d.k.style; if (Array.isArray(d.k.fav)) out.k.fav = d.k.fav.filter(word).slice(0, 40); }
   return out;
 }

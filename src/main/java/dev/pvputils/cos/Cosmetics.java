@@ -34,6 +34,33 @@ public final class Cosmetics {
     public static int color(Cat k) { return c().cosColor.getOrDefault(id(k), 0x8B5CF6) & 0xFFFFFF; }
     public static void color(Cat k, int v) { c().cosColor.put(id(k), v & 0xFFFFFF); c().cosMode.put(id(k), 1); }
 
+    // ------------------------------------------------------------ Platzieren
+    /** Höchstens 1 Block (64 Viertel-Pixel) und eine halbe Drehung */
+    public static final int MOVE = 64, TURN = 180;
+    /** Punkt, um den gedreht wird: {Höhe, nach vorne} */
+    private static double[] pivot(Cat k) { return switch (k) { case HEAD -> new double[]{31, 0}; case FACE -> new double[]{28, 2}; case BACK -> new double[]{19, -2}; case CAPE -> new double[]{24, -2}; case PET -> new double[]{4, 0}; case TOTEM -> new double[]{8, 0}; default -> new double[]{0, 0}; }; }
+    /** Der Begleiter darf weiter weg: 3 Blöcke. */
+    public static int reach(Cat k) { return k == Cat.PET ? 3 : 1; }
+    public static int place(Cat k, int i) { int[] p = me().place(k); return p == null ? 0 : p[i]; }
+    public static void place(Cat k, int i, int v) {
+        if (pick(k) == null) return;
+        int[] p = c().cosPlace.computeIfAbsent(id(k) + "_" + pick(k), x -> new int[6]); int max = i < 3 ? MOVE : TURN; p[i] = Math.max(-max, Math.min(max, v));
+        if (java.util.Arrays.stream(p).allMatch(x -> x == 0)) unplace(k);
+    }
+    public static boolean placed(Cat k) { return me().place(k) != null; }
+    public static void unplace(Cat k) { c().cosPlace.remove(id(k) + "_" + pick(k)); }
+    /** Lage als Matrix (Skin-Pixel, y nach oben, z nach vorne) oder null. size = Größe, die danach noch kommt und das Verschieben nicht ändern soll. */
+    static org.joml.Matrix4f matrix(Cat k, int[] p, float size) {
+        if (p == null) return null;
+        double[] o = pivot(k); float q = .25f / size;
+        return new org.joml.Matrix4f().translate(-p[0] * q, p[1] * q + (float) o[0], p[2] * q + (float) o[1]).rotateY((float) Math.toRadians(p[3])).rotateX((float) Math.toRadians(p[4])).rotateZ((float) Math.toRadians(p[5])).translate(0, (float) -o[0], (float) -o[1]);
+    }
+    /** Für die Konfig: kaputte Einträge raus, Werte in den erlaubten Bereich. */
+    public static void cleanPlace(Map<String, int[]> m) {
+        m.entrySet().removeIf(e -> { int[] p = e.getValue(); if (p == null || p.length != 6) return true; for (int i = 0; i < 6; i++) { int x = i < 3 ? MOVE : TURN; p[i] = Math.max(-x, Math.min(x, p[i])); }
+            for (Cat k : Cat.values()) if (e.getKey().startsWith(id(k) + "_") && CosLibrary.get(k, e.getKey().substring(id(k).length() + 1)) != null) return java.util.Arrays.stream(p).allMatch(v -> v == 0); return true; });
+    }
+
     /** Kumpel für diese Kategorie; ohne eigene Wahl der erste in der Liste. */
     public static String friendOf(Cat k) { return me().friendOf(k); }
     public static void friendOf(Cat k, String n) { if (n == null) c().cosFriendOf.remove(id(k)); else c().cosFriendOf.put(id(k), n); }
