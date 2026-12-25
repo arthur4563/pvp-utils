@@ -310,7 +310,7 @@ public final class ModConfig {
     public Map<String, Integer> cosSize = new java.util.LinkedHashMap<>(), cosMode = new java.util.LinkedHashMap<>(), cosColor = new java.util.LinkedHashMap<>();
     public Map<String, String> cosFriendOf = new java.util.LinkedHashMap<>();
     public List<String> cosFriends = new ArrayList<>();
-    /** In der Ego-Sicht: 0 alles, 1 nur Haustier, 2 nichts */
+    /** In der Ego-Sicht: 0 alles, 1 nur Begleiter, 2 nichts */
     public int cosFirst = 1;
     /** Waffen-Skin: 0 Schwerter, 1 auch Äxte, 2 auch Mace */
     public int cosWeaponFor = 0;

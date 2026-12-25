@@ -86,7 +86,8 @@ public final class PvpUtilsClient implements ClientModInitializer {
         net.fabricmc.fabric.api.client.rendering.v1.LivingEntityFeatureRendererRegistrationCallback.EVENT.register((type, renderer, helper, context) -> {
             if (renderer instanceof net.minecraft.client.render.entity.PlayerEntityRenderer<?> r) helper.register(new dev.pvputils.cos.CosRender.Feature(r));
         });
-        net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents.START_MAIN.register(c -> dev.pvputils.cos.CosRender.world = true);
+        net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents.START_MAIN.register(c -> dev.pvputils.cos.CosRender.begin());
+        net.fabricmc.fabric.api.client.rendering.v1.SpecialGuiElementRegistry.register(c -> new dev.pvputils.cos.CosGui(c.vertexConsumers()));
         net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents.END_MAIN.register(c -> dev.pvputils.cos.CosRender.world = false);
         net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents.AFTER_ENTITIES.register(dev.pvputils.cos.CosWorld::render);
         if (Boolean.getBoolean("pvputils.prodtest")) ProdTest.register();

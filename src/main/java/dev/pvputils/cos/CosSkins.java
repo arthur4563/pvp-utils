@@ -1,7 +1,6 @@
 package dev.pvputils.cos;
 
 import dev.pvputils.cos.CosLibrary.Cat;
-import dev.pvputils.fx.GreySkin;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.PlayerListEntry;
@@ -27,7 +26,7 @@ import static dev.pvputils.cos.Cos.cl;
 import static dev.pvputils.cos.Cos.mix;
 import static dev.pvputils.cos.Cos.r;
 
-/** Skins von Kumpels, bemalte Arme und Umhänge. Alles nur im eigenen Spiel. */
+/** Skins von Kumpels, Umhänge und umgefärbte Bilder. Alles nur im eigenen Spiel. */
 public final class CosSkins {
     private CosSkins() {}
     /** Hier kann man eigene Skin-Bilder (64x64 PNG) hineinlegen: Dateiname = Name vom Kumpel. */
@@ -35,7 +34,9 @@ public final class CosSkins {
     public enum State { LOADING, OK, MISSING }
     private static final class Friend { Cos.Who who; State state = State.LOADING; CompletableFuture<?> job; long tried; }
     private static final Map<String, Friend> FRIENDS = new HashMap<>();
-    private static final Map<String, Identifier> MADE = new HashMap<>();
+    private static final class Made { Identifier id; long bytes, used; }
+    private static final Map<String, Made> MADE = new java.util.LinkedHashMap<>(16, .75f, true);
+    private static long bytes;
     private static int next;
 
     // ------------------------------------------------------------ Kumpels
@@ -93,8 +94,6 @@ public final class CosSkins {
     }
     private static void copy(NativeImage a, NativeImage b, int x, int y, int w, int h, int tx, int ty) { for (int j = 0; j < h; j++) for (int i = 0; i < w; i++) b.setColorArgb(tx + i, ty + j, a.getColorArgb(x + i, y + j)); }
 
-    public static Identifier grey(Identifier skin) { return GreySkin.of(skin); }
-
     // ------------------------------------------------------------ Bilder lesen und anlegen
 
     private static Identifier register(NativeImage img) {
@@ -110,55 +109,56 @@ public final class CosSkins {
             try (var in = mc.getResourceManager().open(id)) { return NativeImage.read(in); }
         } catch (Throwable t) { return null; }
     }
-    /** Selbst gemachtes Bild unter einem Schlüssel; nur einmal gerechnet. */
+    /** Selbst gemachtes Bild unter einem Schlüssel; nur einmal gerechnet. Lange nicht benutzte werden wieder gelöscht. */
     private static Identifier made(String key, java.util.function.Supplier<NativeImage> f) {
-        Identifier id = MADE.get(key);
-        if (id != null) return id;
-        if (MADE.size() > 260) { var tm = MinecraftClient.getInstance().getTextureManager(); for (Identifier o : MADE.values()) if (o.getPath().startsWith("cos/made")) tm.destroyTexture(o); MADE.clear(); }
+        long now = System.currentTimeMillis(); Made m = MADE.get(key);
+        if (m != null) { m.used = now; return m.id; }
         NativeImage i = f.get();
         if (i == null) return null;
-        MADE.put(key, id = register(i));
-        return id;
+        m = new Made(); m.bytes = i.getWidth() * i.getHeight() * 4L; m.used = now; m.id = register(i); MADE.put(key, m); bytes += m.bytes;
+        for (var it = MADE.values().iterator(); bytes > 64_000_000 && it.hasNext(); ) { Made o = it.next(); if (now - o.used < 5000) break; it.remove(); bytes -= o.bytes; MinecraftClient.getInstance().getTextureManager().destroyTexture(o.id); }
+        return m.id;
     }
 
-    /** Graue Fassung der Flügel-Bilder, damit man sie einfärben kann (jedes Feld gleich hell). */
-    static Identifier greyArt() {
-        Identifier id = made("greyArt", () -> {
-            NativeImage a = read(Cos.ART); if (a == null) return null;
-            int q = a.getWidth() / 4;
-            for (int f = 0; f < 16; f++) {
-                int max = 1, x0 = f % 4 * q, y0 = f / 4 * q;
-                for (int y = y0; y < y0 + q; y += 2) for (int x = x0; x < x0 + q; x += 2) { int c = a.getColorArgb(x, y); if (c >>> 24 > 200) max = Math.max(max, lum(c)); }
-                for (int y = y0; y < y0 + q; y++) for (int x = x0; x < x0 + q; x++) { int c = a.getColorArgb(x, y), l = Math.min(255, 60 + lum(c) * 195 / max); a.setColorArgb(x, y, c & 0xFF000000 | l << 16 | l << 8 | l); }
-            }
-            return a;
-        });
-        return id == null ? Cos.ART : id;
+    // ------------------------------------------------------------ Umfärben
+
+    /** Farbe eines Pixels in den Farbton von own bringen; Schwarz und dunkles Grau bleiben. */
+    static int recolor(int rgb, int own) {
+        float[] c = java.awt.Color.RGBtoHSB(rgb >> 16 & 255, rgb >> 8 & 255, rgb & 255, null), o = java.awt.Color.RGBtoHSB(own >> 16 & 255, own >> 8 & 255, own & 255, null);
+        if (c[1] < .2f && c[2] < .5f) return rgb & 0xFFFFFF;
+        float s = c[1] < .2f ? o[1] * .62f : Math.min(1, o[1] * (.45f + .7f * c[1]));
+        return Cos.hsb(o[0], s, c[2] * (.4f + .6f * o[2]));
+    }
+    /** Atlas in einer eigenen Farbe. */
+    static Identifier tinted(Identifier base, int own) {
+        Identifier id = made("atlas/" + base.getPath() + "/" + own, () -> { NativeImage a = read(base); if (a != null) for (int y = 0; y < a.getHeight(); y++) for (int x = 0; x < a.getWidth(); x++) { int c = a.getColorArgb(x, y); if (c >>> 24 != 0) a.setColorArgb(x, y, c & 0xFF000000 | recolor(c, own)); } return a; });
+        return id == null ? base : id;
     }
     private static int lum(int c) { return ((c >> 16 & 255) * 77 + (c >> 8 & 255) * 150 + (c & 255) * 29) >> 8; }
+    /** Skin als goldene Statue. */
+    static Identifier gold(Identifier skin) {
+        Identifier id = made("gold/" + skin, () -> { NativeImage a = read(skin); if (a != null) for (int y = 0; y < a.getHeight(); y++) for (int x = 0; x < a.getWidth(); x++) { int c = a.getColorArgb(x, y); if (c >>> 24 == 0) continue; float l = (float) Math.sqrt(lum(c) / 255f) * .8f + r(x * 7 + y, 3) * .1f + ((x + y) % 7 == 0 ? .1f : 0); a.setColorArgb(x, y, c & 0xFF000000 | (l < .5 ? mix(0x6E4208, 0xD9972A, l * 2) : mix(0xD9972A, 0xFFEDA8, cl(l * 2 - 1)))); } return a; });
+        return id == null ? skin : id;
+    }
 
     // ------------------------------------------------------------ Umhang
 
-    /** Umhang-Bild (Minecraft-Vorlage, 8-fach) mit Farbe oder Regenbogen nach der Einstellung. */
+    private static final java.util.Set<String> LIVING = java.util.Set.of("nebula", "aurora", "magma", "void", "frost", "carbon");
+    /** Umhang-Bild (Minecraft-Vorlage, 8-fach): leuchtende Stellen pulsieren, dazu Farbe oder Regenbogen nach der Einstellung. */
     public static Identifier cape(String key) {
         Identifier base = Identifier.of("pvputils", "textures/cos/cape/" + key + ".png");
-        int mode = Cosmetics.mode(Cat.CAPE), own = Cosmetics.color(Cat.CAPE);
-        boolean spin = mode == 2 || mode == 0 && key.equals("regenbogen");
-        Cos.Who who = key.equals("kumpel") ? friend(Cosmetics.friendOf(Cat.CAPE)) : null;
-        if (mode == 0 && !spin && who == null) return base;
-        int fr = spin ? (int) (System.currentTimeMillis() / 90 % 32) : 0;
-        Identifier id = made("cape/" + key + "/" + mode + "/" + (mode == 1 ? own : 0) + "/" + fr + "/" + (who == null ? "" : who.skin()), () -> {
+        int mode = Cosmetics.mode(Cat.CAPE), color = mode == 1 ? Cosmetics.color(Cat.CAPE) : Cos.rainbow(System.currentTimeMillis() % 3_600_000L / 1000f);
+        boolean lives = LIVING.contains(key); Cos.Who who = key.equals("kumpel") ? friend(Cosmetics.friendOf(Cat.CAPE)) : null;
+        if (mode == 0 && !lives && who == null) return base;
+        // nur der getragene Umhang bewegt sich, die anderen in der Auswahl stehen still
+        int fr = lives && key.equals(Cosmetics.pick(Cat.CAPE)) ? (int) (System.currentTimeMillis() / 125 % 24) : 5;
+        Identifier id = made("cape/" + key + "/" + (mode == 0 ? -1 : color) + "/" + (lives ? fr : 0) + "/" + (who == null ? "" : who.skin()), () -> {
             NativeImage a = read(base); if (a == null) return null;
-            float[] o = java.awt.Color.RGBtoHSB(own >> 16 & 255, own >> 8 & 255, own & 255, null);
-            if (mode != 0 || spin) for (int y = 0; y < a.getHeight(); y++) for (int x = 0; x < a.getWidth(); x++) {
-                int c = a.getColorArgb(x, y); if (c >>> 24 == 0) continue;
-                float[] h = java.awt.Color.RGBtoHSB(c >> 16 & 255, c >> 8 & 255, c & 255, null);
-                if (mode == 1) { if (h[1] < .16f) continue; c = c & 0xFF000000 | Cos.hsb(o[0], o[1] * (.5 + .5 * h[1]), h[2] * (.4 + .6 * o[2])); }
-                else if (key.equals("regenbogen")) c = c & 0xFF000000 | Cos.hsb(h[0] + fr / 32., h[1], h[2]);
-                else { if (h[1] < .16f) continue; c = c & 0xFF000000 | Cos.hsb(fr / 32. + y / (float) a.getHeight() * .5, Math.max(.6, h[1]), h[2]); }
-                a.setColorArgb(x, y, c);
-            }
-            if (who != null) { NativeImage s = read(who.skin()); if (s != null) { face(a, s, 16, 32, 8); face(a, s, 104, 32, 8); face(a, s, 204, 44, 7); face(a, s, 300, 44, 7); s.close(); } }
+            if (lives) { NativeImage g = read(Identifier.of("pvputils", "textures/cos/cape/" + key + "_g.png")); if (g != null) { int k = a.getWidth() / g.getWidth();
+                for (int y = 0; y < a.getHeight(); y++) for (int x = 0; x < a.getWidth(); x++) { int c = g.getColorArgb(x / k, y / k), al = c >>> 24, o = a.getColorArgb(x, y); if (al < 3 || o >>> 24 == 0) continue;
+                    double p = .5 + .5 * Math.sin(fr / 24. * Math.PI * 2 + Math.sin(x * .045) * 1.7 + Math.cos(y * .052) * 2.1); a.setColorArgb(x, y, 0xFF000000 | mix(o & 0xFFFFFF, c & 0xFFFFFF, al / 255. * (.35 + .65 * p))); } g.close(); } }
+            if (mode != 0) for (int y = 0; y < a.getHeight(); y++) for (int x = 0; x < a.getWidth(); x++) { int c = a.getColorArgb(x, y); if (c >>> 24 != 0) a.setColorArgb(x, y, c & 0xFF000000 | recolor(c, color)); }
+            if (who != null) { NativeImage s = read(who.skin()); if (s != null) { face(a, s, 24, 40, 6); face(a, s, 112, 40, 6); face(a, s, 212, 52, 6); face(a, s, 308, 52, 6); s.close(); } }
             return a;
         });
         return id == null ? base : id;
@@ -166,7 +166,7 @@ public final class CosSkins {
     /** Gesicht (8x8, mit zweiter Schicht) groß auf ein Bild malen. */
     private static void face(NativeImage a, NativeImage skin, int x0, int y0, int k) {
         if (skin.getWidth() != 64) return;
-        for (int y = 0; y < 8 * k; y++) for (int x = 0; x < 8 * k; x++) { int o = skin.getColorArgb(40 + x / k, 8 + y / k), b = skin.getColorArgb(8 + x / k, 8 + y / k); a.setColorArgb(x0 + x, y0 + y, 0xFF000000 | (o >>> 24 > 127 ? o : b)); }
+        for (int y = -2; y < 8 * k + 2; y++) for (int x = -2; x < 8 * k + 2; x++) { if (x < 0 || y < 0 || x >= 8 * k || y >= 8 * k) { a.setColorArgb(x0 + x, y0 + y, 0xFFD9AE52); continue; } int o = skin.getColorArgb(40 + x / k, 8 + y / k), b = skin.getColorArgb(8 + x / k, 8 + y / k); a.setColorArgb(x0 + x, y0 + y, 0xFF000000 | (o >>> 24 > 127 ? o : b)); }
     }
 
     // ------------------------------------------------------------ Eigener Skin
@@ -194,11 +194,7 @@ public final class CosSkins {
             Identifier id = made("hand/" + me.skin() + "/" + f.skin(), () -> { NativeImage a = read(me.skin()), b = read(f.skin()); if (a == null || b == null || a.getWidth() != 64 || b.getWidth() != 64) return null; arms(b, f.slim(), a, me.slim()); b.close(); return a; });
             return id == null ? me : new Cos.Who(id, me.slim());
         }
-        int n = switch (style) { case "lava", "galaxie", "regenbogen", "neon", "gift", "schleim" -> 24; default -> 1; }, mode = Cosmetics.mode(Cat.SKIN), own = Cosmetics.color(Cat.SKIN);
-        if (mode == 2) n = 24;
-        int frames = n, fr = (int) (System.currentTimeMillis() / 100 % frames);
-        Identifier id = made("arm/" + style + "/" + mode + "/" + (mode == 1 ? own : 0) + "/" + fr + "/" + me.skin(), () -> { NativeImage a = read(me.skin()); if (a == null || a.getWidth() != 64 || a.getHeight() != 64) return null; paint(a, style, fr / (float) frames, mode, own); return a; });
-        return id == null ? me : new Cos.Who(id, me.slim());
+        return me;
     }
 
     /** Arme (beide Schichten) von b nach a kopieren, auch zwischen schmalen und breiten Armen. */
@@ -209,39 +205,6 @@ public final class CosSkins {
             // {Startspalte und Breite im Ziel, dasselbe in der Quelle, Zeile, Höhe}
             int[][] f = {{4, wa, 4, wb, 0, 4}, {4 + wa, wa, 4 + wb, wb, 0, 4}, {0, 4, 0, 4, 4, 12}, {4, wa, 4, wb, 4, 12}, {4 + wa, 4, 4 + wb, 4, 4, 12}, {8 + wa, wa, 8 + wb, wb, 4, 12}};
             for (int[] q : f) for (int y = 0; y < q[5]; y++) for (int x = 0; x < q[1]; x++) a.setColorArgb(o[0] + q[0] + x, o[1] + q[4] + y, b.getColorArgb(o[0] + q[2] + x * q[3] / q[1], o[1] + q[4] + y));
-        }
-    }
-
-    private static float noise(double x, double y, int s) { int i = (int) Math.floor(x), j = (int) Math.floor(y); double f = x - i, g = y - j; f = f * f * (3 - 2 * f); g = g * g * (3 - 2 * g); return (float) ((n(i, j, s) * (1 - f) + n(i + 1, j, s) * f) * (1 - g) + (n(i, j + 1, s) * (1 - f) + n(i + 1, j + 1, s) * f) * g); }
-    private static float n(int i, int j, int s) { return r(i * 71 + j * 13 + s * 997, 7); }
-    private static int ramp(float v, int... c) { v = cl(v) * (c.length - 1); int i = Math.min(c.length - 2, (int) v); return mix(c[i], c[i + 1], v - i); }
-
-    /** Arme bemalen; f = Stelle der Animation 0..1. */
-    private static void paint(NativeImage a, String style, float f, int mode, int own) {
-        Cos t = new Cos(); t.mode = mode; t.own = own; t.t = f / .16f;
-        double w = f * Math.PI * 2;
-        for (int[] o : new int[][]{{40, 16}, {32, 48}, {40, 32}, {48, 48}}) for (int y = 0; y < 16; y++) for (int x = 0; x < 16; x++) {
-            int c = a.getColorArgb(o[0] + x, o[1] + y);
-            boolean over = o[0] == 40 && o[1] == 32 || o[0] == 48;
-            if (over) { a.setColorArgb(o[0] + x, o[1] + y, 0); continue; }
-            if (c >>> 24 == 0) continue;
-            float l = lum(c) / 255f, q = noise(x * .6, y * .6, o[0]), z = noise(x * .45 + Math.cos(w) * 1.2, y * .45 + Math.sin(w) * 1.2, 3), k = (x + y) % 4 == 0 ? .16f : 0;
-            int v = switch (style) {
-                case "gold" -> ramp(l * .25f + q * .55f + k, 0x9A5E0E, 0xF0B02A, 0xFFE27A, 0xFFFBE0);
-                case "diamant" -> ramp(l * .2f + q * .6f + k, 0x1C8C96, 0x43DCD0, 0xA6FFF6, 0xFFFFFF);
-                case "lava" -> Math.abs(z - .5f) < .09f ? 0xFFE060 : Math.abs(z - .5f) < .2f ? 0xFF6A10 : ramp(q, 0x2A0C08, 0x5E1A0C);
-                case "eis" -> ramp(l * .2f + q * .7f + k, 0x3C8CDC, 0x8AD2FF, 0xD8F4FF, 0xFFFFFF);
-                case "galaxie" -> r(x * 31 + y * 7 + o[0], 5) > .92f && Math.sin(w + x * 3 + y) > -.2 ? 0xFFFFFF : ramp(z * 1.2f - .1f, 0x0C0626, 0x4A1C96, 0xC44CE0, 0x54A8FF);
-                case "regenbogen" -> Cos.hsb(y / 16. + x / 48. - f, .78, .82 + .18 * q);
-                case "schatten" -> ramp(q * .8f + l * .2f, 0x08060E, 0x1A1428, 0x3E2A6A);
-                case "roboter" -> y % 5 == 4 || x % 4 == 3 && y % 5 < 2 ? 0x3C4454 : (y == 6 || y == 11) && x % 4 == 1 ? 0x3CF0FF : ramp(q, 0x9AA4B4, 0xDCE2EA);
-                case "schleim" -> ramp(z * .8f + q * .2f, 0x2E8A34, 0x5CCB50, 0xB4FF90);
-                case "zombie" -> q > .72f ? 0x7A2A22 : mix(ramp(l, 0x2C4A24, 0x6FA85A, 0x9CCB82), 0x3C5E2C, noise(x, y, 9) * .4);
-                case "neon" -> { float d = Math.abs((y + x % 4 * .5f - f * 12 + 48) % 6 - 3); yield d < .6f ? (y / 6 % 2 == 0 ? 0x2CF4FF : 0xFF38D4) : x % 4 == 0 ? 0x24304E : 0x0C1020; }
-                case "gift" -> { float d = noise(x * .8, 2, 4) * 11 + 2 + (float) Math.sin(w + x) * 1.2f; yield 15 - y < d ? ramp(z + .1f, 0x4CB814, 0x9CFF2E, 0xE8FF9A) : ramp(q, 0x141A14, 0x2A3428); }
-                default -> c;
-            };
-            a.setColorArgb(o[0] + x, o[1] + y, 0xFF000000 | t.tint(v & 0xFFFFFF, false));
         }
     }
 }

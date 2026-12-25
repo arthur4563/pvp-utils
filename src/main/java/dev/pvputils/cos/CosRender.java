@@ -6,7 +6,6 @@ import dev.pvputils.cos.Cos.Q;
 import dev.pvputils.cos.CosLibrary.Cat;
 import dev.pvputils.cos.CosLibrary.Def;
 import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gl.RenderPipelines;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.render.OverlayTexture;
 import net.minecraft.client.render.RenderLayer;
@@ -21,13 +20,12 @@ import net.minecraft.client.render.entity.state.PlayerEntityRenderState;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.item.ItemStack;
+import net.minecraft.util.Identifier;
 import net.minecraft.util.math.RotationAxis;
 import org.joml.Matrix3f;
-import org.joml.Matrix3x2f;
 import org.joml.Vector3f;
 
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -38,6 +36,7 @@ public final class CosRender {
     private CosRender() {}
     /** Wird gerade die Welt gezeichnet (und nicht eine Figur im Inventar)? */
     public static boolean world;
+    public static void begin() { world = true; Cosmetics.sway(MinecraftClient.getInstance()); }
     /** Gezeichnete Flächen (nur für Tests) */
     public static int drawn;
 
@@ -45,15 +44,15 @@ public final class CosRender {
 
     private static RenderLayer layer(Q q) {
         if (q.kind() == Kind.GLOW) return RenderLayers.beaconBeam(q.tex(), true);
-        boolean soft = q.argb() >>> 24 < 255 || q.two();
-        if (q.kind() == Kind.BRIGHT) return RenderLayers.beaconBeam(q.tex(), soft); // ganz ohne Licht und Schatten
-        return soft ? RenderLayers.entityTranslucent(q.tex()) : RenderLayers.entityCutoutNoCull(q.tex());
+        if (q.kind() == Kind.SHINE) return RenderLayers.eyes(q.tex()); // leuchtet im Dunkeln, liegt genau auf der Fläche darunter
+        return q.argb() >>> 24 < 255 ? RenderLayers.entityTranslucent(q.tex()) : RenderLayers.entityCutoutNoCull(q.tex());
     }
-    private static Map<RenderLayer, List<Q>> split(List<Q> l) { Map<RenderLayer, List<Q>> m = new LinkedHashMap<>(); for (Q q : l) m.computeIfAbsent(layer(q), k -> new ArrayList<>()).add(q); return m; }
+    private static Map<RenderLayer, List<Q>> split(List<Q> l) { Map<RenderLayer, List<Q>> m = new LinkedHashMap<>(); for (Kind k : Kind.values()) { Identifier tex = null; boolean soft = false; List<Q> cur = null; for (Q q : l) if (q.kind() == k) { boolean f = q.argb() >>> 24 < 255; if (cur == null || q.tex() != tex || f != soft) { tex = q.tex(); soft = f; cur = m.computeIfAbsent(layer(q), x -> new ArrayList<>()); } cur.add(q); } } return m; }
 
     public static void submit(List<Q> l, MatrixStack ms, OrderedRenderCommandQueue queue, int light) {
         drawn += l.size();
-        split(l).forEach((layer, part) -> queue.submitCustom(ms, layer, (e, vc) -> { for (Q q : part) quad(vc, e, q, light); }));
+        // erst die Modelle, dann die leuchtende Schicht, dann der Schein
+        split(l).forEach((layer, part) -> queue.getBatchingQueue(part.getFirst().kind().ordinal()).submitCustom(ms, layer, (e, vc) -> { for (Q q : part) quad(vc, e, q, light); }));
     }
     static void draw(List<Q> l, MatrixStack ms, VertexConsumerProvider cons, int light) {
         drawn += l.size();
@@ -64,7 +63,7 @@ public final class CosRender {
         Vector3f o = q.o(), u = q.u(), v = q.v(); int li = q.kind() == Kind.LIT ? light : 0xF000F0;
         v(vc, e, q, o.x, o.y, o.z, q.u0(), q.v0(), li); v(vc, e, q, o.x + v.x, o.y + v.y, o.z + v.z, q.u0(), q.v1(), li);
         v(vc, e, q, o.x + u.x + v.x, o.y + u.y + v.y, o.z + u.z + v.z, q.u1(), q.v1(), li); v(vc, e, q, o.x + u.x, o.y + u.y, o.z + u.z, q.u1(), q.v0(), li);
-        if (q.kind() == Kind.LIT) return;
+        if (q.kind() != Kind.GLOW) return;
         // diese Zeichenart zeigt nur die Vorderseite: Rückseite dazu
         v(vc, e, q, o.x + u.x, o.y + u.y, o.z + u.z, q.u1(), q.v0(), li); v(vc, e, q, o.x + u.x + v.x, o.y + u.y + v.y, o.z + u.z + v.z, q.u1(), q.v1(), li);
         v(vc, e, q, o.x + v.x, o.y + v.y, o.z + v.z, q.u0(), q.v1(), li); v(vc, e, q, o.x, o.y, o.z, q.u0(), q.v0(), li);
@@ -90,8 +89,7 @@ public final class CosRender {
     public static boolean isSelf(PlayerEntityRenderState s) { var p = MinecraftClient.getInstance().player; return p != null && s.id == p.getId(); }
     private static boolean armor(ItemStack s) { var e = s.get(DataComponentTypes.EQUIPPABLE); return e != null && e.assetId().isPresent(); }
     /** Flügel ersetzen die Elytra, wenn man das möchte. */
-    public static boolean hideElytra(PlayerEntityRenderState s) { Def d = Cosmetics.def(Cat.BACK); return d != null && isSelf(s) && dev.pvputils.config.ModConfig.get().cosHideElytra && WINGS.contains(d.key()); }
-    private static final java.util.Set<String> WINGS = java.util.Set.of("engel", "daemon", "drache", "fee", "phoenix", "schmetterling", "cyber", "eis", "rabe", "regenbogen", "knochen", "kristall");
+    public static boolean hideElytra(PlayerEntityRenderState s) { Def d = Cosmetics.def(Cat.BACK); return d != null && d.wings() && isSelf(s) && dev.pvputils.config.ModConfig.get().cosHideElytra; }
 
     /** Hut, Gesicht und Rücken als Teil der Spieler-Figur (auch im Inventar und in der dritten Person). */
     public static final class Feature extends FeatureRenderer<PlayerEntityRenderState, PlayerEntityModel> {
@@ -107,7 +105,7 @@ public final class CosRender {
                 ms.multiply(RotationAxis.POSITIVE_X.rotationDegrees(180)); ms.scale(1 / 16f, 1 / 16f, 1 / 16f); ms.translate(0, -24, 0);
                 if (head) { float h = size * (armor(s.equippedHeadStack) ? 1.17f : 1), y = k == Cat.HEAD ? 31 : 28; ms.translate(0, y, 0); ms.scale(h, h, k == Cat.FACE && size != 1 ? 1 + (h - 1) * .4f : h); ms.translate(0, -y, 0); }
                 else { ms.translate(0, 19, armor(s.equippedChestStack) ? -3 : -2); ms.scale(size, size, size); ms.translate(0, -19, 2); }
-                Cos g = Cosmetics.canvas(k); g.walk = Math.min(1, s.limbSwingAmplitude); g.flying = s.isGliding;
+                Cos g = Cosmetics.state(Cosmetics.canvas(k), Math.min(1, s.limbSwingAmplitude), s.isGliding);
                 face(g, ms); d.draw().draw(g); submit(g.out, ms, queue, light);
                 ms.pop();
             }
@@ -116,79 +114,53 @@ public final class CosRender {
 
     // ------------------------------------------------------------ Vorschau im Menü
 
-    private record Face(Q q, float depth) {}
-
-    /** Flächen flach zeichnen: (cx, cy) = Nullpunkt, s = Bildschirm-Pixel pro Skin-Pixel. */
-    public static void gui(DrawContext ctx, List<Q> l, float cx, float cy, float s) { gui(ctx, l, cx, cy, s, 0); }
-    /** Reihenfolge von hinten nach vorne, ohne die Neigung der Ansicht (sonst liegen Bänder und Ringe falsch). */
-    private static float depth(Q q, float pitch) {
-        float y = q.o().y + (q.u().y + q.v().y) / 2, z = q.o().z + (q.u().z + q.v().z) / 2, c = Cos.cos(Math.toRadians(pitch)), n = Cos.sin(Math.toRadians(pitch));
-        return z * c - y * n + .03f * (y * c + z * n) + (q.kind() == Kind.GLOW ? .6f : 0);
-    }
-    public static void gui(DrawContext ctx, List<Q> l, float cx, float cy, float s, float pitch) {
-        List<Face> f = new ArrayList<>(l.size());
-        for (Q q : l) if (q.two() || q.n().z > .001f) f.add(new Face(q, depth(q, pitch)));
-        f.sort(Comparator.comparingDouble(Face::depth));
-        var m = ctx.getMatrices();
-        for (Face e : f) {
-            Q q = e.q; float a = q.u().x * s, b = -q.u().y * s, c = q.v().x * s, d = -q.v().y * s, x = cx + q.o().x * s, y = cy - q.o().y * s, det = a * d - b * c;
-            if (Math.abs(det) < .01f) continue;
-            float u0 = q.u0() * 4096, v0 = q.v0() * 4096; int rw = Math.round((q.u1() - q.u0()) * 4096); if (rw == 0) rw = 1; int rh = Math.max(1, Math.round((q.v1() - q.v0()) * 4096));
-            if (det < 0) { x += a; y += b; a = -a; b = -b; u0 += rw; rw = -rw; }
-            int col = q.argb();
-            if (q.kind() == Kind.LIT) { float z = Math.abs(q.n().z), li = Math.min(1, .56f + .34f * z + .26f * q.n().y + .1f * q.n().x); col = col & 0xFF000000 | Cos.mix(0, col & 0xFFFFFF, Math.max(.4f, li)); }
-            m.pushMatrix(); m.mul(new Matrix3x2f(a / 16, b / 16, c / 16, d / 16, x, y));
-            ctx.drawTexture(RenderPipelines.GUI_TEXTURED, q.tex(), 0, 0, u0, v0, 16, 16, rw, rh, 4096, 4096, col);
-            m.popMatrix();
-        }
-        drawn += f.size();
-    }
-
     /** Sammelt mehrere Cosmetics (jedes mit eigener Farbe) in einer gemeinsamen Ansicht. */
-    public static final class View {
+    private static final class View {
         final List<Q> out = new ArrayList<>(); final float yaw, pitch;
-        public View(float yaw, float pitch) { this.yaw = yaw; this.pitch = pitch; }
-        public View add(Cat k, Consumer<Cos> f) { Cos g = Cosmetics.canvas(k); g.rx(pitch).ry(yaw); f.accept(g); out.addAll(g.out); return this; }
-        public void draw(DrawContext ctx, float cx, float cy, float s) { gui(ctx, out, cx, cy, s, pitch); }
+        View(float yaw, float pitch) { this.yaw = yaw; this.pitch = pitch; }
+        View add(Cat k, Consumer<Cos> f) { Cos g = Cosmetics.canvas(k); g.rx(pitch).ry(yaw); f.accept(g); out.addAll(g.out); return this; }
     }
+    private static void sized(Cos g, Cat k, double y, Def d) { double s = Cosmetics.size(k) / 100.; g.push().move(0, y, 0).scale(s).move(0, -y, 0); d.draw().draw(g); g.pop(); }
 
-    private static void sized(Cos g, Cat k, double y, double z, Def d) { double s = Cosmetics.size(k) / 100.; g.push().move(0, y, z).scale(s).move(0, -y, -z); d.draw().draw(g); g.pop(); }
-    static final double PET_SCALE = 1;
-
-    /** Der eigene Spieler mit allem, was "of" für jede Kategorie liefert. (cx, floor) = Boden-Mitte. */
-    public static void outfit(DrawContext ctx, float cx, float floor, float s, float yaw, float pitch, java.util.function.Function<Cat, Def> of, boolean walk) {
+    /** Der eigene Spieler mit allem, was "of" für jede Kategorie liefert, im Feld (x, y, w, h). */
+    public static void outfit(DrawContext ctx, int x, int y, int w, int h, float yaw, float pitch, java.util.function.Function<Cat, Def> of) {
         View v = new View(yaw, pitch); Def skin = of.apply(Cat.SKIN); Cos.Who me = CosSkins.self();
         if (skin != null) me = CosSkins.skinned(skin.key(), me, Cosmetics.friendOf(Cat.SKIN));
-        Cos.Who who = me; Def wp = of.apply(Cat.WEAPON), to = of.apply(Cat.TOTEM); float t = Cosmetics.canvas(Cat.SKIN).t, w = walk ? .8f : 0;
-        Pose po = walk ? new Pose().walk(t, .7f) : new Pose().out(4 + Cos.sin(t * 1.6) * 1.5); if (wp != null) po.armR = 24; if (to != null) po.armL = 38;
+        Cos.Who who = me; Def wp = of.apply(Cat.WEAPON), to = of.apply(Cat.TOTEM), pet = of.apply(Cat.PET); float t = Cosmetics.canvas(Cat.SKIN).t, i = Cos.sin(t * 1.5) * 1.6f;
+        Pose po = new Pose().arms(i, -i).out(4 + Math.abs(i)); if (wp != null) po.armR = 24 + i; if (to != null) po.armL = 38 - i;
         v.add(Cat.SKIN, g -> g.doll(who, po));
-        for (Cat k : new Cat[]{Cat.HEAD, Cat.FACE, Cat.BACK, Cat.CAPE, Cat.AURA}) { Def d = of.apply(k); if (d != null) v.add(k, g -> { g.walk = k == Cat.AURA ? 0 : w; sized(g, k, k == Cat.HEAD ? 31 : k == Cat.FACE ? 28 : k == Cat.BACK ? 19 : 0, 0, d); }); }
-        if (wp != null) v.add(Cat.WEAPON, g -> { g.push().move(-6, 22, 0).rx(-24).move(0, -9.5, .5).rx(78).scale(Cosmetics.size(Cat.WEAPON) / 100.); wp.draw().draw(g); g.pop(); });
-        if (to != null) v.add(Cat.TOTEM, g -> { g.push().move(6, 22, 0).rx(-38).move(0, -9.5, 0).rx(38).move(0, -1, 1.5).scale(.62 * Cosmetics.size(Cat.TOTEM) / 100.); to.draw().draw(g); g.pop(); });
-        Def pet = of.apply(Cat.PET), tr = of.apply(Cat.TRAIL);
-        if (pet != null) v.add(Cat.PET, g -> { g.push().move(15, 0, 4).ry(-14).scale(Cosmetics.size(Cat.PET) / 100. * PET_SCALE); g.walk = w; pet.draw().draw(g); g.pop(); });
-        if (tr != null) v.add(Cat.TRAIL, g -> trail(g, tr, 12, 3.2));
-        v.draw(ctx, cx, floor, s);
+        for (Cat k : new Cat[]{Cat.HEAD, Cat.FACE, Cat.BACK, Cat.CAPE, Cat.AURA}) { Def d = of.apply(k); if (d != null) v.add(k, g -> sized(g, k, k == Cat.HEAD ? 31 : k == Cat.FACE ? 28 : k == Cat.BACK ? 19 : k == Cat.CAPE ? 24 : 0, d)); }
+        if (wp != null) v.add(Cat.WEAPON, g -> { g.push().move(-6, 22, 0).rx(-24 - i).move(0, -9.5, .5).rx(78).scale(Cosmetics.size(Cat.WEAPON) / 100.); wp.draw().draw(g); g.pop(); });
+        if (to != null) v.add(Cat.TOTEM, g -> { g.push().move(6, 22, 0).rx(-38 + i).move(0, -9.5, 0).rx(38 - i).move(0, -1, 1.5).scale(.62 * Cosmetics.size(Cat.TOTEM) / 100.); to.draw().draw(g); g.pop(); });
+        if (pet != null) v.add(Cat.PET, g -> { g.push().move(14, 0, 5).ry(-16).scale(Cosmetics.size(Cat.PET) / 100.); pet.draw().draw(g); g.pop(); });
+        float s = Math.min(h / 54f, w / 40f); CosGui.add(ctx, v.out, x, y, w, h, s, 0, s * 17.5f, null);
     }
 
-    /** Eine Beispiel-Spur nach hinten. */
-    private static void trail(Cos g, Def d, int n, double step) {
-        double off = g.t * 26 % step; int base = (int) (g.t * 26 / step);
-        for (int k = 0; k < n; k++) { g.p = (float) ((k * step + off) / (n * step)); g.i = base - k + 100000; g.len = (float) step; g.push().move(0, 0, -3 - k * step - off); d.draw().draw(g); g.pop(); }
+    /** Passende Größe und Mitte pro Karte, einmal ausgerechnet: {Radius um die Hochachse, unten, oben} */
+    private static final Map<String, float[]> FIT = new java.util.HashMap<>();
+    private static float[] fit(Def d, List<Q> l) {
+        return FIT.computeIfAbsent(d.cat() + d.key(), k -> { float r = 1, a = 99, b = -99; for (Q q : l) if (q.kind() == Kind.LIT) for (int i = 0; i < 4; i++) { Vector3f p = new Vector3f(q.o()); if (i % 2 == 1) p.add(q.u()); if (i > 1) p.add(q.v()); r = Math.max(r, d.wings() ? Math.abs(p.x) * .98f : (float) Math.hypot(p.x, p.z)); a = Math.min(a, p.y); b = Math.max(b, p.y); } return new float[]{r, a, b}; });
+    }
+    private static Consumer<Cos> scene(Def d, boolean hover) {
+        Cos.Who me = CosSkins.self();
+        return switch (d.cat()) {
+            case HEAD, FACE -> g -> { g.doll(me, new Pose().only(1)); d.draw().draw(g); };
+            case CAPE -> g -> { g.walk = .1f; d.draw().draw(g); };
+            case AURA -> g -> { g.doll(me, new Pose().out(4)); d.draw().draw(g); };
+            case PET -> g -> { g.walk = hover ? .8f : 0; d.draw().draw(g); };
+            case WEAPON -> g -> { g.push().rz(-42).move(0, -5.5, 0); d.draw().draw(g); g.pop(); };
+            case SKIN -> g -> g.doll(CosSkins.skinned(d.key(), me, Cosmetics.friendOf(Cat.SKIN)), new Pose().arms(14, 14).out(8).only(15));
+            default -> g -> d.draw().draw(g);
+        };
     }
 
-    /** Vorschau einer einzelnen Karte. (cx, cy) = Mitte, h = Höhe des Felds in Bildschirm-Pixeln. */
-    public static void card(DrawContext ctx, Def d, float cx, float cy, float h, boolean hover) {
-        float t = System.currentTimeMillis() % 3_600_000L / 1000f, sway = hover ? t * 70 : 24 * Cos.sin(t * .8);
-        switch (d.cat()) {
-            case HEAD, FACE -> { float s = h / (d.key().equals("ufo") || d.key().equals("kumpel_kopf") ? 27 : 21); View v = new View(d.cat() == Cat.FACE ? 22 + sway * .8f : 20 + sway, 10); Cos.Who me = CosSkins.self(); v.add(Cat.SKIN, g -> g.doll(me, new Pose().only(1))).add(d.cat(), g -> d.draw().draw(g)).draw(ctx, cx, cy + s * (d.cat() == Cat.FACE ? 28 : d.key().equals("ufo") || d.key().equals("kumpel_kopf") ? 34 : 31.5f), s); }
-            case BACK, CAPE -> { float s = h / (d.key().equals("kumpel_huckepack") ? 38 : 35); View v = new View(180 + 22 + sway * (hover ? 1 : .6f), 8); Cos.Who me = CosSkins.self(); v.add(Cat.SKIN, g -> g.doll(me, new Pose().out(4))).add(d.cat(), g -> d.draw().draw(g)).draw(ctx, cx, cy + s * 17.5f, s); }
-            case AURA -> { float s = h / (d.key().equals("regen") || d.key().equals("schnee") ? 60 : 48); View v = new View(20 + (hover ? sway : 0), 20); Cos.Who me = CosSkins.self(); v.add(Cat.SKIN, g -> g.doll(me, new Pose().out(4))).add(Cat.AURA, g -> d.draw().draw(g)).draw(ctx, cx, cy + s * (s < h / 50 ? 25 : 19), s); }
-            case TRAIL -> { float s = h / 38; View v = new View(-62 + (hover ? sway : 0), 22); Cos.Who me = CosSkins.self(); v.add(Cat.SKIN, g -> g.push().move(0, 0, 14).doll(me, new Pose().walk(g.t, .8f)).pop()).add(Cat.TRAIL, g -> g.push().move(0, 0, 14)).draw(ctx, cx, cy + s * 13, s); View w = new View(-62 + (hover ? sway : 0), 22); w.add(Cat.TRAIL, g -> { g.move(0, 0, 14); trail(g, d, 14, 2.8); }); w.draw(ctx, cx, cy + s * 13, s); }
-            case PET -> { float s = h / 17; new View(28 + sway, 12).add(Cat.PET, g -> { g.walk = hover ? .9f : .25f; d.draw().draw(g); }).draw(ctx, cx, cy + s * 6.4f, s); }
-            case TOTEM -> { float s = h / 21; new View(sway, 8).add(Cat.TOTEM, g -> d.draw().draw(g)).draw(ctx, cx, cy + s * 8.2f, s); }
-            case WEAPON -> { float s = h / (d.key().equals("lichtschwert_rot") ? 29 : 21); new View(sway, 0).add(Cat.WEAPON, g -> { g.rz(-38).move(0, d.key().equals("lichtschwert_rot") ? 0 : -6, 0); d.draw().draw(g); }).draw(ctx, cx, cy, s); }
-            case SKIN -> { float s = h / 23; Cos.Who me = CosSkins.skinned(d.key(), CosSkins.self(), Cosmetics.friendOf(Cat.SKIN)); new View(18 + sway, 6).add(Cat.SKIN, g -> g.doll(me, new Pose().arms(18, 18).out(9))).draw(ctx, cx, cy + s * 22, s); }
-        }
+    /** Vorschau einer einzelnen Karte im Feld (x, y, w, h); turn = zusätzliche Drehung. */
+    public static void card(DrawContext ctx, Def d, int x, int y, int w, int h, boolean hover, float turn, net.minecraft.client.gui.ScreenRect clip) {
+        Consumer<Cos> f = scene(d, hover); float[] b = FIT.get(d.cat() + d.key());
+        if (b == null) b = fit(d, new View(0, 0).add(d.cat(), f).out);
+        float yaw = switch (d.cat()) { case HEAD -> 28; case FACE -> 20; case BACK -> d.wings() ? 180 : 206; case CAPE -> 200; case WEAPON -> 0; default -> 30; } + turn, pitch = d.wings() ? 6 : d.cat() == Cat.WEAPON ? 0 : d.cat() == Cat.AURA ? 18 : 12;
+        float r = d.cat() == Cat.AURA ? 17 : d.cat() == Cat.PET && d.key().equals("drache") ? 10.5f : b[0], lo = d.cat() == Cat.AURA ? -3 : b[1], hi = b[2], q = Cos.sin(Math.toRadians(pitch)), tall = (hi - lo) * Cos.cos(Math.toRadians(pitch)) + 2 * r * q * .8f;
+        float s = Math.min(w * .92f / (2 * r), h * .9f / tall);
+        CosGui.add(ctx, new View(yaw, pitch).add(d.cat(), f).out, x, y, w, h, s, 0, (hi + lo) / 2 * Cos.cos(Math.toRadians(pitch)) * s, clip);
     }
 }

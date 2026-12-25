@@ -17,7 +17,7 @@ import java.util.Random;
 /** Auswahl und Einstellungen der Cosmetics. Gilt immer nur für den eigenen Spieler und nur im eigenen Bild. */
 public final class Cosmetics {
     private Cosmetics() {}
-    public static final String[] FIRST = {"Alles", "Nur Haustier", "Nichts"}, MODES = {"Original", "Eigene", "Regenbogen"}, WEAPONS = {"Schwerter", "+ Äxte", "+ Mace"};
+    public static final String[] FIRST = {"Alles", "Nur Begleiter", "Nichts"}, MODES = {"Original", "Eigene", "Regenbogen"}, WEAPONS = {"Schwerter", "+ Äxte", "+ Mace"};
 
     private static ModConfig c() { return ModConfig.get(); }
     private static String id(Cat k) { return k.name().toLowerCase(Locale.ROOT); }
@@ -43,18 +43,29 @@ public final class Cosmetics {
     /** Zeichner für eine Kategorie: Zeit, Farbe und Kumpel sind eingestellt. */
     public static Cos canvas(Cat k) {
         Cos g = new Cos();
-        g.t = System.currentTimeMillis() % 3_600_000L / 1000f; g.mode = mode(k); g.own = color(k); g.who = CosSkins.friend(friendOf(k));
+        g.t = System.currentTimeMillis() % 3_600_000L / 1000f + k.ordinal() * 1.37f; g.mode = mode(k); g.own = color(k); g.who = CosSkins.friend(friendOf(k));
         return g;
     }
 
+    /** Zufälliges Outfit: Hut oder Maske, Rücken oder Umhang, manchmal Aura und Begleiter. */
     public static void random() {
-        Random r = new Random();
-        for (Cat k : Cat.values()) {
-            if (k == Cat.SKIN || k == Cat.TOTEM || k == Cat.WEAPON || r.nextInt(5) == 0) { if (k != Cat.SKIN && k != Cat.TOTEM && k != Cat.WEAPON) pick(k, null); continue; }
-            List<Def> l = CosLibrary.of(k); pick(k, l.get(r.nextInt(l.size())).key());
-        }
-        if (pick(Cat.BACK) != null && pick(Cat.CAPE) != null) pick(r.nextBoolean() ? Cat.BACK : Cat.CAPE, null); // Flügel und Umhang stören sich
+        Random r = new Random(); boolean wings = r.nextInt(3) > 0;
+        pick(Cat.HEAD, r, r.nextInt(5) > 0); pick(Cat.FACE, r, r.nextInt(3) == 0); pick(Cat.BACK, r, wings); pick(Cat.CAPE, r, !wings); pick(Cat.AURA, r, r.nextInt(3) == 0); pick(Cat.PET, r, r.nextInt(2) == 0);
     }
+    private static void pick(Cat k, Random r, boolean on) { List<Def> l = CosLibrary.of(k); pick(k, on ? l.get(r.nextInt(l.size())).key() : null); }
+
+    // ------------------------------------------------------------ Nachschwingen (Stoff, Zipfel, Laterne)
+    private static float swing, side, vSwing, vSide, lastYaw; private static long at;
+    /** Einmal pro Bild: Feder zieht Loses hinter der Bewegung her. */
+    static void sway(MinecraftClient mc) {
+        var p = mc.player; long now = System.nanoTime(); float dt = Math.min(.05f, (now - at) / 1e9f); at = now;
+        if (p == null || dt <= 0) return;
+        double vx = p.getX() - p.lastX, vy = p.getY() - p.lastY, vz = p.getZ() - p.lastZ, w = Math.toRadians(p.bodyYaw); float turn = net.minecraft.util.math.MathHelper.wrapDegrees(p.headYaw - lastYaw) / Math.max(dt, .004f); lastYaw = p.headYaw;
+        float a = (float) Math.max(-14, Math.min(58, (-Math.sin(w) * vx + Math.cos(w) * vz) * 125 - vy * 30)), b = (float) Math.max(-34, Math.min(34, turn * .11 + (Math.cos(w) * vx + Math.sin(w) * vz) * 70));
+        for (int i = 0; i < 2; i++) { float h = dt / 2; vSwing += ((a - swing) * 110 - vSwing * 11) * h; swing += vSwing * h; vSide += ((b - side) * 110 - vSide * 10) * h; side += vSide * h; }
+    }
+    /** Zustand des eigenen Spielers für die Bewegung eintragen. */
+    static Cos state(Cos g, float walk, boolean flying) { g.walk = walk; g.flying = flying; g.swing = swing; g.side = side; return g; }
 
     /** Wird dieses Item in der eigenen Hand als Waffen-Skin gezeigt? */
     public static boolean weapon(ItemStack s) {

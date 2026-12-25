@@ -60,14 +60,14 @@ public class CosmeticsScreen extends Screen {
     private void layout() {
         bar.clear(); fx = gx; fy = wy + HEAD + 2;
         if (cat != Cat.SKIN && cat != Cat.CAPE) put(Ctl.SIZE, 118, null);
-        put(Ctl.MODE, tw("Farbe: Regenbogen") + 14, null);
-        if (Cosmetics.mode(cat) == 1) put(Ctl.HUE, 92, null);
-        if (cat == Cat.AURA || cat == Cat.TRAIL || cat == Cat.PET) put(Ctl.FIRST, tw(firstText()) + 14, null);
+        if (cat != Cat.SKIN) put(Ctl.MODE, tw("Farbe: Regenbogen") + 14, null);
+        if (cat != Cat.SKIN && Cosmetics.mode(cat) == 1) put(Ctl.HUE, 92, null);
+        if (cat == Cat.AURA || cat == Cat.PET) put(Ctl.FIRST, tw(firstText()) + 14, null);
         if (cat == Cat.BACK) put(Ctl.ELYTRA, tw("Statt Elytra") + 38, null);
         if (cat == Cat.TOTEM) put(Ctl.TOTEM_GUI, tw("Auch im Inventar") + 38, null);
         if (cat == Cat.WEAPON) put(Ctl.WEAPON_FOR, tw(weaponText()) + 14, null);
         if (usesFriends(cat)) {
-            fx = gx; fy += 21;
+            if (cat != Cat.SKIN) { fx = gx; fy += 21; }
             for (String f : Cosmetics.friends()) put(Ctl.FRIEND, tw(Setting.fit(f, 80)) + 24 + (removable(f) ? 12 : 0), f);
             put(Ctl.ADD, 110, null); put(Ctl.FOLDER, tw("Skin-Ordner") + 14, null);
         }
@@ -171,15 +171,16 @@ public class CosmeticsScreen extends Screen {
         int bottom = wy + wh - FOOT; List<Def> l = CosLibrary.of(cat); String cur = Cosmetics.pick(cat);
         scroll = Math.max(0, Math.min(Math.max(0, contentH() - (bottom - gridY)), scroll));
         ctx.enableScissor(gx - 1, gridY, gx + gw + 1, bottom);
+        var clip = new net.minecraft.client.gui.ScreenRect(gx - 1, gridY, gw + 2, Math.max(0, bottom - gridY));
+        long now = System.nanoTime(); float dt = Math.min(.1f, (now - drawnAt) / 1e9f); drawnAt = now;
         for (int i = 0; i <= l.size(); i++) {
             int x = gx + i % cols * (cw + GAP), y = gridY + i / cols * (ch + GAP) - (int) scroll;
             if (y + ch <= gridY || y >= bottom) continue;
             Def d = i == 0 ? null : l.get(i - 1); boolean on = d == null ? cur == null : d.key().equals(cur), hov = my >= gridY && my < bottom && Ui.in(mx, my, x, y, cw, ch);
-            Ui.box(ctx, x, y, cw, ch, Ui.light ? 0xFF2A2838 : 0xFF1B1926, on ? Ui.accent() : hov ? Ui.withAlpha(Ui.accent(), 0xA0) : Ui.fieldBorder(), 9);
+            stage(ctx, x, y, cw, ch, on ? Ui.accent() : hov ? Ui.withAlpha(Ui.accent(), 0xB0) : Ui.fieldBorder());
             if (d != null) {
-                ctx.enableScissor(x + 2, Math.max(gridY, y + 2), x + cw - 2, Math.min(bottom, y + ch - 16));
-                CosRender.card(ctx, d, x + cw / 2f, y + (ch - 16) / 2f, ch - 20, hov);
-                ctx.disableScissor();
+                float turn = turns.merge(d.key(), 0f, (o, z) -> hov ? o + dt * 65 : backTo(o, dt));
+                CosRender.card(ctx, d, x + 2, y + 3, cw - 4, ch - 21, hov, turn, clip);
             } else { Ui.roundHi(ctx, x + cw / 2f - 9, y + (ch - 16) / 2f - 1, 18, 2, 1, 0x80FFFFFF); }
             Ui.roundHi(ctx, x + 1, y + ch - 16, cw - 2, 15, 8, on ? Ui.withAlpha(Ui.accent(), 0xE0) : 0xC0100E18, 4 | 8);
             String n = Setting.fit(d == null ? "Nichts" : d.name(), cw - 8);
@@ -188,17 +189,23 @@ public class CosmeticsScreen extends Screen {
         ctx.disableScissor();
     }
 
+    private final java.util.Map<String, Float> turns = new java.util.HashMap<>(); private long drawnAt;
+    /** Karte dreht sich nach dem Überfahren weich in die Ausgangslage zurück. */
+    private static float backTo(float v, float dt) { v = (v % 360 + 540) % 360 - 180; return Math.abs(v) < .3f ? 0 : v * (float) Math.exp(-dt * 7); }
+    /** Dunkle Bühne mit weichem Licht von oben. */
+    private static void stage(DrawContext ctx, int x, int y, int w, int h, int border) {
+        Ui.box(ctx, x, y, w, h, 0xFF1C1A27, border, 9);
+        ctx.fillGradient(x + 2, y + 3, x + w - 2, y + 16, 0x00FFFFFF, 0x1CFFFFFF); ctx.fillGradient(x + 2, y + 16, x + w - 2, y + h * 2 / 3, 0x1CFFFFFF, 0x00FFFFFF);
+    }
+
     private void preview(DrawContext ctx) {
         if (prevW == 0) return;
         int x = wx + ww - prevW - 8, y = wy + HEAD + 2, w = prevW, h = wh - HEAD - FOOT - 4;
-        Ui.box(ctx, x, y, w, h, Ui.light ? 0xFF2A2838 : 0xFF1B1926, Ui.fieldBorder(), 10);
-        long now = System.currentTimeMillis(); boolean back = cat == Cat.BACK || cat == Cat.CAPE || cat == Cat.TRAIL;
+        stage(ctx, x, y, w, h, Ui.fieldBorder());
+        long now = System.currentTimeMillis(); boolean back = cat == Cat.BACK || cat == Cat.CAPE;
         // nach dem Loslassen langsam zu der Seite drehen, auf der man die Kategorie gut sieht
-        if (!turning && now - touched > 2500) { float want = (back ? 152 : -28) + 14 * (float) Math.sin(now / 1400.), d = ((want - yaw) % 360 + 540) % 360 - 180; yaw += d * .06f; }
-        float s = Math.min(h / 56f, w / 38f);
-        ctx.enableScissor(x + 1, y + 1, x + w - 1, y + h - 1);
-        CosRender.outfit(ctx, x + w / 2f, y + h * .5f + s * 17, s, yaw, 10, k -> c().cosOn ? CosLibrary.get(k, Cosmetics.pick(k)) : null, cat == Cat.TRAIL);
-        ctx.disableScissor();
+        if (!turning && now - touched > 2500) { float want = (back ? 152 : -28) + 10 * (float) Math.sin(now / 2100.), d = ((want - yaw) % 360 + 540) % 360 - 180; yaw += d * .06f; }
+        CosRender.outfit(ctx, x + 1, y + 1, w - 2, h - 2, yaw, 9, k -> c().cosOn ? CosLibrary.get(k, Cosmetics.pick(k)) : null);
         String t = "Ziehen = drehen"; ctx.drawText(textRenderer, t, x + (w - tw(t)) / 2, y + h - 12, 0x90FFFFFF, false);
     }
 
