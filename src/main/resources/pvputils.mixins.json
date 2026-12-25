@@ -5,6 +5,7 @@
   "compatibilityLevel": "JAVA_21",
   "client": [
     "AbstractClientPlayerEntityMixin",
+    "BipedEntityModelMixin",
     "CapeFeatureRendererMixin",
     "ChatHudMixin",
     "ClientPlayNetworkHandlerMixin",
@@ -22,6 +23,7 @@
     "ItemRenderStateMixin",
     "ItemRendererMixin",
     "LayerRenderStateAccessor",
+    "PlayerEntityRendererMixin",
     "TextRendererMixin"
   ],
   "injectors": {

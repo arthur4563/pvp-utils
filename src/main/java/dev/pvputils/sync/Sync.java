@@ -59,6 +59,9 @@ public final class Sync {
     private static Thread thread; private static HttpClient http;
     private static String url, key, sent; private static boolean stored, refused; private static long urlAt, sentAt, polledAt, waitUntil; private static int rev, fails;
 
+    private static volatile String emoteOut;
+    /** Emote an andere schicken ("" = beendet). Wird nirgends gespeichert. */
+    public static void emote(String k) { if (ModConfig.get().syncShare) emoteOut = k; }
     /** Outfit eines anderen Spielers oder null. */
     public static Look look(UUID id) { Peer p = PEERS.get(id); return p == null ? null : p.look; }
     /** Kill-Effekt eines anderen Spielers oder null. */
@@ -125,18 +128,20 @@ public final class Sync {
         if (ws == null) {
             if (now - liveAt < 3000L << Math.min(6, fails)) return true;
             liveAt = now; Live l = new Live();
-            try { ws = http.newWebSocketBuilder().connectTimeout(Duration.ofSeconds(10)).header("User-Agent", "pvp-utils").buildAsync(URI.create(url.replaceFirst("^http", "ws") + "/v1/live?since=" + rev), l).get(15, java.util.concurrent.TimeUnit.SECONDS); }
+            try { ws = http.newWebSocketBuilder().connectTimeout(Duration.ofSeconds(10)).header("User-Agent", "pvp-utils").buildAsync(URI.create(url.replaceFirst("^http", "ws") + "/v1/live?emote=1&since=" + rev), l).get(15, java.util.concurrent.TimeUnit.SECONDS); }
             catch (java.util.concurrent.ExecutionException e) { if (e.getCause() instanceof java.net.http.WebSocketHandshakeException h && h.getResponse().statusCode() == 404) { noLive = true; return false; } throw e; }
             noLive = false; live = l; heardAt = pingAt = now; sent = null; sentAt = 0; // nach dem Verbinden immer einmal melden
         }
         for (String t; (t = live.in.poll()) != null; ) {
             heardAt = now; if (t.equals("pong")) continue; JsonObject o = JsonParser.parseString(t).getAsJsonObject();
+            if (o.has("emote")) { JsonObject m0 = o.getAsJsonObject("emote"); try { dev.pvputils.emote.Emotes.receive(UUID.fromString(m0.get("id").getAsString()), m0.get("k").getAsString()); } catch (Exception ignored) {} continue; }
             if (o.has("users")) take(o, id);
             else { waiting = false; if (o.has("ok")) saved(now); else if (o.get("error").getAsString().equals("falscher Schlüssel")) { refused = true; status = "Outfit gehört zu einem anderen Computer"; } else sent = null; }
         }
         if (now - pingAt > 40_000) { pingAt = now; ws.sendText("ping", true); }
         // höchstens 4x pro Sekunde und erst, wenn das Letzte angekommen ist: so ist immer der neueste Stand unterwegs
         if (id != null && !refused && now - sendAt > 250 && (!waiting || now - sendAt > 8000)) { loadKey(); if (sentAt == 0 ? m != null || stored : m == null ? stored : !m.equals(sent)) { keepKey(); sendAt = sentAt = now; waiting = true; sent = m; ws.sendText(body(id, m), true); } }
+        String em = emoteOut; if (em != null) { emoteOut = null; if (id != null && key != null && !refused && stored) ws.sendText("{\"id\":\"" + id + "\",\"key\":\"" + key + "\",\"emote\":\"" + em + "\"}", true); }
         fails = 0; return true;
     }
 

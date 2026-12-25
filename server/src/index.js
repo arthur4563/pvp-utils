@@ -5,6 +5,7 @@
  *   POST /v1/me   {id, key, data}   eigenes Outfit speichern (data = null: löschen)
  *   GET  /v1/list?since=REV         alles, was sich seit REV geändert hat
  *   GET  /v1/live?since=REV         offene Verbindung (WebSocket): schickt erst dasselbe wie list, danach jede Änderung sofort.
+ *                                   Mit &emote=1 kommen auch Emotes an: {emote: {id, k}}. Sie werden nicht gespeichert.
  *                                   Der Client schickt darüber {id, key, data} und bekommt {ok: REV} oder {error} zurück.
  */
 import { DurableObject } from "cloudflare:workers";
@@ -66,7 +67,7 @@ export class Hub extends DurableObject {
       if (url.pathname !== "/v1/live") return json(this.list(since));
       if (req.headers.get("upgrade")?.toLowerCase() !== "websocket") return json({ error: "nur WebSocket" }, 426);
       const [client, server] = Object.values(new WebSocketPair());
-      this.ctx.acceptWebSocket(server); server.send(JSON.stringify(this.list(since)));
+      this.ctx.acceptWebSocket(server, url.searchParams.get("emote") ? ["emote"] : []); server.send(JSON.stringify(this.list(since)));
       return new Response(null, { status: 101, webSocket: client });
     }
     if (this.busy(req, "p", 20)) return json({ error: "zu viele Anfragen" }, 429);
@@ -84,11 +85,25 @@ export class Hub extends DurableObject {
   async webSocketMessage(ws, text) {
     const now = Date.now(), v = this.speed.get(ws) || { at: now, n: 0 }; if (now - v.at > 10_000) { v.at = now; v.n = 0; } v.n++; this.speed.set(ws, v);
     if (v.n > 200) return ws.close(1008, "zu schnell"); if (v.n > 60) return ws.send('{"error":"zu schnell"}');
+    if (typeof text === "string" && text.includes('"emote"') && await this.emote(text, ws)) return;
     const r = typeof text === "string" ? await this.change(text, ws) : { error: "ungültig" };
     try { ws.send(JSON.stringify(r.error ? { error: r.error } : { ok: r.rev })); } catch {}
   }
   async webSocketClose(ws, code) { try { ws.close(code === 1005 || code === 1006 ? 1000 : code); } catch {} }
   async webSocketError() {}
+
+  async hash(key) { return [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key)))].map((x) => x.toString(16).padStart(2, "0")).join(""); }
+
+  /** {id, key, emote: "dab"}: nur weitergeben, nichts speichern. Geht nur an Clients, die beim Verbinden danach gefragt haben. */
+  async emote(text, from) {
+    let b; try { b = JSON.parse(text); } catch { return false; }
+    if (!b || typeof b.emote !== "string") return false;
+    if (!/^[a-z0-9_]{0,24}$/.test(b.emote) || !UUID.test(b.id) || typeof b.key !== "string") return true;
+    const w = this.wait.get(b.id), own = w ? w.hash : this.sql.exec("SELECT hash FROM users WHERE id = ? AND data IS NOT NULL", b.id).toArray()[0]?.hash;
+    if (!own || own !== await this.hash(b.key)) return true;
+    const msg = JSON.stringify({ emote: { id: b.id, k: b.emote } }); for (const o of this.ctx.getWebSockets("emote")) if (o !== from) try { o.send(msg); } catch {}
+    return true;
+  }
 
   /** Eine Änderung prüfen, sofort an alle offenen Verbindungen schicken und kurz danach speichern. */
   async change(text, from) {

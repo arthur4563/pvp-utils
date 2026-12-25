@@ -10,6 +10,7 @@ Fabric-Mod für Minecraft 1.21.11 (nur Client).
 - **Item Lock**: gesperrte Items können nicht gedroppt werden (Taste K)
 - **Pop- und Kill-Effekte**: 70 eigene Effekte mit Live-Galerie, Favoriten und Zufall
 - **Cosmetics**: 218 eigene 3D-Modelle und Umhänge, Flaggen von über 230 Ländern mit Bewegung (Kopf, Gesicht, Flügel, Schulter, Rüstung, Schwanz, Schuhe, Fußspur, Begleiter, Waffen, Totem), auch mit dem Skin von Freunden
+- **Emotes**: 57 Tänze, Gesten und Akrobatik mit Emote-Rad (Taste B halten), andere mit der Mod sehen sie live
 - **Neon-Ringe, Perlen-Spur, Item-Größen**: alles einstellbar
 - **HUD-Editor und Menü**: Größe, Farben und Stil anpassen, Einstellungen als Code teilen
 - **Auto-Update** über die Releases dieses Repositories

@@ -27,6 +27,7 @@ public final class PvpUtilsClient implements ClientModInitializer {
     public static KeyBinding menuKey;
     public static KeyBinding lockKey;
     public static KeyBinding resetKey;
+    public static KeyBinding emoteKey;
 
     @Override
     public void onInitializeClient() {
@@ -40,7 +41,11 @@ public final class PvpUtilsClient implements ClientModInitializer {
         dev.pvputils.round.RoundReset.register();
         lockKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.pvputils.lock", InputUtil.Type.KEYSYM, InputUtil.GLFW_KEY_K, category));
 
+        emoteKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.pvputils.emote", InputUtil.Type.KEYSYM, InputUtil.GLFW_KEY_B, category));
+
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            dev.pvputils.emote.Emotes.tick(client);
+            while (emoteKey.wasPressed()) if (client.currentScreen == null && client.player != null) client.setScreen(new dev.pvputils.screen.EmoteWheel());
             dev.pvputils.totem.TotemAutoDetect.tick(client);
             TotemPopTracker.tick(client);
             dev.pvputils.fx.PopEffects.tick(client);

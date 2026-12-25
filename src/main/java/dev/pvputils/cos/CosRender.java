@@ -226,6 +226,12 @@ public final class CosRender {
         float s = outfitScale(w, h); CosGui.add(ctx, v.out, x, y, w, h, s, 0, s * 17.5f, null);
     }
 
+    /** Eigene Figur, die ein Emote vormacht, im Feld (x, y, w, h). Ruhende Karten laufen etwas langsamer. */
+    public static void figure(DrawContext ctx, dev.pvputils.emote.Emotes.Emote e, int x, int y, int w, int h, float yaw, boolean active, net.minecraft.client.gui.ScreenRect clip) {
+        float t = dev.pvputils.emote.Emotes.clock() * (active ? 1 : .75f) + (active ? 0 : e.key().hashCode() % 7), d = e.time() > 0 ? e.time() + .5f : 0; if (d > 0) t = t % d;
+        Cos g = new Cos(); g.rx(9).ry(yaw).doll(CosSkins.self(), dev.pvputils.emote.Emotes.frame(e, t)); float s = Math.min(h / 50f, w / 36f); CosGui.add(ctx, g.out, x, y, w, h, s, 0, s * 18, clip);
+    }
+
     /** Passende Größe und Mitte pro Karte, einmal ausgerechnet: {Radius um die Hochachse, unten, oben} */
     private static final Map<String, float[]> FIT = new java.util.HashMap<>();
     private static float[] fit(Def d, List<Q> l) {

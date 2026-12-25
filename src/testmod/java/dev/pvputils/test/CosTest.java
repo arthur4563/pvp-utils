@@ -149,6 +149,18 @@ final class CosTest {
             }
             dev.pvputils.cos.CosRender.reuse = true;
         }));
+        if (only.contains("emote")) {
+            l.add(new Shot(null, 4, () -> { ModConfig.get().cosPick.clear(); mc.setScreen(null); mc.options.hudHidden = true;
+                float[][] box = {{-4, 24, -4, 8, 8, 8}, {-4, 12, -2, 8, 12, 4}, {-8, 12, -2, 4, 12, 4}, {4, 12, -2, 4, 12, 4}, {-4, 0, -2, 4, 12, 4}, {0, 0, -2, 4, 12, 4}}, joint = {{0, 24}, {0, 24}, {-5, 22}, {5, 22}, {-2, 12}, {2, 12}}; int bad = 0;
+                for (var e : dev.pvputils.emote.Emotes.ALL.values()) { float lo = 99, up = -99; double jump = 0; org.joml.Vector3f[] last = null; float end = e.time() > 0 ? e.time() : 9;
+                    for (float t = 0; t < end; t += 1 / 60f) { var f = dev.pvputils.emote.Emotes.frame(e, t); var q = f.parts(); float min = 99; org.joml.Vector3f[] now = new org.joml.Vector3f[48];
+                        var root = new org.joml.Matrix4f().translate(f.x, f.y + f.pivot, f.z).rotateZ((float) Math.toRadians(-f.roll)).rotateY((float) Math.toRadians(f.yaw)).rotateX((float) Math.toRadians(f.pitch)).translate(0, -f.pivot, 0);
+                        for (int k = 0; k < 6; k++) { var m = new org.joml.Matrix4f(root).translate(q[k][0], q[k][1], q[k][2]).rotateZ(q[k][5]).rotateY(q[k][4]).rotateX(q[k][3]).translate(-joint[k][0], -joint[k][1], 0); for (int c1 = 0; c1 < 8; c1++) { var v = m.transformPosition(new org.joml.Vector3f(box[k][0] + (c1 & 1) * box[k][3], box[k][1] + (c1 >> 1 & 1) * box[k][4], box[k][2] + (c1 >> 2) * box[k][5])); min = Math.min(min, v.y); now[k * 8 + c1] = v; } }
+                        if (last != null) for (int i = 0; i < 48; i++) jump = Math.max(jump, now[i].distance(last[i])); last = now; lo = Math.min(lo, min); up = Math.max(up, min); }
+                    boolean fly = java.util.Set.of("siuu", "salto", "vorsalto", "jubeln", "hase", "fliegen", "meditieren", "rad", "cancan", "macarena", "hampelmann").contains(e.key()), ok = lo > -2.6 && (fly || up < 3.2) && jump < 9 && Float.isFinite(lo); if (!ok) { bad++; System.out.printf("[AUTOTEST] Emote %s: tief %.1f, hoch %.1f, Ruck %.1f%n", e.key(), lo, up, jump); } }
+                ck0("Emotes am Boden, ohne Ruck (" + dev.pvputils.emote.Emotes.ALL.size() + " Stück, " + bad + " auffällig)", bad == 0); }));
+            EmoteTest.add(mc, l);
+        }
         if (only.contains("pro")) {
             String[][] n = {{"kasa", "mempo", "daisho", null, null, "lung"}, {"kapuze", "augen", "schwebe", null, "drachen", "katze"}, {"schattenkrone", "led", "greifer", null, "hoelle", "wolf"}, {"schwerthalo", null, "ring", null, "ki", null}, {"katzen", null, "weiss", null, null, "katze"}, {"flammen", "hannya", "ender", null, null, null},
                     {null, null, "schweife", null, null, "fuchs"}, {null, null, "titan", null, null, null}, {null, null, "odachi", null, null, null}, {null, null, "trio", null, null, null}, {null, null, "schwarz", null, null, null}, {null, null, "gold", null, null, null}, {null, null, "fledermaus", null, null, null}, {null, null, null, "drachen", null, null}, {null, null, null, "oni", null, null}, {null, null, null, "klingen", null, null}, {null, null, null, "torii", null, null}, {null, null, null, "schaedel", null, null}};

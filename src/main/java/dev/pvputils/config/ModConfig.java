@@ -312,6 +312,9 @@ public final class ModConfig {
     public Map<String, Integer> cosSize = new java.util.LinkedHashMap<>(), cosMode = new java.util.LinkedHashMap<>(), cosColor = new java.util.LinkedHashMap<>();
     public Map<String, String> cosFriendOf = new java.util.LinkedHashMap<>();
     /** Verschobene Cosmetics: "kategorie_name" -> zur Seite, hoch, nach vorne (Viertel-Pixel), drehen, neigen, kippen (Grad) */
+    /** Emotes im Rad (höchstens 16), Kamera beim Emote nach vorne, Emotes von anderen zeigen */
+    public List<String> emoteWheel = new ArrayList<>(List.of("floss", "griddy", "dab", "sechssieben", "siuu", "moonwalk", "macarena", "salto", "winken", "klatschen", "facepalm", "reiter", "meditieren", "sitzen", "roboter", "herz"));
+    public boolean emoteCam = true, syncEmotes = true;
     /** Land für Flaggen pro Kategorie ("" = zuletzt gewähltes) */
     public Map<String, String> cosLand = new java.util.LinkedHashMap<>();
     public Map<String, int[]> cosPlace = new java.util.LinkedHashMap<>();
@@ -510,6 +513,8 @@ public final class ModConfig {
         if (cosColor == null) cosColor = new java.util.LinkedHashMap<>();
         if (cosFriendOf == null) cosFriendOf = new java.util.LinkedHashMap<>();
         if (cosFriends == null) cosFriends = new ArrayList<>();
+        if (emoteWheel == null) emoteWheel = new ArrayList<>();
+        emoteWheel.removeIf(k -> dev.pvputils.emote.Emotes.get(k) == null); while (emoteWheel.size() > 16) emoteWheel.removeLast();
         if (cosLand == null) cosLand = new java.util.LinkedHashMap<>();
         cosLand.values().removeIf(v -> !dev.pvputils.cos.CosFlags.has(v));
         if (cosPlace == null) cosPlace = new java.util.LinkedHashMap<>();

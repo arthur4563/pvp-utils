@@ -281,6 +281,7 @@ public class MainMenuScreen extends Screen {
         fx.add(new Setting.Toggle("Cosmetics von anderen", "Zeigt, was andere mit PvP Utils tragen", () -> c().syncShow, v -> c().syncShow = v));
         fx.add(new Setting.Toggle("Begleiter & Auren", "Auch bei anderen zeigen. Aus = mehr FPS und Übersicht", () -> c().syncExtras, v -> c().syncExtras = v));
         fx.add(new Setting.Toggle("Kill-Effekt von anderen", "Tötet jemand mit PvP Utils, siehst du seinen Effekt statt deinem", () -> c().syncKills, v -> c().syncKills = v));
+        fx.add(new Setting.Toggle("Emotes von anderen", "Zeigt, wenn andere mit PvP Utils tanzen", () -> c().syncEmotes, v -> c().syncEmotes = v));
         fx.add(new Setting.Slider("Sichtweite", "So nah müssen andere sein", 8, 128, () -> c().syncRange, v -> c().syncRange = v, v -> v + " m"));
         fx.add(new Setting.Button("Verbindung", dev.pvputils.sync.Sync.status, "Neu anzeigen", false, this::clearAndInit));
 
@@ -328,6 +329,8 @@ public class MainMenuScreen extends Screen {
         fx.add(new Setting.Toggle("Landepunkt", "Kurzer Ring, wo die Perle landet", () -> c().pearlTrailLand, v -> c().pearlTrailLand = v));
 
         fx.add(new Setting.Header("Hand-Items"));
+        fx.add(new Setting.Button("Emotes", "57 Tänze, Gesten und Akrobatik, Taste " + dev.pvputils.PvpUtilsClient.emoteKey.getBoundKeyLocalizedText().getString() + " öffnet das Rad", "Öffnen", true, () -> client.setScreen(new EmoteScreen(this))));
+        fx.add(new Setting.Toggle("Kamera beim Emote", "Zeigt dich von vorne, danach wieder Ego-Sicht", () -> c().emoteCam, v -> c().emoteCam = v));
         fx.add(new Setting.Button("Cosmetics", "Hüte, Flügel, Haustiere, Waffen-Skins, Kumpel als Totem …", "Öffnen", true, () -> client.setScreen(new CosmeticsScreen(this))));
         fx.add(new Setting.Slider("Haupthand-Größe", "Item in der rechten/Haupthand", 30, 200, () -> c().handMainScale, v -> c().handMainScale = v, v -> v + " %"));
         fx.add(new Setting.Slider("Offhand-Größe", "Item in der Offhand (z.B. Totem)", 30, 200, () -> c().handOffScale, v -> c().handOffScale = v, v -> v + " %"));

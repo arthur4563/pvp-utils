@@ -38,10 +38,25 @@ public final class CosWorld {
             boolean me = p == mc.player;
             // unsichtbare und schleichende Gegner darf nichts verraten
             if (p.isInvisible() || p.isSpectator() || p.isDead() || !me && (p.isSneaking() || !ModConfig.get().syncExtras)) { PETS.remove(p.getId()); TRAILS.remove(p.getId()); continue; }
+            if (dev.pvputils.emote.Emotes.busy()) emote(ctx, mc, p, eye);
             // hinter der Kamera: nichts zeichnen (Begleiter und Spur gehen höchstens 6 Blöcke weit)
             double dx = p.getX() - eye.x, dy = p.getY() + 1 - eye.y, dz = p.getZ() - eye.z; boolean behind = dx * look.x + dy * look.y + dz * look.z < -6;
             Look l = behind ? null : Cosmetics.of(p); if (l != null) player(ctx, mc, p, l, me);
         }
+    }
+
+    /** Kleine Extras zum Emote: Noten beim Tanzen, Tränen, Herzen ... */
+    private static void emote(WorldRenderContext ctx, MinecraftClient mc, AbstractClientPlayerEntity p, Vec3d cam) {
+        var e = dev.pvputils.emote.Emotes.of(p.getId()); if (e == null || e.emote.fx() == 0 || p == mc.player && mc.options.getPerspective().isFirstPerson()) return;
+        Cos g = new Cos(); var q = mc.gameRenderer.getCamera().getRotation(); q.transform(new Vector3f(1, 0, 0), g.right); q.transform(new Vector3f(0, 1, 0), g.up); float t = g.t = System.currentTimeMillis() % 600_000 / 1000f, w = dev.pvputils.emote.Emotes.weight(e); g.ry(-dev.pvputils.emote.Emotes.yaw(e));
+        switch (e.emote.fx()) {
+            case 1 -> { for (int k = 0; k < 4; k++) { float f = (t * .42f + k * .25f) % 1; double a = k * 1.7 + t * .4; g.bill(dev.pvputils.fx.FxCanvas.Sp.NOTE, Cos.sin(a) * 13, 14 + f * 24, Cos.cos(a) * 13, 1.9, Cos.sin(t * 3 + k) * .25, Cos.hsb(k * .25 + t * .05, .55, 1), Cos.sin(f * 3.14) * w * .9); } }
+            case 2 -> { for (int s = -1; s <= 1; s += 2) for (int k = 0; k < 3; k++) { float f = (t * .9f + k / 3f + (s > 0 ? .15f : 0)) % 1; g.bill(dev.pvputils.fx.FxCanvas.Sp.GLOW, s * (2 + f * 2.5), 24 - f * f * 22, 7 + f * 4, .8, 0x6AC8FF, (1 - f) * w); } }
+            case 3 -> { g.floor(dev.pvputils.fx.FxCanvas.Sp.CIRCLE, 0, .3, 0, 15, t * 16, 0xFFD870, .7 * w).bill(dev.pvputils.fx.FxCanvas.Sp.GLOW, 0, 14, 0, 20, 0xFFC84A, .16 * w); for (int k = 0; k < 8; k++) { float f = (t * .25f + Cos.r(k, 1)) % 1; double a = Cos.r(k, 2) * 6.28 + f * 2; g.bill(dev.pvputils.fx.FxCanvas.Sp.SPARK, Cos.sin(a) * 13, 1 + f * 30, Cos.cos(a) * 13, 1, .3, 0xFFF0B8, Cos.sin(f * 3.14) * w); } }
+            case 4 -> { for (int k = 0; k < 4; k++) { float f = (t * .5f + k * .25f) % 1; g.bill(dev.pvputils.fx.FxCanvas.Sp.HEART, Cos.sin(k * 2.3 + f * 3) * (4 + f * 5), 30 + f * 14, 4, 1.5 + f, Cos.sin(t * 2 + k) * .2, 0xFF5C8A, Cos.sin(f * 3.14) * w); } }
+            default -> { for (int k = 0; k < 6; k++) { float f = (t * .8f + Cos.r(k, 1)) % 1; double a = Cos.r(k, 2) * 6.28; g.bill(dev.pvputils.fx.FxCanvas.Sp.SPARK, Cos.sin(a) * (6 + f * 10), 6 + f * 26, Cos.cos(a) * (6 + f * 10), 1.3 * (1 - f) + .3, a, Cos.hsb(k * .17, .5, 1), (1 - f) * w); } }
+        }
+        Vec3d at = p.getLerpedPos(mc.getRenderTickCounter().getTickProgress(false)); MatrixStack ms = ctx.matrices(); ms.push(); ms.translate(at.x - cam.x, at.y - cam.y, at.z - cam.z); ms.scale(1 / 16f, 1 / 16f, 1 / 16f); CosRender.draw(g.out, ms, ctx.consumers(), 0xF000F0); ms.pop();
     }
 
     private static void player(WorldRenderContext ctx, MinecraftClient mc, AbstractClientPlayerEntity p, Look l, boolean me) {

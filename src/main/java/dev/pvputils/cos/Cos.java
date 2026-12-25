@@ -177,6 +177,12 @@ public final class Cos {
         }
         return this;
     }
+    /** Ganze Figur in einer Emote-Haltung. */
+    public Cos doll(Who w, dev.pvputils.emote.Frame f) {
+        float[][] q = f.parts(); push().move(f.x, f.y + f.pivot, f.z).rz(-f.roll).ry(f.yaw).rx(f.pitch).move(0, -f.pivot, 0);
+        for (int k = 0; k < 6; k++) { float[] a = q[k]; push(); m.translate(a[0], a[1], a[2]).rotateZ(a[5]).rotateY(a[4]).rotateX(a[3]); move(-dev.pvputils.emote.Frame.JOINT[k][0], -dev.pvputils.emote.Frame.JOINT[k][1], 0); skinBox(w, k, false, 0xFFFFFF); skinBox(w, k, true, 0xFFFFFF); pop(); }
+        return pop();
+    }
     private void skinBox(Who who, int k, boolean over, int tint) {
         int[] q = PARTS[k]; int w = q[3], h = q[4], d = q[5], ox = q[0], tu = over ? q[8] : q[6], tv = over ? q[9] : q[7];
         if ((k == 2 || k == 3) && who.slim) { w = 3; if (k == 2) ox++; }

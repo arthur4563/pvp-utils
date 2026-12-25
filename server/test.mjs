@@ -14,7 +14,7 @@ await put(A, K, { p: { head: "krone" }, l: { head: "tr", back: "<b>" }, t: { hea
 await put(A, K, null); l = await list(l.rev); ok("löschen", l.users[A] === null && !(A in (await list()).users));
 ok("ungültige UUID", (await put("x", K, {}))[0] === 400); ok("zu groß", (await put(A, K, { p: { a: "x".repeat(5000) } }))[0] === 413); ok("höhere Nummer = alles neu", (await list(1e9)).full === true && B in (await list(1e9)).users);
 // Echtzeit
-const open = async (since) => { const m = [], w = new WebSocket(U.replace("http", "ws") + "/v1/live?since=" + since); w.onmessage = (e) => m.push(e.data === "pong" ? "pong" : JSON.parse(e.data)); await new Promise((r, f) => { w.onopen = r; w.onerror = f; }); return [w, m]; };
+const open = async (since, extra = "") => { const m = [], w = new WebSocket(U.replace("http", "ws") + "/v1/live?since=" + since + extra); w.onmessage = (e) => m.push(e.data === "pong" ? "pong" : JSON.parse(e.data)); await new Promise((r, f) => { w.onopen = r; w.onerror = f; }); return [w, m]; };
 const until = async (f, t = 3000) => { const t0 = performance.now(); while (performance.now() - t0 < t) { if (f()) return Math.round(performance.now() - t0) || 1; await new Promise((r) => setTimeout(r, 5)); } return 0; };
 const C = crypto.randomUUID(), KC = "c".repeat(32), [w1, m1] = await open(0), [w2, m2] = await open(0);
 ok("Verbindung: erst die ganze Liste", await until(() => m1.length && m2.length) && m1[0].full === true && B in m1[0].users);
@@ -25,6 +25,8 @@ w2.send(JSON.stringify({ id: C, key: K2, data: { p: {} } })); ok("fremder Schlü
 w2.send("Unfug"); ok("Unfug wird abgelehnt", await until(() => m2.some((x) => x.error === "kein JSON")) > 0); w2.send("ping"); ok("Lebenszeichen", await until(() => m2.includes("pong")) > 0);
 await put(C, KC, { p: { cape: "wolf" } }); ok("Änderung über den alten Weg kommt auch sofort", await until(() => m2.some((x) => x.users?.[C]?.p.cape === "wolf")) > 0);
 const [w3, m3] = await open((await list()).rev); ok("wieder verbunden: nur Neues", await until(() => m3.length) > 0 && Object.keys(m3[0].users).length === 0);
+const [w4, m4] = await open(0, "&emote=1"); await until(() => m4.length); w1.send(JSON.stringify({ id: C, key: KC, emote: "dab" })); ok("Emote kommt an", await until(() => m4.some((x) => x.emote?.id === C && x.emote.k === "dab")) > 0);
+ok("alte Mods bekommen keine Emotes", !m2.some((x) => x.emote) && !m1.some((x) => x.emote)); w2.send(JSON.stringify({ id: C, key: K2, emote: "falsch" })); w1.send(JSON.stringify({ id: C, key: KC, emote: "<b>" })); w1.send(JSON.stringify({ id: C, key: KC, emote: "" })); await until(() => m4.some((x) => x.emote?.k === "")); ok("fremde und kaputte Emotes nicht", m4.filter((x) => x.emote).length === 2); ok("Emote wird nicht gespeichert", !JSON.stringify(await list()).includes("dab")); w4.close();
 w1.send(JSON.stringify({ id: C, key: KC, data: null })); ok("löschen sofort", await until(() => m2.some((x) => x.users && x.users[C] === null)) > 0); w1.close(); w2.close(); w3.close();
 let n = 0; for (let i = 0; i < 25; i++) if ((await put(B, K2, { p: { back: "engel" }, s: { back: 100 + i } }))[0] === 429) n++; ok("Bremse bei zu vielen Anfragen", n > 0);
 await new Promise((r) => setTimeout(r, 1)); console.log(bad ? "FEHLER: " + bad : "ALLES OK"); process.exit(bad ? 1 : 0);

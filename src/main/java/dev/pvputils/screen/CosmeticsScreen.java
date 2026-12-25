@@ -125,6 +125,7 @@ public class CosmeticsScreen extends Screen {
     private int offX() { return doneX() - 6 - tw("Ausziehen") - 16; }
     private int rndX() { return offX() - 6 - tw("Zufall") - 16; }
     private double navScroll; private int navSpace() { return wh - HEAD - FOOT - 4; }
+    private int emoX() { return rndX() - 6 - tw("Emotes") - 16; }
     private int navH() { return Math.max(17, Math.min(26, navSpace() / Cat.values().length)); }
     private int navY(Cat k) { navScroll = Math.max(0, Math.min(Math.max(0, navH() * Cat.values().length - navSpace()), navScroll)); return wy + HEAD + 2 + k.ordinal() * navH() - (int) navScroll; }
 
@@ -133,6 +134,7 @@ public class CosmeticsScreen extends Screen {
         Ui.box(ctx, wx, wy, ww, wh, Ui.light ? 0xD8F4F3F9 : 0xDC181622, Ui.light ? 0x99FFFFFF : 0x33A78BFA, 12);
         ctx.drawText(textRenderer, c().smoothFont ? Text.literal("Cosmetics").setStyle(Style.EMPTY.withFont(Ui.bigFont())) : Text.literal("Cosmetics"), wx + 12, wy + 12, Ui.TEXT, false);
         Ui.toggle(ctx, wx + 92, wy + 12, c().cosOn);
+        if (emoX() > wx + 126) Ui.button(ctx, textRenderer, emoX(), wy + 8, rndX() - 6 - emoX(), 17, "Emotes", Ui.in(mx, my, emoX(), wy + 8, rndX() - 6 - emoX(), 17), false);
         Ui.button(ctx, textRenderer, rndX(), wy + 8, offX() - 6 - rndX(), 17, "Zufall", Ui.in(mx, my, rndX(), wy + 8, offX() - 6 - rndX(), 17), false);
         Ui.button(ctx, textRenderer, offX(), wy + 8, doneX() - 6 - offX(), 17, "Ausziehen", Ui.in(mx, my, offX(), wy + 8, doneX() - 6 - offX(), 17), false);
         Ui.button(ctx, textRenderer, doneX(), wy + 8, wx + ww - 10 - doneX(), 17, "Fertig", Ui.in(mx, my, doneX(), wy + 8, wx + ww - 10 - doneX(), 17), true);
@@ -334,6 +336,7 @@ public class CosmeticsScreen extends Screen {
         if (typing && bar.stream().noneMatch(i -> i.id == Ctl.ADD && Ui.in(mx, my, i.x, i.y, i.w, 17))) addFriend();
         if (Ui.in(mx, my, wx, wy, ww, HEAD)) {
             if (Ui.in(mx, my, wx + 86, wy + 6, 40, 22)) c().cosOn = !c().cosOn;
+            else if (emoX() > wx + 126 && Ui.in(mx, my, emoX(), wy + 8, rndX() - 6 - emoX(), 17)) { ModConfig.save(); client.setScreen(new EmoteScreen(this)); return; }
             else if (Ui.in(mx, my, rndX(), wy + 8, offX() - 6 - rndX(), 17)) Cosmetics.random();
             else if (Ui.in(mx, my, offX(), wy + 8, doneX() - 6 - offX(), 17)) c().cosPick.clear();
             else if (Ui.in(mx, my, doneX(), wy + 8, 100, 17)) { close(); return; }
