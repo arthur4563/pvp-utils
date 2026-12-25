@@ -34,7 +34,7 @@ public class MainMenuScreen extends Screen {
     private static final String[] TABS = {"Blast", "Totem Pops", "Warnungen", "InvSee", "Item Lock", "Effekte", "HUD", "Allgemein"};
     private static final String[] TITLES = {"Blast Checker", "Totem Pops", "Warnungen", "InvSee", "Item Lock", "Effekte", "HUD", "Allgemein"};
     private static final String[] DESCS = {
-            "Färbt Rüstung mit Explosionsschutz ein", "Zählt Pops – auch mit dem Server-Totem",
+            "Färbt Rüstung mit Explosionsschutz ein", "Zählt, wer wie viele Totems poppt",
             "Kein Totem, Rüstung fast kaputt",
             "Zeigt bei /invsee, was der Gegner hat", "Gesperrte Items kann man nicht droppen",
             "Pop-Effekte und Item-Größen",
@@ -42,7 +42,7 @@ public class MainMenuScreen extends Screen {
     private static final Item[] ICONS = {Items.NETHERITE_CHESTPLATE, Items.TOTEM_OF_UNDYING, Items.BELL,
             Items.ENDER_EYE, Items.TRIPWIRE_HOOK, Items.FIREWORK_ROCKET, Items.FILLED_MAP, Items.COMPARATOR};
     /** Welche Konfig-Felder "Zurücksetzen" pro Modul auf Standard setzt (Feldname beginnt mit …). */
-    private static final String[][] RESET_PREFIX = {{"blast"}, {"totem"}, {"warn", "armorWarn"}, {"invsee"}, {"lock"}, {"popFx", "hand", "dropped", "ring", "pearl"},
+    private static final String[][] RESET_PREFIX = {{"blast"}, {"totem"}, {"warn", "armorWarn"}, {"invsee"}, {"lock"}, {"popFx", "hand", "dropped", "ring", "pearl", "sync"},
             {"hud", "totemHud", "hideOnTab"}, {"update", "accentColor", "round", "menu", "moduleColors", "smoothFont", "darkGlass"}};
     /** Höhe einer Zeile in der Seitenleiste (bei wenig Höhe etwas kleiner). */
     private int NAV_H = 18;
@@ -107,6 +107,7 @@ public class MainMenuScreen extends Screen {
         List<Setting> totem = new ArrayList<>();
         totem.add(new Setting.Header("Pops"));
         totem.add(new Setting.Toggle("Modul aktiv", "Totem-Pops zählen", () -> c().totemEnabled, v -> c().totemEnabled = v));
+        if (dev.pvputils.sync.Team.on()) { // nur für das Team sichtbar
         totem.add(new Setting.Toggle("Totem automatisch", "Erkennt das Server-Totem bei jedem Pop selbst", () -> c().totemAuto, v -> c().totemAuto = v));
         totem.add(new Setting.Toggle("Meldung bei neuem Totem", "Chat-Hinweis, wenn ein neues Item erkannt wurde", () -> c().totemAutoMessage, v -> c().totemAutoMessage = v));
         totem.add(new Setting.TextInput("Totem-Item", "Wird automatisch ausgefüllt", "echtes Totem", () -> c().totemItemId, v -> c().totemItemId = v));
@@ -117,6 +118,7 @@ public class MainMenuScreen extends Screen {
             c().totemItemId = s.isEmpty() ? "" : Registries.ITEM.getId(s.getItem()).toString();
         }));
         totem.add(new Setting.Toggle("Hand-Erkennung", "Zählt auch, wenn das Totem aus der Hand verschwindet", () -> c().totemItemFallback, v -> c().totemItemFallback = v));
+        }
         totem.add(new Setting.Toggle("Totem über der Hotbar", "Zwischen Herzen und Essen, grüne Zahl = deine Totems", () -> c().totemCounter, v -> c().totemCounter = v));
         totem.add(new Setting.Slider("Größe", "Größe vom Totem über der Hotbar", 40, 120, () -> c().totemCounterSize, v -> c().totemCounterSize = v / 5 * 5, v -> v + " %"));
         totem.add(new Setting.Toggle("Bei 0 ausblenden", "Nicht zeigen, wenn du keine Totems hast", () -> c().totemCounterHideZero, v -> c().totemCounterHideZero = v));
@@ -138,7 +140,7 @@ public class MainMenuScreen extends Screen {
         totem.add(new Setting.Button("Liste leeren", "Alle Zähler auf 0", "Leeren", false, TotemPopTracker::clear));
 
         totem.add(new Setting.Header("Highlighter"));
-        totem.add(new Setting.Toggle("Totem-Highlighter", "Hebt Totems hervor, auch das Server-Totem", () -> c().totemHl, v -> c().totemHl = v));
+        totem.add(new Setting.Toggle("Totem-Highlighter", "Hebt Totems im Inventar und in der Hotbar hervor", () -> c().totemHl, v -> c().totemHl = v));
         totem.add(new Setting.Cycle("Form", "Rahmen, Ecken, Kreis, Unterstrich oder keine", dev.pvputils.totem.TotemHighlight.SHAPES, () -> c().totemHlShape, v -> c().totemHlShape = v));
         totem.add(new Setting.ColorPick("Farbe", "Farbe der Hervorhebung", () -> c().totemHlColor, v -> c().totemHlColor = v & 0xFFFFFF));
         totem.add(new Setting.Toggle("Farbverlauf", "Nach unten in Farbe 2 übergehen", () -> c().totemHlGradient, v -> c().totemHlGradient = v));
@@ -274,6 +276,14 @@ public class MainMenuScreen extends Screen {
         fx.add(new Setting.Toggle("Ton", "Passender Ton zum Effekt", () -> c().popFxSound, v -> c().popFxSound = v));
         fx.add(new Setting.Slider("Lautstärke", "Lautstärke vom Effekt-Ton", 0, 100, () -> c().popFxVolume, v -> c().popFxVolume = v, v -> v + " %"));
 
+        fx.add(new Setting.Header("Andere Spieler"));
+        fx.add(new Setting.Toggle("Mein Outfit teilen", "Andere mit PvP Utils sehen deine Cosmetics und deinen Kill-Effekt", () -> c().syncShare, v -> c().syncShare = v));
+        fx.add(new Setting.Toggle("Cosmetics von anderen", "Zeigt, was andere mit PvP Utils tragen", () -> c().syncShow, v -> c().syncShow = v));
+        fx.add(new Setting.Toggle("Begleiter & Auren", "Auch bei anderen zeigen. Aus = mehr FPS und Übersicht", () -> c().syncExtras, v -> c().syncExtras = v));
+        fx.add(new Setting.Toggle("Kill-Effekt von anderen", "Tötet jemand mit PvP Utils, siehst du seinen Effekt statt deinem", () -> c().syncKills, v -> c().syncKills = v));
+        fx.add(new Setting.Slider("Sichtweite", "So nah müssen andere sein", 8, 128, () -> c().syncRange, v -> c().syncRange = v, v -> v + " m"));
+        fx.add(new Setting.Button("Verbindung", dev.pvputils.sync.Sync.status, "Neu anzeigen", false, this::clearAndInit));
+
         fx.add(new Setting.Header("Neon-Ringe"));
         fx.add(new Setting.Toggle("Neon-Ringe", "Leuchtende Kreise breiten sich um den Spieler aus", () -> c().ringEnabled, v -> c().ringEnabled = v));
         fx.add(new Setting.Button("Ring testen", "Zeigt die Ringe vor dir", "Abspielen", true, dev.pvputils.fx.NeonRings::preview));
@@ -402,6 +412,7 @@ public class MainMenuScreen extends Screen {
         }));
 
         gen.add(new Setting.Header("Sonstiges"));
+        if (dev.pvputils.sync.Team.on()) gen.add(new Setting.Button("Team-Modus", "Zeigt die Team-Einstellungen bei Totem-Pops", "Ausschalten", false, () -> { dev.pvputils.sync.Team.off(); clearAndInit(); }));
         gen.add(new Setting.Button("Menü-Taste", "Standard: Rechte Shift-Taste", "Steuerung…", false,
                 () -> client.setScreen(new KeybindsScreen(this, client.options))));
         gen.add(new Setting.Button("Konfig neu laden", "config/pvputils.json neu einlesen", "Laden", false, ModConfig::load));
@@ -1306,7 +1317,7 @@ public class MainMenuScreen extends Screen {
     @Override
     public boolean charTyped(CharInput input) {
         String s = Character.toString(input.codepoint());
-        if (searchFocused) { if (search.length() < 30) { search += s; scroll = 0; } return true; }
+        if (searchFocused) { if (search.length() < 30) { search += s; scroll = 0; if (dev.pvputils.sync.Team.enter(search)) { search = ""; searchFocused = false; clearAndInit(); } } return true; }
         for (Setting st : visible()) if (st.chr(s)) { ModConfig.save(); return true; }
         return super.charTyped(input);
     }

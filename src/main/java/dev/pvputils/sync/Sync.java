@@ -1,0 +1,191 @@
+package dev.pvputils.sync;
+
+import com.google.gson.Gson;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import dev.pvputils.config.ModConfig;
+import dev.pvputils.cos.CosLibrary;
+import dev.pvputils.cos.CosLibrary.Cat;
+import dev.pvputils.cos.CosSkins;
+import dev.pvputils.cos.Cosmetics;
+import dev.pvputils.cos.Look;
+import dev.pvputils.fx.FxLibrary;
+import dev.pvputils.fx.PopEffects;
+import dev.pvputils.update.Updater;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.toast.SystemToast;
+import net.minecraft.text.Text;
+
+import java.io.InputStream;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.SecureRandom;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * Tauscht Cosmetics und Kill-Effekt mit anderen aus, die auch PvP Utils haben (Dienst: Ordner server/ im Repository).
+ * Verschickt werden nur die eigene Spieler-UUID und das Outfit, und nur, wenn "Mein Outfit teilen" an ist.
+ * Geladen wird immer die ganze Liste: Der Dienst erfährt nicht, wer auf welchem Server ist.
+ */
+public final class Sync {
+    private Sync() {}
+    private record Peer(Look look, PopEffects.Style kill) {}
+    private static final Map<UUID, Peer> PEERS = new ConcurrentHashMap<>();
+    private static final Path KEY = FabricLoader.getInstance().getConfigDir().resolve("pvputils-sync.key");
+    /** Hier steht die Adresse vom Dienst. So kann sie geändert werden, ohne dass alle die Mod neu laden müssen. */
+    private static final String WHERE = "https://raw.githubusercontent.com/" + Updater.REPO + "/main/sync.json";
+    private static final int POLL = 30_000, MAX = 8_000_000;
+    private static final Gson GSON = new Gson();
+
+    public static volatile String status = "Noch nicht verbunden";
+    private static volatile boolean online; private static volatile UUID self; private static volatile String mine; private static volatile long mineAt;
+    private static volatile boolean hint;
+    private static Thread thread; private static HttpClient http;
+    private static String url, key, sent; private static boolean stored, refused; private static long urlAt, sentAt, polledAt, waitUntil; private static int rev, fails;
+
+    /** Outfit eines anderen Spielers oder null. */
+    public static Look look(UUID id) { Peer p = PEERS.get(id); return p == null ? null : p.look; }
+    /** Kill-Effekt eines anderen Spielers oder null. */
+    public static PopEffects.Style kill(UUID id) { Peer p = id == null ? null : PEERS.get(id); return p == null ? null : p.kill; }
+    /** Läuft der Austausch gerade? */
+    public static boolean connected() { return status.startsWith("Verbunden"); }
+    public static int count() { return PEERS.size(); }
+
+    // ------------------------------------------------------------ Im Spiel (Haupt-Thread)
+
+    private static int ticks;
+    public static void tick(MinecraftClient mc) {
+        if (ticks++ % 20 != 0) return;
+        boolean test = System.getProperty("pvputils.syncUrl") != null;
+        online = mc.world != null && mc.player != null && (mc.getCurrentServerEntry() != null || test);
+        ModConfig c = ModConfig.get();
+        // alles aus: nur noch dabei, wenn das eigene Outfit beim Dienst gelöscht werden muss
+        if (!c.syncShare && !c.syncShow && !c.syncKills && !Files.exists(KEY)) online = false;
+        if (!online) return;
+        UUID id = mc.player.getUuid(); self = id.version() == 4 || test ? id : null; // ohne echtes Konto keine feste UUID
+        String now = c.syncShare ? own(c) : null;
+        if (!java.util.Objects.equals(now, mine)) { mine = now; mineAt = System.currentTimeMillis(); }
+        if (hint && !c.syncHinted) { hint = false; c.syncHinted = true; ModConfig.save(); SystemToast.add(mc.getToastManager(), SystemToast.Type.PERIODIC_NOTIFICATION, Text.literal("Cosmetics werden geteilt"), Text.literal("Ausschalten: Effekte → Andere Spieler")); }
+        if (thread == null) { thread = new Thread(Sync::loop, "PvPUtils-Sync"); thread.setDaemon(true); thread.start(); }
+    }
+
+    /** Eigenes Outfit als kurzer Text. Skin-Tausch bleibt privat, Kumpel-Namen gehen nur mit, wenn das Outfit sie braucht. */
+    static String own(ModConfig c) {
+        JsonObject o = new JsonObject(), p = new JsonObject(), s = new JsonObject(), m = new JsonObject(), col = new JsonObject(), f = new JsonObject(), x = new JsonObject();
+        if (Cosmetics.on()) for (Cat k : Cat.values()) {
+            var d = k == Cat.SKIN ? null : Cosmetics.def(k); if (d == null) continue;
+            String n = k.name().toLowerCase(Locale.ROOT); p.addProperty(n, d.key());
+            if (Cosmetics.size(k) != 100) s.addProperty(n, Cosmetics.size(k));
+            if (Cosmetics.mode(k) != 0) m.addProperty(n, Cosmetics.mode(k)); if (Cosmetics.mode(k) == 1) col.addProperty(n, Cosmetics.color(k));
+            String fr = d.friend() ? Cosmetics.friendOf(k) : null; if (fr != null && c.cosFriends.contains(fr)) f.addProperty(n, fr);
+        }
+        if (c.cosWeaponFor != 0) x.addProperty("w", c.cosWeaponFor); if (!c.cosHideElytra) x.addProperty("e", 0);
+        o.add("p", p); o.add("s", s); o.add("m", m); o.add("c", col); o.add("f", f); o.add("o", x);
+        if (PopEffects.on(true)) {
+            PopEffects.Style t = PopEffects.own(true); JsonObject k = new JsonObject(); JsonArray fav = new JsonArray(); if (t.key().equals(PopEffects.RANDOM)) t.fav().stream().limit(40).forEach(fav::add);
+            k.addProperty("style", t.key()); k.add("fav", fav); k.addProperty("mode", t.colorMode()); k.addProperty("c1", t.c1()); k.addProperty("c2", t.c2()); k.addProperty("size", t.size()); k.addProperty("speed", t.speed()); k.addProperty("op", t.opacity()); k.addProperty("amt", t.amount()); k.addProperty("h", t.height()); k.addProperty("fig", t.person() ? 1 : 0); o.add("k", k);
+        }
+        return GSON.toJson(o);
+    }
+
+    // ------------------------------------------------------------ Im Hintergrund
+
+    private static void loop() {
+        http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
+        while (true) {
+            try { Thread.sleep(1000); if (online) step(System.currentTimeMillis()); }
+            catch (InterruptedException e) { return; }
+            catch (Exception e) { fails++; waitUntil = System.currentTimeMillis() + Math.min(600_000, 15_000L << Math.min(5, fails)); status = "Dienst nicht erreichbar"; }
+        }
+    }
+
+    private static void step(long now) throws Exception {
+        if (now < waitUntil) return;
+        if (url == null) {
+            if (now - urlAt < 600_000 && urlAt != 0) return;
+            urlAt = now; url = address();
+            if (url == null) { status = "Dienst noch nicht eingerichtet"; return; }
+        }
+        ModConfig c = ModConfig.get(); UUID id = self; String m = mine;
+        // Hochladen: 3 Sekunden nach der letzten Änderung, sonst einmal am Tag als Lebenszeichen
+        if (id != null && !refused && now - mineAt > 3000) { loadKey(); if (m == null ? stored : !m.equals(sent) || now - sentAt > 86_400_000L) upload(id, m, now); }
+        if ((c.syncShow || c.syncKills) && now - polledAt > POLL) { polledAt = now; download(id); }
+        fails = 0;
+    }
+
+    private static String address() throws Exception {
+        String t = System.getProperty("pvputils.syncUrl"); if (t != null) return t;
+        String u = JsonParser.parseString(send(HttpRequest.newBuilder(URI.create(WHERE)).GET(), 200)).getAsJsonObject().get("url").getAsString().trim();
+        return u.matches("https://[A-Za-z0-9.-]+") ? u : null;
+    }
+
+    private static String send(HttpRequest.Builder b, int want) throws Exception {
+        HttpResponse<InputStream> r = http.send(b.header("User-Agent", "pvp-utils").timeout(Duration.ofSeconds(15)).build(), HttpResponse.BodyHandlers.ofInputStream());
+        try (InputStream in = r.body()) { byte[] d = in.readNBytes(MAX + 1); if (d.length > MAX) throw new IllegalStateException("zu groß"); if (r.statusCode() != want) { if (r.statusCode() == 403) return null; throw new IllegalStateException("Antwort " + r.statusCode()); } return new String(d, StandardCharsets.UTF_8); }
+    }
+
+    /** Zufalls-Schlüssel: Nur wer ihn hat, kann das Outfit zu dieser UUID ändern. Liegt nur auf diesem Computer. */
+    private static void loadKey() throws Exception {
+        if (key != null) return;
+        if (Files.exists(KEY)) { String[] l = Files.readString(KEY).trim().split("\\s+"); if (l[0].matches("[0-9a-f]{32,64}")) { key = l[0]; stored = l.length > 1 && l[1].equals("1"); return; } }
+        byte[] b = new byte[24]; new SecureRandom().nextBytes(b); key = HexFormat.of().formatHex(b);
+    }
+
+    private static void upload(UUID id, String data, long now) throws Exception {
+        if (!Files.exists(KEY)) Files.writeString(KEY, key + "\n0\n"); // vor dem Senden sichern, sonst könnte man sein eigenes Outfit nie mehr ändern
+        String a = send(HttpRequest.newBuilder(URI.create(url + "/v1/me")).header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString("{\"id\":\"" + id + "\",\"key\":\"" + key + "\",\"data\":" + (data == null ? "null" : data) + "}")), 200);
+        if (a == null) { refused = true; status = "Outfit gehört zu einem anderen Computer"; return; }
+        sent = data; sentAt = now; stored = data != null; Files.writeString(KEY, key + "\n" + (stored ? 1 : 0) + "\n"); if (stored) hint = true;
+    }
+
+    private static void download(UUID me) throws Exception {
+        JsonObject o = JsonParser.parseString(send(HttpRequest.newBuilder(URI.create(url + "/v1/list?since=" + rev)).GET(), 200)).getAsJsonObject();
+        if (o.get("full").getAsBoolean()) PEERS.clear();
+        for (var e : o.getAsJsonObject("users").entrySet()) try {
+            UUID id = UUID.fromString(e.getKey());
+            if (e.getValue().isJsonNull() || id.equals(me)) PEERS.remove(id); else PEERS.put(id, peer(e.getValue().getAsJsonObject()));
+        } catch (Exception ignored) {} // ein kaputter Eintrag soll nicht alle anderen verhindern
+        rev = o.get("rev").getAsInt(); if (!refused) status = "Verbunden, " + PEERS.size() + (PEERS.size() == 1 ? " anderer Spieler" : " andere Spieler");
+    }
+
+    // ------------------------------------------------------------ Fremde Daten prüfen
+
+    private static int num(JsonObject o, String k, int def, int lo, int hi) { try { return o.has(k) ? Math.max(lo, Math.min(hi, o.get(k).getAsInt())) : def; } catch (Exception e) { return def; } }
+    private static JsonObject sub(JsonObject o, String k) { return o.has(k) && o.get(k).isJsonObject() ? o.getAsJsonObject(k) : new JsonObject(); }
+    /** Auf wenige Farbtöne runden: Jede Farbe braucht ein eigenes Bild im Speicher. */
+    private static int calm(int rgb) { float[] h = java.awt.Color.RGBtoHSB(rgb >> 16 & 255, rgb >> 8 & 255, rgb & 255, null); return h[1] < .15f ? 0xFFFFFF : java.awt.Color.HSBtoRGB(Math.round(h[0] * 24) % 24 / 24f, .7f, 1) & 0xFFFFFF; }
+
+    private static Peer peer(JsonObject o) {
+        Map<String, String> pick = new HashMap<>(), friend = new HashMap<>(); Map<String, Integer> size = new HashMap<>(), mode = new HashMap<>(), color = new HashMap<>();
+        JsonObject p = sub(o, "p"), s = sub(o, "s"), m = sub(o, "m"), c = sub(o, "c"), f = sub(o, "f"), x = sub(o, "o");
+        for (Cat k : Cat.values()) {
+            String n = k.name().toLowerCase(Locale.ROOT); if (k == Cat.SKIN || !p.has(n) || CosLibrary.get(k, p.get(n).getAsString()) == null) continue;
+            pick.put(n, p.get(n).getAsString()); size.put(n, num(s, n, 100, 50, 160)); mode.put(n, num(m, n, 0, 0, 2)); color.put(n, calm(num(c, n, 0x8B5CF6, 0, 0xFFFFFF)));
+            if (f.has(n) && CosSkins.validName(f.get(n).getAsString())) friend.put(n, f.get(n).getAsString());
+        }
+        Look look = pick.isEmpty() ? null : new Look(pick, size, mode, color, friend, num(x, "w", 0, 0, 2), num(x, "e", 1, 0, 1) == 1);
+        PopEffects.Style kill = null; JsonObject k = sub(o, "k");
+        if (k.has("style")) {
+            String st = k.get("style").getAsString(); List<String> fav = new ArrayList<>();
+            if (k.has("fav")) for (JsonElement e : k.getAsJsonArray("fav")) if (FxLibrary.get(e.getAsString()) != null) fav.add(e.getAsString());
+            if (st.equals(PopEffects.RANDOM) || FxLibrary.get(st) != null) kill = new PopEffects.Style(st, fav, num(k, "mode", 0, 0, 2), num(k, "c1", 0x8B5CF6, 0, 0xFFFFFF), num(k, "c2", 0x22D3EE, 0, 0xFFFFFF), num(k, "size", 100, 40, 150), num(k, "speed", 100, 40, 250), num(k, "op", 100, 20, 100), num(k, "amt", 100, 25, 150), num(k, "h", 0, -10, 30), num(k, "fig", 1, 0, 1) == 1);
+        }
+        return new Peer(look, kill);
+    }
+}

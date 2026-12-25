@@ -127,7 +127,7 @@ public class CosmeticsScreen extends Screen {
         grid(ctx, mx, my);
         preview(ctx);
         boolean h = System.currentTimeMillis() < hintUntil;
-        String f = h ? hint : !c().cosOn ? "Cosmetics sind ausgeschaltet (Schalter oben)." : CosLibrary.count() + " Cosmetics. Nur du siehst sie, für andere sieht alles normal aus.";
+        String f = h ? hint : !c().cosOn ? "Cosmetics sind ausgeschaltet (Schalter oben)." : CosLibrary.count() + (c().syncShare && dev.pvputils.sync.Sync.connected() ? " Cosmetics. Andere mit PvP Utils sehen dein Outfit auch." : c().syncShare ? " Cosmetics. Gerade siehst nur du dein Outfit (nicht verbunden)." : " Cosmetics. Nur du siehst dein Outfit (Teilen ist aus).");
         ctx.drawText(textRenderer, Setting.fit(f, ww - 24), wx + 12, wy + wh - 13, h ? Ui.accent() : Ui.MUTED, false);
     }
 

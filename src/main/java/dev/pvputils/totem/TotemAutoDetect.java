@@ -106,7 +106,7 @@ public final class TotemAutoDetect {
         c.totemItemId = value;
         ModConfig.save();
         MinecraftClient mc = MinecraftClient.getInstance();
-        if (c.totemAutoMessage && mc.inGameHud != null) {
+        if (c.totemAutoMessage && dev.pvputils.sync.Team.on() && mc.inGameHud != null) {
             ItemStack shown = value.isEmpty() ? new ItemStack(Items.TOTEM_OF_UNDYING)
                     : new ItemStack(Registries.ITEM.get(Identifier.tryParse(value)));
             mc.inGameHud.getChatHud().addMessage(Text.literal("[PvP Utils] ").formatted(Formatting.DARK_AQUA)

@@ -80,6 +80,7 @@ final class CosTest {
             l.add(new Shot("cos_klein", 10, () -> { mc.options.getGuiScale().setValue(4); mc.onResolutionChanged(); mc.setScreen(new CosmeticsScreen(null)); ((CosmeticsScreen) mc.currentScreen).testCat(Cat.TOTEM); }));
             l.add(new Shot("cos_menue", 20, () -> { mc.options.getGuiScale().setValue(2); mc.onResolutionChanged(); mc.setScreen(new dev.pvputils.screen.MainMenuScreen(null)); }));
         }
+        if (only.contains("sync")) SyncTest.add(mc, l);
         if (only.contains("hand")) {
             l.add(new Shot(null, 6, () -> { mc.setScreen(null); mc.options.hudHidden = false; mc.options.forwardKey.setPressed(false); mc.options.setPerspective(Perspective.FIRST_PERSON); mc.player.setPitch(6); ModConfig.get().cosPick.clear(); mc.player.networkHandler.sendChatCommand("item replace entity @s weapon.offhand with totem_of_undying"); mc.player.networkHandler.sendChatCommand("item replace entity @s hotbar.0 with diamond_sword"); mc.player.networkHandler.sendChatCommand("item replace entity @s hotbar.1 with totem_of_undying"); mc.player.networkHandler.sendChatCommand("item replace entity @s hotbar.2 with air"); mc.player.getInventory().setSelectedSlot(0); }));
             List<CosLibrary.Def> w = CosLibrary.of(Cat.WEAPON), t = CosLibrary.of(Cat.TOTEM), s = CosLibrary.of(Cat.SKIN), p = CosLibrary.of(Cat.PET);

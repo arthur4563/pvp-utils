@@ -46,6 +46,7 @@ public final class PvpUtilsClient implements ClientModInitializer {
             dev.pvputils.fx.PopEvents.tick(client);
             dev.pvputils.fx.PearlTrails.tick(client);
             dev.pvputils.cos.Cosmetics.tick(client);
+            dev.pvputils.sync.Sync.tick(client);
             dev.pvputils.warn.TotemWarning.tick(client);
             dev.pvputils.warn.ArmorWarning.tick(client);
             dev.pvputils.round.RoundReset.tick(client);

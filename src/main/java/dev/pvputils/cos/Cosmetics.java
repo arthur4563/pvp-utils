@@ -4,6 +4,8 @@ import dev.pvputils.config.ModConfig;
 import dev.pvputils.cos.CosLibrary.Cat;
 import dev.pvputils.cos.CosLibrary.Def;
 import net.minecraft.client.MinecraftClient;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.registry.tag.ItemTags;
 import net.minecraft.item.Items;
@@ -14,7 +16,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Random;
 
-/** Auswahl und Einstellungen der Cosmetics. Gilt immer nur für den eigenen Spieler und nur im eigenen Bild. */
+/** Auswahl und Einstellungen der eigenen Cosmetics; findet auch das Outfit anderer Spieler mit der Mod. */
 public final class Cosmetics {
     private Cosmetics() {}
     public static final String[] FIRST = {"Alles", "Nur Begleiter", "Nichts"}, MODES = {"Original", "Eigene", "Regenbogen"}, WEAPONS = {"Schwerter", "+ Äxte", "+ Mace"};
@@ -33,7 +35,7 @@ public final class Cosmetics {
     public static void color(Cat k, int v) { c().cosColor.put(id(k), v & 0xFFFFFF); c().cosMode.put(id(k), 1); }
 
     /** Kumpel für diese Kategorie; ohne eigene Wahl der erste in der Liste. */
-    public static String friendOf(Cat k) { String n = c().cosFriendOf.get(id(k)); if (n != null) return n; List<String> l = friends(); return l.isEmpty() ? null : l.getFirst(); }
+    public static String friendOf(Cat k) { return me().friendOf(k); }
     public static void friendOf(Cat k, String n) { if (n == null) c().cosFriendOf.remove(id(k)); else c().cosFriendOf.put(id(k), n); }
     /** Eingetragene Namen und Skin-Bilder aus dem Ordner. */
     public static List<String> friends() { List<String> l = new ArrayList<>(c().cosFriends); for (String f : fileCache()) if (l.stream().noneMatch(f::equalsIgnoreCase)) l.add(f); return l; }
@@ -41,11 +43,27 @@ public final class Cosmetics {
     private static List<String> fileCache() { long n = System.currentTimeMillis(); if (n - filesAt > 5000) { filesAt = n; files = CosSkins.files(); } return files; }
 
     /** Zeichner für eine Kategorie: Zeit, Farbe und Kumpel sind eingestellt. */
-    public static Cos canvas(Cat k) {
+    public static Cos canvas(Cat k) { return canvas(me(), k); }
+    static Cos canvas(Look l, Cat k) {
         Cos g = new Cos();
-        g.t = System.currentTimeMillis() % 3_600_000L / 1000f + k.ordinal() * 1.37f; g.mode = mode(k); g.own = color(k); g.who = CosSkins.friend(friendOf(k));
+        g.t = System.currentTimeMillis() % 3_600_000L / 1000f + k.ordinal() * 1.37f; g.mode = l.mode(k); g.own = l.color(k); g.who = CosSkins.friend(l.friendOf(k), l);
         return g;
     }
+
+    // ------------------------------------------------------------ Wer trägt was?
+    private static Look me; private static ModConfig from;
+    /** Eigenes Outfit (auch wenn es ausgeschaltet ist). */
+    public static Look me() { ModConfig c = c(); if (me == null || from != c || mine != c.cosPick) { var o = me == null ? null : me.original; me = new Look(c); me.original = o; from = c; mine = c.cosPick; } return me; }
+    private static Map<String, String> mine;
+    /** Sichtbares Outfit eines Spielers oder null. Andere nur, wenn sie die Mod haben, ihr Outfit teilen und nah genug sind. */
+    static Look of(Entity e) {
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (e == null || mc.player == null) return null;
+        if (e == mc.player) return on() ? me() : null;
+        if (!c().syncShow || !(e instanceof PlayerEntity) || e.squaredDistanceTo(mc.gameRenderer.getCamera().getCameraPos()) > (double) c().syncRange * c().syncRange) return null;
+        return dev.pvputils.sync.Sync.look(e.getUuid());
+    }
+    static Look of(int entityId) { MinecraftClient mc = MinecraftClient.getInstance(); return mc.world == null ? null : of(mc.world.getEntityById(entityId)); }
 
     /** Zufälliges Outfit: Hut oder Maske, Rücken oder Umhang, manchmal Aura und Begleiter. */
     public static void random() {
@@ -65,11 +83,11 @@ public final class Cosmetics {
         for (int i = 0; i < 2; i++) { float h = dt / 2; vSwing += ((a - swing) * 110 - vSwing * 11) * h; swing += vSwing * h; vSide += ((b - side) * 110 - vSide * 10) * h; side += vSide * h; }
     }
     /** Zustand des eigenen Spielers für die Bewegung eintragen. */
-    static Cos state(Cos g, float walk, boolean flying) { g.walk = walk; g.flying = flying; g.swing = swing; g.side = side; return g; }
+    static Cos state(Cos g, Look l, float walk, boolean flying) { g.walk = walk; g.flying = flying; g.swing = l.self ? swing : walk * 24; g.side = l.self ? side : 0; return g; }
 
-    /** Wird dieses Item in der eigenen Hand als Waffen-Skin gezeigt? */
-    public static boolean weapon(ItemStack s) {
-        return s.isIn(ItemTags.SWORDS) || c().cosWeaponFor >= 1 && s.isIn(ItemTags.AXES) || c().cosWeaponFor >= 2 && s.isOf(Items.MACE);
+    /** Wird dieses Item in der Hand als Waffen-Skin gezeigt? */
+    static boolean weapon(Look l, ItemStack s) {
+        return s.isIn(ItemTags.SWORDS) || l.weaponFor() >= 1 && s.isIn(ItemTags.AXES) || l.weaponFor() >= 2 && s.isOf(Items.MACE);
     }
 
     public static void tick(MinecraftClient mc) { CosWorld.tick(mc); }

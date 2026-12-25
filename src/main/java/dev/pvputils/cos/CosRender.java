@@ -84,28 +84,28 @@ public final class CosRender {
         m.transform(r); m.transform(u); g.right.set(r.normalize()); g.up.set(u.normalize());
     }
 
-    // ------------------------------------------------------------ Am eigenen Spieler
+    // ------------------------------------------------------------ Am Spieler
 
-    public static boolean isSelf(PlayerEntityRenderState s) { var p = MinecraftClient.getInstance().player; return p != null && s.id == p.getId(); }
     private static boolean armor(ItemStack s) { var e = s.get(DataComponentTypes.EQUIPPABLE); return e != null && e.assetId().isPresent(); }
     /** Flügel ersetzen die Elytra, wenn man das möchte. */
-    public static boolean hideElytra(PlayerEntityRenderState s) { Def d = Cosmetics.def(Cat.BACK); return d != null && d.wings() && isSelf(s) && dev.pvputils.config.ModConfig.get().cosHideElytra; }
+    public static boolean hideElytra(PlayerEntityRenderState s) { Look l = Cosmetics.of(s.id); Def d = l == null ? null : l.def(Cat.BACK); return d != null && d.wings() && l.hideElytra(); }
 
     /** Hut, Gesicht und Rücken als Teil der Spieler-Figur (auch im Inventar und in der dritten Person). */
     public static final class Feature extends FeatureRenderer<PlayerEntityRenderState, PlayerEntityModel> {
         public Feature(FeatureRendererContext<PlayerEntityRenderState, PlayerEntityModel> c) { super(c); }
         @Override public void render(MatrixStack ms, OrderedRenderCommandQueue queue, int light, PlayerEntityRenderState s, float yaw, float pitch) {
-            if (!Cosmetics.on() || s.invisible || s.spectator || !isSelf(s)) return;
+            if (s.invisible || s.spectator) return;
+            Look l = Cosmetics.of(s.id); if (l == null) return;
             for (Cat k : new Cat[]{Cat.HEAD, Cat.FACE, Cat.BACK}) {
-                Def d = Cosmetics.def(k);
+                Def d = l.def(k);
                 if (d == null) continue;
-                boolean head = k != Cat.BACK; float size = Cosmetics.size(k) / 100f;
+                boolean head = k != Cat.BACK; float size = l.size(k) / 100f;
                 ms.push();
                 (head ? getContextModel().head : getContextModel().body).applyTransform(ms);
                 ms.multiply(RotationAxis.POSITIVE_X.rotationDegrees(180)); ms.scale(1 / 16f, 1 / 16f, 1 / 16f); ms.translate(0, -24, 0);
                 if (head) { float h = size * (armor(s.equippedHeadStack) ? 1.17f : 1), y = k == Cat.HEAD ? 31 : 28; ms.translate(0, y, 0); ms.scale(h, h, k == Cat.FACE && size != 1 ? 1 + (h - 1) * .4f : h); ms.translate(0, -y, 0); }
                 else { ms.translate(0, 19, armor(s.equippedChestStack) ? -3 : -2); ms.scale(size, size, size); ms.translate(0, -19, 2); }
-                Cos g = Cosmetics.state(Cosmetics.canvas(k), Math.min(1, s.limbSwingAmplitude), s.isGliding);
+                Cos g = Cosmetics.state(Cosmetics.canvas(l, k), l, Math.min(1, s.limbSwingAmplitude), s.isGliding);
                 face(g, ms); d.draw().draw(g); submit(g.out, ms, queue, light);
                 ms.pop();
             }

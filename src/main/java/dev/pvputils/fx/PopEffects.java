@@ -26,13 +26,20 @@ import org.joml.Vector3f;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
+import java.util.UUID;
 
 /** Pop- und Kill-Effekte: spielt die eigenen Effekte aus FxLibrary in der Welt ab (nur bei dir sichtbar). */
 public final class PopEffects {
     public static final String RANDOM = "zufall";
     public static final String[] POP_KINDS = {"Alle Pops", "Nur Mace-Pops"};
     public static final String[] COLORS = {"Original", "Eigene", "Regenbogen"};
-    private record Active(Vec3d pos, FxLibrary.Def def, long start, int seed, boolean kill, FxPerson.Who who, float yaw, float amount) {}
+    private record Active(Vec3d pos, FxLibrary.Def def, long start, int seed, boolean kill, FxPerson.Who who, float yaw, float amount, Style style) {}
+    /** Wie ein Effekt aussieht: Art, Favoriten für "Zufall", Farben, Größe usw. in Prozent, mit Figur */
+    public record Style(String key, List<String> fav, int colorMode, int c1, int c2, int size, int speed, int opacity, int amount, int height, boolean person) {}
+    /** Eigener Stil aus den Einstellungen. */
+    public static Style own(boolean kill) { ModConfig c = ModConfig.get(); return new Style(styleFor(kill), favorites(kill), c.popFxColorMode, c.popFxColor1, c.popFxColor2, kill ? c.popFxKillSize : c.popFxSize, c.popFxSpeed, c.popFxOpacity, c.popFxAmount, c.popFxHeight, c.popFxPerson); }
+    /** Fremder Effekt behält seinen Stil, eigene folgen immer den Einstellungen. */
+    private static Style of(Active a) { return a.style != null ? a.style : own(a.kill); }
     /** Geräusche, die erst mitten im Effekt kommen */
     private record Later(long when, Vec3d pos, FxLibrary.Snd snd) {}
     private static final List<Later> LATER = new ArrayList<>();
@@ -69,15 +76,18 @@ public final class PopEffects {
     public static net.minecraft.util.Identifier lastSkin() { return ACTIVE.isEmpty() || ACTIVE.getLast().who == null ? null : ACTIVE.getLast().who.skin(); }
 
     /** Von PopEvents: ein Pop oder Tod ist passiert. */
-    public static void fire(Vec3d pos, boolean self, boolean byMe, boolean death, boolean mace) { fire(pos, self, byMe, death, mace, null); }
-    public static void fire(Vec3d pos, boolean self, boolean byMe, boolean death, boolean mace, Entity victim) {
+    public static void fire(Vec3d pos, boolean self, boolean byMe, boolean death, boolean mace) { fire(pos, self, byMe, death, mace, null, null); }
+    public static void fire(Vec3d pos, boolean self, boolean byMe, boolean death, boolean mace, Entity victim, UUID killer) {
         ModConfig c = ModConfig.get();
         MinecraftClient mc = MinecraftClient.getInstance();
-        if (!on(death) || mc.world == null || !PopEvents.whoOk(death ? c.popFxKillWho : c.popFxWho, self, byMe)) return;
+        // hat jemand anderes mit der Mod getötet, läuft sein Kill-Effekt statt deinem
+        Style other = death && c.popFxEnabled && c.syncKills && !byMe ? dev.pvputils.sync.Sync.kill(killer) : null;
+        if (mc.world == null) return;
+        if (other == null && (!on(death) || !PopEvents.whoOk(death ? c.popFxKillWho : c.popFxWho, self, byMe))) return;
         if (!death && c.popFxPopKind == 1 && !mace) return;
         FxPerson.Who who = null;
-        if (death && c.popFxPerson && victim instanceof AbstractClientPlayerEntity p) { who = who(p.getSkin(), p.getBodyYaw(), light(mc.world, pos)); HIDDEN.add(new Hidden(p, p.getEntityPos(), System.currentTimeMillis())); }
-        play(mc.world, pos, styleFor(death), death, who);
+        if (death && (other != null ? other.person : c.popFxPerson) && victim instanceof AbstractClientPlayerEntity p) { who = who(p.getSkin(), p.getBodyYaw(), light(mc.world, pos)); HIDDEN.add(new Hidden(p, p.getEntityPos(), System.currentTimeMillis())); }
+        play(mc.world, pos, other != null ? other.key : styleFor(death), death, who, other);
     }
 
     private static FxPerson.Who who(SkinTextures s, float yaw, int light) { return new FxPerson.Who(s.body().texturePath(), s.model() == PlayerSkinType.SLIM, (float) Math.toRadians(-yaw), light); }
@@ -103,19 +113,20 @@ public final class PopEffects {
         play(mc.world, pos, style, kill, kill && ModConfig.get().popFxPerson ? who(mc.player.getSkin(), mc.player.getYaw() + 155, light(mc.world, pos)) : null);
     }
 
-    public static void play(ClientWorld w, Vec3d pos, String style, boolean kill, FxPerson.Who who) {
-        ModConfig c = ModConfig.get();
+    public static void play(ClientWorld w, Vec3d pos, String style, boolean kill, FxPerson.Who who) { play(w, pos, style, kill, who, null); }
+    private static void play(ClientWorld w, Vec3d pos, String style, boolean kill, FxPerson.Who who, Style other) {
+        Style st = other != null ? other : own(kill);
         FxLibrary.Def d = FxLibrary.get(style);
         if (d == null) { // Zufall: nie zweimal hintereinander derselbe
-            List<FxLibrary.Def> l = new ArrayList<>(randomPool(kill));
+            List<FxLibrary.Def> l = new ArrayList<>(randomPool(kill, st.fav));
             if (l.size() > 1) l.remove(lastRandom);
             d = lastRandom = l.get(RND.nextInt(l.size()));
         }
-        pos = pos.add(0, c.popFxHeight / 10.0, 0);
+        pos = pos.add(0, st.height / 10.0, 0);
         if (d.fx() == null) { bolt(w, pos.x, pos.y, pos.z); if (who == null) return; }
         if (ACTIVE.size() >= 12) ACTIVE.remove(0);
-        ACTIVE.add(new Active(pos, d, System.currentTimeMillis(), RND.nextInt(1 << 20), kill, who, yawFrom(pos), detail(pos)));
-        for (FxLibrary.Snd s : d.sounds()) if (s.at() <= 0) sound(w, pos, s); else LATER.add(new Later(System.currentTimeMillis() + (long) (s.at() * 1000 / (c.popFxSpeed / 100f)), pos, s));
+        ACTIVE.add(new Active(pos, d, System.currentTimeMillis(), RND.nextInt(1 << 20), kill, who, yawFrom(pos), detail(pos), other));
+        for (FxLibrary.Snd s : d.sounds()) if (s.at() <= 0) sound(w, pos, s); else LATER.add(new Later(System.currentTimeMillis() + (long) (s.at() * 1000 / (st.speed / 100f)), pos, s));
     }
 
     private static void sound(ClientWorld w, Vec3d pos, FxLibrary.Snd s) {
@@ -127,9 +138,9 @@ public final class PopEffects {
     /** Favoriten der Galerie (für Pops und Kills getrennt). */
     public static List<String> favorites(boolean kill) { ModConfig c = ModConfig.get(); return kill ? c.popFxFavKill : c.popFxFavPop; }
     /** Was "Zufall" nehmen darf: die Favoriten, sonst alle passenden. */
-    static List<FxLibrary.Def> randomPool(boolean kill) {
+    static List<FxLibrary.Def> randomPool(boolean kill, List<String> fav) {
         List<FxLibrary.Def> l = new ArrayList<>();
-        for (String k : favorites(kill)) { FxLibrary.Def d = FxLibrary.get(k); if (d != null) l.add(d); }
+        for (String k : fav) { FxLibrary.Def d = FxLibrary.get(k); if (d != null) l.add(d); }
         return l.isEmpty() ? FxLibrary.pool(kill) : l;
     }
 
@@ -152,18 +163,17 @@ public final class PopEffects {
     private static float yawFrom(Vec3d pos) { var p = MinecraftClient.getInstance().player; return p == null ? 0 : (float) Math.atan2(p.getX() - pos.x, p.getZ() - pos.z); }
 
     /** Große Effekte werden bei Pops kleiner gezeigt, kleine bei Kills etwas größer. */
-    static float size(FxLibrary.Def d, boolean kill) {
-        ModConfig c = ModConfig.get(); boolean small = d.kind() == FxLibrary.Kind.SMALL;
-        return kill ? c.popFxKillSize / 100f * (small ? 1.5f : 1.2f) : c.popFxSize / 100f * (small ? 1f : .6f);
+    static float size(FxLibrary.Def d, boolean kill, Style st) {
+        boolean small = d.kind() == FxLibrary.Kind.SMALL;
+        return st.size / 100f * (kill ? small ? 1.5f : 1.2f : small ? 1f : .6f);
     }
 
     /** Zeit, Farben und Menge für einen Effekt einstellen und zeichnen. */
-    private static void run(FxCanvas g, FxLibrary.Def d, float t, int seed, float amount) {
-        ModConfig c = ModConfig.get();
-        g.t = t; g.dur = d.dur(); g.p = t / d.dur(); g.seed = seed; g.amount = amount; g.alpha = c.popFxOpacity / 100f;
+    private static void run(FxCanvas g, FxLibrary.Def d, float t, int seed, float amount, Style c) {
+        g.t = t; g.dur = d.dur(); g.p = t / d.dur(); g.seed = seed; g.amount = amount; g.alpha = c.opacity / 100f;
         g.c1 = d.c1(); g.c2 = d.c2();
-        if (c.popFxColorMode == 1) { g.c1 = c.popFxColor1; g.c2 = c.popFxColor2; }
-        else if (c.popFxColorMode == 2) { float h = t * .35f + seed % 100 / 100f; g.c1 = java.awt.Color.HSBtoRGB(h % 1, .72f, 1) & 0xFFFFFF; g.c2 = java.awt.Color.HSBtoRGB((h + .3f) % 1, .72f, 1) & 0xFFFFFF; }
+        if (c.colorMode == 1) { g.c1 = c.c1; g.c2 = c.c2; }
+        else if (c.colorMode == 2) { float h = t * .35f + seed % 100 / 100f; g.c1 = java.awt.Color.HSBtoRGB(h % 1, .72f, 1) & 0xFFFFFF; g.c2 = java.awt.Color.HSBtoRGB((h + .3f) % 1, .72f, 1) & 0xFFFFFF; }
         if (g.who != null && g.ortho && FxPerson.split(d.key())) { g.half = 0; d.fx().draw(g); g.half = -1; FxPerson.draw(g, d.key()); g.half = 1; d.fx().draw(g); g.half = -1; return; }
         boolean p = g.who != null, after = p && g.ortho && FxPerson.after(d.key());
         if (p && !after) FxPerson.draw(g, d.key());
@@ -174,11 +184,9 @@ public final class PopEffects {
     public static void render(WorldRenderContext ctx) {
         frames++; drawn = 0;
         if (ACTIVE.isEmpty()) return;
-        ModConfig c = ModConfig.get();
         MinecraftClient mc = MinecraftClient.getInstance();
         long now = System.currentTimeMillis();
-        float speed = c.popFxSpeed / 100f;
-        if (testAt < 0) ACTIVE.removeIf(a -> (now - a.start) / 1000f * speed >= a.def.dur());
+        if (testAt < 0) ACTIVE.removeIf(a -> (now - a.start) / 1000f * of(a).speed / 100f >= a.def.dur());
         if (ACTIVE.isEmpty() || ctx.consumers() == null || mc.world == null) return;
         var cam = mc.gameRenderer.getCamera();
         Vec3d cp = cam.getCameraPos();
@@ -191,7 +199,7 @@ public final class PopEffects {
         float tanY = (float) Math.tan(Math.toRadians(Math.min(160, mc.options.getFov().getValue() * 1.5f) / 2)), tanX = tanY * mc.getWindow().getFramebufferWidth() / Math.max(1, mc.getWindow().getFramebufferHeight());
         List<Active> seen = new ArrayList<>();
         for (Active a : ACTIVE) {
-            float s = size(a.def, a.kill), r = reach(a.def) * s;
+            float s = size(a.def, a.kill, of(a)), r = reach(a.def) * s;
             if (testAll || inView(g, cam.getHorizontalPlane(), (float) (a.pos.x - cp.x), (float) (a.pos.y - cp.y) + 1.5f * s, (float) (a.pos.z - cp.z), r, tanX, tanY)) seen.add(a);
         }
         drawn = seen.size();
@@ -202,13 +210,13 @@ public final class PopEffects {
         if (pass == 1) g.vc = ctx.consumers().getBuffer(RenderLayers.beaconBeam(FxCanvas.ATLAS, true));
         for (Active a : seen) {
             if (pass == 0 && a.who == null) continue;
-            g.who = a.who;
-            g.size = size(a.def, a.kill);
+            g.who = a.who; Style st = of(a);
+            g.size = size(a.def, a.kill, st);
             g.ox = (float) (a.pos.x - cp.x); g.oy = (float) (a.pos.y - cp.y); g.oz = (float) (a.pos.z - cp.z);
             g.personScale = 1 / g.size; g.yaw0 = a.yaw;
             g.cam.set(-g.ox / g.size, -g.oy / g.size, -g.oz / g.size);
             // bei vielen Effekten gleichzeitig etwas sparen
-            run(g, a.def, testAt >= 0 ? testAt * a.def.dur() : (now - a.start) / 1000f * speed, a.seed, c.popFxAmount / 100f * a.amount * (seen.size() > 5 ? .6f : 1f));
+            run(g, a.def, testAt >= 0 ? testAt * a.def.dur() : (now - a.start) / 1000f * st.speed / 100f, a.seed, st.amount / 100f * a.amount * (seen.size() > 5 ? .6f : 1f), st);
         }
         }
     }
@@ -217,12 +225,12 @@ public final class PopEffects {
     public static void draw2d(DrawContext ctx, String style, float cx, float floor, float scale, float amount, int offset, boolean kill) {
         long now = System.currentTimeMillis() + offset;
         FxLibrary.Def d = FxLibrary.get(style);
-        if (d == null) { List<FxLibrary.Def> l = randomPool(kill); int from = favorites(kill).isEmpty() ? 1 : 0; d = l.get(from + (int) (now / 3200 % (l.size() - from))); } // Zufall: zeigt reihum alle
+        if (d == null) { List<FxLibrary.Def> l = randomPool(kill, favorites(kill)); int from = favorites(kill).isEmpty() ? 1 : 0; d = l.get(from + (int) (now / 3200 % (l.size() - from))); } // Zufall: zeigt reihum alle
         float speed = ModConfig.get().popFxSpeed / 100f, loop = d.dur() + .35f, t = now % 3_600_000L / 1000f * speed % loop;
         FxCanvas.Gui g = new FxCanvas.Gui(ctx, cx, floor, d.kind() == FxLibrary.Kind.SMALL ? scale * 1.35f : scale);
         if (kill && ModConfig.get().popFxPerson) { MinecraftClient mc = MinecraftClient.getInstance(); g.who = who(mc.player != null ? mc.player.getSkin() : DefaultSkinHelper.getSkinTextures(mc.getGameProfile()), -22, 0xF000F0); g.personScale = d.kind() == FxLibrary.Kind.SMALL ? .8f : .85f; }
-        if (d.fx() == null) { if (g.who != null && t < d.dur()) run(g, d, t, 7 + offset, amount); bolt2d(g, t); return; }
-        if (t < d.dur()) run(g, d, t, 7 + offset, amount * Math.min(1.2f, ModConfig.get().popFxAmount / 100f));
+        if (d.fx() == null) { if (g.who != null && t < d.dur()) run(g, d, t, 7 + offset, amount, own(kill)); bolt2d(g, t); return; }
+        if (t < d.dur()) run(g, d, t, 7 + offset, amount * Math.min(1.2f, ModConfig.get().popFxAmount / 100f), own(kill));
     }
 
     /** Stern für Favoriten, (x, y) = links oben. */

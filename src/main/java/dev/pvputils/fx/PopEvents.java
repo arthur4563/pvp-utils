@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 /**
  * Sammelt Pops und Tode und merkt sich, wer womit zuletzt Schaden gemacht hat.
@@ -24,7 +25,7 @@ public final class PopEvents {
     public static final String[] KILL_WHO = {"Gegner", "Alle", "Nur ich", "Nur meine Kills"};
 
     /** cause = wer zuletzt getroffen hat (seit causeMs) */
-    private record Hit(long ms, int cause, long causeMs, boolean mace) {}
+    private record Hit(long ms, int cause, UUID by, long causeMs, boolean mace) {}
     private record Pending(int id, Vec3d pos, boolean self, boolean death, long ms, Entity e) {}
     private static final Map<Integer, Hit> HITS = new HashMap<>();
     private static final List<Pending> PENDING = new ArrayList<>();
@@ -38,11 +39,11 @@ public final class PopEvents {
         boolean mace = p.sourceType().matchesKey(DamageTypes.MACE_SMASH);
         if (!mace && mc.world.getEntityById(p.sourceCauseId()) instanceof LivingEntity le && le.getMainHandStack().isOf(Items.MACE)) mace = true;
         if (HITS.size() > 200) HITS.clear();
-        long now = System.currentTimeMillis(), since = now; int cause = p.sourceCauseId();
+        long now = System.currentTimeMillis(), since = now; int cause = p.sourceCauseId(); UUID by = mc.world.getEntityById(cause) instanceof PlayerEntity k ? k.getUuid() : null;
         // Sturz, Feuer oder eigener Crystal: zählt wie in Minecraft noch für den, der davor getroffen hat
         Hit old = HITS.get(p.entityId());
-        if (old != null && !(cause != p.entityId() && mc.world.getEntityById(cause) instanceof PlayerEntity)) { cause = old.cause; since = old.causeMs; }
-        HITS.put(p.entityId(), new Hit(now, cause, since, mace));
+        if (old != null && !(cause != p.entityId() && mc.world.getEntityById(cause) instanceof PlayerEntity)) { cause = old.cause; by = old.by; since = old.causeMs; }
+        HITS.put(p.entityId(), new Hit(now, cause, by, since, mace));
     }
 
     public static void onPop(Entity e) { queue(e, false); }
@@ -72,7 +73,8 @@ public final class PopEvents {
             boolean mace = recent && h.mace;
             boolean byMe = h != null && mc.player != null && h.cause == mc.player.getId() && p.ms - h.causeMs < (p.death ? 5000 : 1500);
             if (mc.player != null && !p.self && p.pos.distanceTo(mc.player.getEntityPos()) > 64) continue;
-            try { PopEffects.fire(p.pos, p.self, byMe, p.death, mace, p.e); } catch (Throwable ignored) {}
+            UUID killer = p.death && h != null && p.ms - h.causeMs < 5000 ? h.by : null;
+            try { PopEffects.fire(p.pos, p.self, byMe, p.death, mace, p.e, killer); } catch (Throwable ignored) {}
             try { NeonRings.fire(p.pos, p.self, byMe, p.death, mace); } catch (Throwable ignored) {}
         }
     }

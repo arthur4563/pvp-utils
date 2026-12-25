@@ -316,6 +316,12 @@ public final class ModConfig {
     public int cosWeaponFor = 0;
     public boolean cosHideElytra = true, cosTotemGui = true;
 
+    // ---------- Andere Spieler mit der Mod ----------
+    public boolean syncShare = true, syncShow = true, syncKills = true, syncExtras = true, syncHinted = false;
+    public int syncRange = 48;
+    /** Code für den Team-Modus (siehe Team); wird nie geteilt */
+    public String teamKey = "";
+
     // ---------- HUD ----------
     public boolean hudTextShadow = true;
     public int hudBackground = 85;
@@ -352,7 +358,7 @@ public final class ModConfig {
     public static synchronized void save() {
         try {
             Files.createDirectories(FILE.getParent());
-            Files.writeString(TEMP, GSON.toJson(instance));
+            Files.writeString(TEMP, GSON.toJson(tree(!dev.pvputils.sync.Team.on())));
             try { Files.move(TEMP, FILE, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE); }
             catch (java.nio.file.AtomicMoveNotSupportedException e) { Files.move(TEMP, FILE, StandardCopyOption.REPLACE_EXISTING); }
         } catch (Exception e) {
@@ -361,14 +367,22 @@ public final class ModConfig {
     }
 
     /** Einstellungen als JSON (kompakt) zum Teilen. */
-    public static String exportJson() { return new Gson().toJson(instance); }
+    public static String exportJson() { return new Gson().toJson(tree(true)); }
+    /** Alle Einstellungen; hide = ohne die, die nur das Team etwas angehen. */
+    private static com.google.gson.JsonObject tree(boolean hide) {
+        com.google.gson.JsonObject o = GSON.toJsonTree(instance).getAsJsonObject();
+        if (hide) for (String k : new String[]{"teamKey", "totemItemId", "totemAuto", "totemAutoMessage", "totemItemFallback"}) o.remove(k);
+        return o;
+    }
+    /** Was nur diesen Computer betrifft, in eine neue Konfig mitnehmen. */
+    private static void keep(ModConfig c) { c.teamKey = instance.teamKey; c.totemItemId = instance.totemItemId; c.totemAuto = instance.totemAuto; c.totemAutoMessage = instance.totemAutoMessage; c.totemItemFallback = instance.totemItemFallback; c.syncShare = instance.syncShare; c.syncHinted = instance.syncHinted; }
 
     /** Einstellungen aus geteiltem JSON übernehmen. false = ungültig, nichts geändert. */
     public static boolean importJson(String json) {
         try {
             ModConfig c = GSON.fromJson(json, ModConfig.class);
             if (c == null) return false;
-            c.sanitize();
+            c.sanitize(); keep(c);
             instance = c;
             save();
             return true;
@@ -378,7 +392,7 @@ public final class ModConfig {
     }
 
     public static void reset() {
-        instance = new ModConfig();
+        ModConfig c = new ModConfig(); c.teamKey = instance.teamKey; c.syncHinted = instance.syncHinted; instance = c;
         instance.sanitize(); // setzt auch die Version, sonst liefen die einmaligen Umstellungen beim nächsten Start erneut
         save();
     }
@@ -492,6 +506,7 @@ public final class ModConfig {
         cosMode.values().removeIf(java.util.Objects::isNull); cosColor.values().removeIf(java.util.Objects::isNull);
         cosFriends.removeIf(n -> !dev.pvputils.cos.CosSkins.validName(n));
         while (cosFriends.size() > 30) cosFriends.removeLast();
+        syncRange = Math.max(8, Math.min(128, syncRange)); if (teamKey == null) teamKey = "";
         cosFirst = Math.floorMod(cosFirst, 3); cosWeaponFor = Math.floorMod(cosWeaponFor, 3);
         dev.pvputils.cos.Cosmetics.clean(cosPick);
         // Einmalig (Version 2): Items mit Anzahl 0 in der InvSee-Übersicht standardmäßig ausblenden

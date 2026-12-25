@@ -5,7 +5,7 @@ import dev.pvputils.cos.CosLibrary.Cat;
 import dev.pvputils.cos.CosLibrary.Def;
 import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderContext;
 import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.client.network.AbstractClientPlayerEntity;
 import net.minecraft.client.render.WorldRenderer;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.math.BlockPos;
@@ -13,29 +13,40 @@ import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
 import org.joml.Vector3f;
 
+import java.util.HashMap;
+import java.util.Map;
 
-/** Aura und Begleiter des eigenen Spielers in der Welt. */
+/** Aura und Begleiter in der Welt: bei dir und bei anderen mit der Mod. */
 public final class CosWorld {
     private CosWorld() {}
-    private static Vec3d pet;
-    private static float petYaw, petWalk;
-    private static long petAt;
+    /** Wo der Begleiter eines Spielers gerade ist */
+    private static final class Pet { Vec3d pos; float yaw, walk; long at; }
+    private static final Map<Integer, Pet> PETS = new HashMap<>();
 
-    static void tick(MinecraftClient mc) { if (mc.player == null || mc.world == null) pet = null; }
+    static void tick(MinecraftClient mc) { if (mc.player == null || mc.world == null) PETS.clear(); else PETS.keySet().removeIf(id -> mc.world.getEntityById(id) == null); }
 
     public static void render(WorldRenderContext ctx) {
-        MinecraftClient mc = MinecraftClient.getInstance(); ClientPlayerEntity p = mc.player;
-        if (p == null || mc.world == null || ctx.consumers() == null || !Cosmetics.on() || p.isInvisible() || p.isSpectator()) return;
-        boolean first = mc.options.getPerspective().isFirstPerson(); int mode = first ? ModConfig.get().cosFirst : 0;
-        if (mode == 2) return;
-        float td = mc.getRenderTickCounter().getTickProgress(false); Vec3d cam = mc.gameRenderer.getCamera().getCameraPos(), at = p.getLerpedPos(td);
-        Def aura = mode == 0 ? Cosmetics.def(Cat.AURA) : null, pd = Cosmetics.def(Cat.PET);
-        if (aura != null) { Cos g = canvas(Cat.AURA); g.scale(Cosmetics.size(Cat.AURA) / 100.); aura.draw().draw(g); draw(ctx, g, at, cam, mc); }
-        if (pd != null) pet(ctx, mc, pd, p, at, cam, first, td); else pet = null;
+        MinecraftClient mc = MinecraftClient.getInstance();
+        if (mc.player == null || mc.world == null || ctx.consumers() == null) return;
+        for (AbstractClientPlayerEntity p : mc.world.getPlayers()) {
+            boolean me = p == mc.player;
+            // unsichtbare und schleichende Gegner darf nichts verraten
+            if (p.isInvisible() || p.isSpectator() || p.isDead() || !me && (p.isSneaking() || !ModConfig.get().syncExtras)) { PETS.remove(p.getId()); continue; }
+            Look l = Cosmetics.of(p); if (l != null) player(ctx, mc, p, l, me);
+        }
     }
 
-    private static Cos canvas(Cat k) {
-        Cos g = Cosmetics.canvas(k); var q = MinecraftClient.getInstance().gameRenderer.getCamera().getRotation();
+    private static void player(WorldRenderContext ctx, MinecraftClient mc, AbstractClientPlayerEntity p, Look l, boolean me) {
+        boolean first = me && mc.options.getPerspective().isFirstPerson(); int mode = first ? ModConfig.get().cosFirst : 0;
+        if (mode == 2) return;
+        float td = mc.getRenderTickCounter().getTickProgress(false); Vec3d cam = mc.gameRenderer.getCamera().getCameraPos(), at = p.getLerpedPos(td);
+        Def aura = mode == 0 ? l.def(Cat.AURA) : null, pd = l.def(Cat.PET);
+        if (aura != null) { Cos g = canvas(l, Cat.AURA); g.scale(l.size(Cat.AURA) / 100.); aura.draw().draw(g); draw(ctx, g, at, cam, mc); }
+        if (pd != null) pet(ctx, mc, pd, l, p, at, cam, first, td); else PETS.remove(p.getId());
+    }
+
+    private static Cos canvas(Look l, Cat k) {
+        Cos g = Cosmetics.canvas(l, k); var q = MinecraftClient.getInstance().gameRenderer.getCamera().getRotation();
         q.transform(new Vector3f(1, 0, 0), g.right); q.transform(new Vector3f(0, 1, 0), g.up); return g;
     }
     private static void draw(WorldRenderContext ctx, Cos g, Vec3d at, Vec3d cam, MinecraftClient mc) {
@@ -43,20 +54,21 @@ public final class CosWorld {
         CosRender.draw(g.out, ms, ctx.consumers(), WorldRenderer.getLightmapCoordinates(mc.world, BlockPos.ofFloored(at.x, at.y + .6, at.z))); ms.pop();
     }
 
-    /** Der Begleiter läuft neben dir her; in der Ego-Sicht links vorne, damit man es sieht. */
-    private static void pet(WorldRenderContext ctx, MinecraftClient mc, Def d, ClientPlayerEntity p, Vec3d at, Vec3d cam, boolean first, float td) {
+    /** Der Begleiter läuft nebenher; in der Ego-Sicht links vorne, damit man es sieht. */
+    private static void pet(WorldRenderContext ctx, MinecraftClient mc, Def d, Look l, AbstractClientPlayerEntity p, Vec3d at, Vec3d cam, boolean first, float td) {
         double yaw = Math.toRadians(MathHelper.lerpAngleDegrees(td, p.lastBodyYaw, p.bodyYaw)), fw = first ? 2.9 : .35, side = first ? -2.05 : -1.15;
         if (first) yaw = Math.toRadians(p.getYaw(td));
         Vec3d want = at.add(-Math.sin(yaw) * fw - Math.cos(yaw) * side * -1, 0, Math.cos(yaw) * fw - Math.sin(yaw) * side * -1);
         for (int k = 0; k < 2 && !mc.world.getBlockState(BlockPos.ofFloored(want.x, want.y + .05, want.z)).getCollisionShape(mc.world, BlockPos.ofFloored(want.x, want.y + .05, want.z)).isEmpty(); k++) want = want.add(0, 1 - MathHelper.fractionalPart(want.y), 0);
-        long now = System.currentTimeMillis(); float dt = Math.min(.1f, (now - petAt) / 1000f); petAt = now;
-        if (pet == null || pet.distanceTo(want) > 12) pet = want;
-        Vec3d before = pet; float k = 1 - (float) Math.exp(-dt * 5.5); pet = pet.lerp(want, k);
-        Vec3d mv = pet.subtract(before); double sp = dt <= 0 ? 0 : Math.hypot(mv.x, mv.z) / dt;
-        petWalk += (Math.min(1, (float) sp / 3) - petWalk) * Math.min(1, dt * 8);
-        float to = sp > .7 ? (float) Math.toDegrees(Math.atan2(mv.x, mv.z)) : first ? (float) Math.toDegrees(Math.atan2(cam.x - pet.x, cam.z - pet.z)) : -(float) Math.toDegrees(yaw);
-        petYaw += MathHelper.wrapDegrees(to - petYaw) * Math.min(1, dt * 7);
-        if (pet.add(0, .4, 0).distanceTo(cam) < .7) return;
-        Cos g = canvas(Cat.PET); g.walk = petWalk; g.ry(petYaw).scale(Cosmetics.size(Cat.PET) / 100.); d.draw().draw(g); draw(ctx, g, pet, cam, mc);
+        Pet q = PETS.computeIfAbsent(p.getId(), i -> new Pet());
+        long now = System.currentTimeMillis(); float dt = Math.min(.1f, (now - q.at) / 1000f); q.at = now;
+        if (q.pos == null || q.pos.distanceTo(want) > 12) q.pos = want;
+        Vec3d before = q.pos; q.pos = before.lerp(want, 1 - (float) Math.exp(-dt * 5.5));
+        Vec3d mv = q.pos.subtract(before); double sp = dt <= 0 ? 0 : Math.hypot(mv.x, mv.z) / dt;
+        q.walk += (Math.min(1, (float) sp / 3) - q.walk) * Math.min(1, dt * 8);
+        float to = sp > .7 ? (float) Math.toDegrees(Math.atan2(mv.x, mv.z)) : first ? (float) Math.toDegrees(Math.atan2(cam.x - q.pos.x, cam.z - q.pos.z)) : -(float) Math.toDegrees(yaw);
+        q.yaw += MathHelper.wrapDegrees(to - q.yaw) * Math.min(1, dt * 7);
+        if (q.pos.add(0, .4, 0).distanceTo(cam) < .7) return;
+        Cos g = canvas(l, Cat.PET); g.walk = q.walk; g.ry(q.yaw).scale(l.size(Cat.PET) / 100.); d.draw().draw(g); draw(ctx, g, q.pos, cam, mc);
     }
 }

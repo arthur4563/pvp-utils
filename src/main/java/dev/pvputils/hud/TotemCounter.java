@@ -34,7 +34,7 @@ public final class TotemCounter {
         if (count == 0 && c.totemCounterHideZero) return;
         boolean offhand = TotemPopTracker.isTotem(p.getOffHandStack());
         if (offhand) icon = p.getOffHandStack();
-        if (icon.isEmpty()) icon = new ItemStack(Items.TOTEM_OF_UNDYING);
+        if (icon.isEmpty() || !TotemPopTracker.shown(icon)) icon = new ItemStack(Items.TOTEM_OF_UNDYING);
         draw(ctx, ctx.getScaledWindowWidth() / 2, ctx.getScaledWindowHeight() - 39, icon, count, offhand, c);
     }
 

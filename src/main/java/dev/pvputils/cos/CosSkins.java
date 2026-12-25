@@ -26,7 +26,7 @@ import static dev.pvputils.cos.Cos.cl;
 import static dev.pvputils.cos.Cos.mix;
 import static dev.pvputils.cos.Cos.r;
 
-/** Skins von Kumpels, Umhänge und umgefärbte Bilder. Alles nur im eigenen Spiel. */
+/** Skins von Kumpels, Umhänge und umgefärbte Bilder. */
 public final class CosSkins {
     private CosSkins() {}
     /** Hier kann man eigene Skin-Bilder (64x64 PNG) hineinlegen: Dateiname = Name vom Kumpel. */
@@ -54,16 +54,19 @@ public final class CosSkins {
     /** Eigener Skin, ohne die Änderungen von hier. */
     public static Cos.Who self() {
         MinecraftClient mc = MinecraftClient.getInstance();
-        SkinTextures s = original;
+        SkinTextures s = Cosmetics.me().original;
         if (s == null) s = mc.player != null ? mc.player.getSkin() : DefaultSkinHelper.getSkinTextures(mc.getGameProfile());
         return new Cos.Who(s.body().texturePath(), s.model() == PlayerSkinType.SLIM);
     }
 
     public static State state(String name) { find(name); return FRIENDS.get(name.toLowerCase(Locale.ROOT)).state; }
     /** Skin vom Kumpel; solange er lädt oder fehlt, der eigene. */
-    public static Cos.Who friend(String name) {
-        if (name == null || name.isBlank()) return self();
-        Cos.Who w = find(name); return w == null ? self() : w;
+    public static Cos.Who friend(String name) { return friend(name, Cosmetics.me()); }
+    /** Fehlt der Kumpel, dann der Skin von dem, der das Outfit trägt. */
+    static Cos.Who friend(String name, Look l) {
+        Cos.Who w = name == null || name.isBlank() ? null : find(name); if (w != null) return w;
+        if (l.self) return self();
+        SkinTextures s = l.original == null ? DefaultSkinHelper.getSteve() : l.original; return new Cos.Who(s.body().texturePath(), s.model() == PlayerSkinType.SLIM);
     }
     private static Cos.Who find(String name) {
         String key = name.toLowerCase(Locale.ROOT);
@@ -145,13 +148,14 @@ public final class CosSkins {
 
     private static final java.util.Set<String> LIVING = java.util.Set.of("nebula", "aurora", "magma", "void", "frost", "carbon");
     /** Umhang-Bild (Minecraft-Vorlage, 8-fach): leuchtende Stellen pulsieren, dazu Farbe oder Regenbogen nach der Einstellung. */
-    public static Identifier cape(String key) {
+    public static Identifier cape(String key) { return cape(key, Cosmetics.me()); }
+    static Identifier cape(String key, Look l) {
         Identifier base = Identifier.of("pvputils", "textures/cos/cape/" + key + ".png");
-        int mode = Cosmetics.mode(Cat.CAPE), color = mode == 1 ? Cosmetics.color(Cat.CAPE) : Cos.rainbow(System.currentTimeMillis() % 3_600_000L / 1000f);
-        boolean lives = LIVING.contains(key); Cos.Who who = key.equals("kumpel") ? friend(Cosmetics.friendOf(Cat.CAPE)) : null;
+        int mode = l.mode(Cat.CAPE), color = mode == 1 ? l.color(Cat.CAPE) : Cos.rainbow(System.currentTimeMillis() / (l.self ? 1 : 3) % 3_600_000L / 1000f);
+        boolean lives = LIVING.contains(key); Cos.Who who = key.equals("kumpel") ? friend(l.friendOf(Cat.CAPE), l) : null;
         if (mode == 0 && !lives && who == null) return base;
-        // nur der getragene Umhang bewegt sich, die anderen in der Auswahl stehen still
-        int fr = lives && key.equals(Cosmetics.pick(Cat.CAPE)) ? (int) (System.currentTimeMillis() / 125 % 24) : 5;
+        // nur der eigene getragene Umhang bewegt sich, alle anderen stehen still (spart Speicher)
+        int fr = lives && l.self && key.equals(l.pick(Cat.CAPE)) ? (int) (System.currentTimeMillis() / 125 % 24) : 5;
         Identifier id = made("cape/" + key + "/" + (mode == 0 ? -1 : color) + "/" + (lives ? fr : 0) + "/" + (who == null ? "" : who.skin()), () -> {
             NativeImage a = read(base); if (a == null) return null;
             if (lives) { NativeImage g = read(Identifier.of("pvputils", "textures/cos/cape/" + key + "_g.png")); if (g != null) { int k = a.getWidth() / g.getWidth();
@@ -171,18 +175,16 @@ public final class CosSkins {
 
     // ------------------------------------------------------------ Eigener Skin
 
-    /** Der echte eigene Skin (zuletzt gesehen). */
-    static SkinTextures original;
-
-    /** Vom Mixin: Skin des eigenen Spielers mit Umhang, Kumpel-Skin oder bemalten Armen. */
-    public static SkinTextures apply(SkinTextures s) {
-        original = s;
-        if (!Cosmetics.on()) return s;
-        String skin = Cosmetics.pick(Cat.SKIN), cape = Cosmetics.pick(Cat.CAPE);
+    /** Vom Mixin: Skin eines Spielers mit Umhang; Kumpel-Skin nur bei dir selbst, damit niemand wie jemand anderes aussieht. */
+    public static SkinTextures apply(net.minecraft.entity.Entity e, SkinTextures s) {
+        if (e == MinecraftClient.getInstance().player) Cosmetics.me().original = s;
+        Look l = Cosmetics.of(e); if (l == null) return s;
+        l.original = s;
+        String skin = l.self ? l.pick(Cat.SKIN) : null, cape = l.def(Cat.CAPE) == null ? null : l.pick(Cat.CAPE);
         if (skin == null && cape == null) return s;
         AssetInfo.TextureAsset body = s.body(), cp = s.cape(), el = s.elytra(); PlayerSkinType model = s.model();
-        if (cape != null) { Identifier id = cape(cape); cp = el = new AssetInfo.TextureAssetInfo(id, id); }
-        if (skin != null) { Cos.Who w = skinned(skin, new Cos.Who(body.texturePath(), model == PlayerSkinType.SLIM), Cosmetics.friendOf(Cat.SKIN)); if (!w.skin().equals(body.texturePath())) body = new AssetInfo.TextureAssetInfo(w.skin(), w.skin()); model = w.slim() ? PlayerSkinType.SLIM : PlayerSkinType.WIDE; }
+        if (cape != null) { Identifier id = cape(cape, l); cp = el = new AssetInfo.TextureAssetInfo(id, id); }
+        if (skin != null) { Cos.Who w = skinned(skin, new Cos.Who(body.texturePath(), model == PlayerSkinType.SLIM), l.friendOf(Cat.SKIN)); if (!w.skin().equals(body.texturePath())) body = new AssetInfo.TextureAssetInfo(w.skin(), w.skin()); model = w.slim() ? PlayerSkinType.SLIM : PlayerSkinType.WIDE; }
         return new SkinTextures(body, cp, el, model, s.secure());
     }
 

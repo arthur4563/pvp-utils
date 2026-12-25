@@ -1,0 +1,94 @@
+package dev.pvputils.test;
+
+import dev.pvputils.config.ModConfig;
+import dev.pvputils.cos.CosLibrary.Cat;
+import dev.pvputils.cos.Cosmetics;
+import dev.pvputils.fx.PopEffects;
+import dev.pvputils.fx.PopEvents;
+import dev.pvputils.screen.MainMenuScreen;
+import dev.pvputils.sync.Sync;
+import dev.pvputils.sync.Team;
+import dev.pvputils.totem.TotemPopTracker;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.network.OtherClientPlayerEntity;
+import net.minecraft.client.option.Perspective;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.EquipmentSlot;
+import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
+import net.minecraft.network.packet.s2c.play.EntityDamageS2CPacket;
+
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.file.Files;
+import java.util.List;
+import java.util.UUID;
+
+/** Zwei Spieler mit der Mod über einen echten Dienst (PVPU_SYNC = Adresse), dazu einer ohne Mod. */
+final class SyncTest {
+    private static final HttpClient HTTP = HttpClient.newHttpClient();
+    private static final UUID MATE = UUID.randomUUID(), NOMOD = UUID.randomUUID();
+    private static OtherClientPlayerEntity mate, nomod;
+    private static void ck(String n, boolean ok) { System.out.println("[AUTOTEST] " + n + ": " + (ok ? "OK" : "FEHLER")); }
+    private static String http(String path, String body) { try { var b = HttpRequest.newBuilder(URI.create(System.getenv("PVPU_SYNC") + path)); return HTTP.send(body == null ? b.build() : b.POST(HttpRequest.BodyPublishers.ofString(body)).build(), HttpResponse.BodyHandlers.ofString()).body(); } catch (Exception e) { return "FEHLER " + e; } }
+    private static OtherClientPlayerEntity player(MinecraftClient mc, UUID id, String name, int eid, double x) {
+        var p = new OtherClientPlayerEntity(mc.world, new com.mojang.authlib.GameProfile(id, name)); p.setId(eid); double y = mc.player.getY();
+        p.refreshPositionAndAngles(mc.player.getX() + x, y, mc.player.getZ() + 5, 160, 0); p.setBodyYaw(160); p.setHeadYaw(160); p.lastBodyYaw = 160; p.equipStack(EquipmentSlot.MAINHAND, new ItemStack(Items.DIAMOND_SWORD)); p.equipStack(EquipmentSlot.OFFHAND, new ItemStack(Items.TOTEM_OF_UNDYING)); mc.world.addEntity(p); return p;
+    }
+    /** Wer tötet: Effekt, der danach läuft */
+    private static String kill(MinecraftClient mc, net.minecraft.entity.player.PlayerEntity by, int n) {
+        var v = new OtherClientPlayerEntity(mc.world, new com.mojang.authlib.GameProfile(UUID.randomUUID(), "Opfer")); v.setId(991000 + n); v.setPosition(mc.player.getX(), mc.player.getY(), mc.player.getZ() + 6); mc.world.addEntity(v); PopEffects.clear();
+        PopEvents.onDamage(new EntityDamageS2CPacket(v, mc.world.getDamageSources().playerAttack(by))); PopEvents.onDeath(v); try { Thread.sleep(45); } catch (InterruptedException ignored) {} PopEvents.tick(mc);
+        mc.world.removeEntity(v.getId(), Entity.RemovalReason.DISCARDED); return PopEffects.lastKey();
+    }
+
+    static void add(MinecraftClient mc, List<CosTest.Shot> l) {
+        String url = System.getenv("PVPU_SYNC"); if (url == null) { ck("PVPU_SYNC fehlt", false); return; }
+        var file = net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve("pvputils.json");
+        l.add(new CosTest.Shot(null, 200, () -> {
+            try { Files.deleteIfExists(file.resolveSibling("pvputils-sync.key")); } catch (Exception ignored) {}
+            http("/v1/me", "{\"id\":\"" + MATE + "\",\"key\":\"" + "c".repeat(32) + "\",\"data\":{\"p\":{\"head\":\"kabuto\",\"face\":\"oni\",\"back\":\"phoenix\",\"pet\":\"drache\",\"aura\":\"runen\",\"weapon\":\"frost\",\"totem\":\"herz\",\"skin\":\"kumpel_skin\"},\"s\":{\"head\":110},\"k\":{\"style\":\"zug\",\"size\":120}}}");
+            ModConfig c = ModConfig.get(); c.popFxSound = false; c.popFxKill = true; c.popFxKillOwn = true; c.popFxKillStyle = "hai"; c.popFxKillWho = 3; Cosmetics.pick(Cat.HEAD, "krone"); Cosmetics.pick(Cat.CAPE, "nebula"); Cosmetics.size(Cat.HEAD, 120);
+            System.setProperty("pvputils.syncUrl", url); mc.setScreen(null); mc.options.hudHidden = true; mc.player.setYaw(0); mc.player.setPitch(6); mc.options.setPerspective(Perspective.FIRST_PERSON);
+            mate = player(mc, MATE, "Kollege", 990001, 1.6); nomod = player(mc, NOMOD, "OhneMod", 990002, -1.8);
+        }));
+        l.add(new CosTest.Shot("sync_kollege", 30, () -> {
+            var me = mc.player.getUuid(); String all = http("/v1/list", null);
+            ck("Status " + Sync.status, Sync.status.startsWith("Verbunden")); ck("Kollege gefunden", Sync.look(MATE) != null && "kabuto".equals(Sync.look(MATE).pick(Cat.HEAD)) && Sync.look(MATE).size(Cat.HEAD) == 110);
+            ck("Skin-Tausch von anderen wird ignoriert", Sync.look(MATE).pick(Cat.SKIN) == null); ck("Ohne Mod nichts", Sync.look(NOMOD) == null && Sync.kill(NOMOD) == null); ck("Eigenes Outfit nicht in der Liste", Sync.look(me) == null);
+            ck("Eigenes Outfit beim Dienst", all.contains("\"" + me + "\":{\"p\":{\"head\":\"krone\",\"cape\":\"nebula\"},\"s\":{\"head\":120}") && all.contains("\"style\":\"hai\"")); ck("Keine Namen beim Dienst", !all.contains(mc.player.getName().getString()));
+        }));
+        l.add(new CosTest.Shot(null, 4, () -> {
+            ck("Kollege tötet -> sein Effekt", "zug".equals(kill(mc, mate, 1))); ck("Ich töte -> meiner", "hai".equals(kill(mc, mc.player, 2))); ck("Jemand ohne Mod tötet -> meine Regel (nur meine Kills)", kill(mc, nomod, 3) == null);
+            ModConfig c = ModConfig.get(); c.popFxKillWho = 0; ck("Jemand ohne Mod tötet, Kills von allen -> meiner", "hai".equals(kill(mc, nomod, 4))); c.syncKills = false; ck("Schalter aus -> meiner", "hai".equals(kill(mc, mate, 5))); c.syncKills = true; c.popFxKill = false; ck("Eigene Kill-Effekte aus, Kollege tötet -> sein Effekt", "zug".equals(kill(mc, mate, 6))); c.popFxKill = true;
+            kill(mc, mate, 7); PopEffects.testAt = .45f;
+        }));
+        l.add(new CosTest.Shot("sync_kill_kollege", 12, () -> {}));
+        l.add(new CosTest.Shot("sync_aus", 12, () -> { PopEffects.testAt = -1; PopEffects.clear(); ModConfig.get().syncShow = false; }));
+        l.add(new CosTest.Shot("sync_schleicht", 12, () -> { ModConfig.get().syncShow = true; mate.setSneaking(true); mate.setPose(net.minecraft.entity.EntityPose.CROUCHING); }));
+        l.add(new CosTest.Shot("sync_unsichtbar", 12, () -> { mate.setSneaking(false); mate.setPose(net.minecraft.entity.EntityPose.STANDING); mate.setInvisible(true); }));
+        l.add(new CosTest.Shot(null, 130, () -> { mate.setInvisible(false); ModConfig.get().syncShare = false; }));
+        l.add(new CosTest.Shot(null, 2, () -> ck("Teilen aus -> beim Dienst gelöscht", !http("/v1/list", null).contains(mc.player.getUuid().toString()))));
+        l.add(new CosTest.Shot("sync_menue", 25, () -> { mc.options.hudHidden = false; ModConfig.get().syncShare = true; MainMenuScreen m = new MainMenuScreen(null); mc.setScreen(m); m.testSelectTab(5); m.testSelectSub(1); }));
+        // Team-Modus
+        String code = "TESTCODE2345";
+        l.add(new CosTest.Shot("team_ohne", 25, () -> {
+            try { System.setProperty("pvputils.teamHash", java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(("pvputils-team:" + code).getBytes()))); } catch (Exception e) { ck("Hash", false); }
+            ModConfig c = ModConfig.get(); dev.pvputils.totem.TotemAutoDetect.learn("minecraft:heart_of_the_sea"); ModConfig.save(); ItemStack h = new ItemStack(Items.HEART_OF_THE_SEA), t = new ItemStack(Items.TOTEM_OF_UNDYING);
+            ck("Ohne Team: zählt still mit, zeigt es aber nicht", TotemPopTracker.isTotem(h) && !TotemPopTracker.shown(h) && TotemPopTracker.shown(t));
+            try { String j = Files.readString(file); ck("Ohne Team: nichts davon in der Datei", !j.contains("totemItemId") && !j.contains("totemAuto") && !j.contains("heart_of") && j.contains("\"totemEnabled\"")); } catch (Exception e) { ck("Datei", false); }
+            MainMenuScreen m = new MainMenuScreen(null); mc.setScreen(m); m.testSelectTab(1); m.testSelectSub(0);
+        }));
+        l.add(new CosTest.Shot("team_suche_ohne", 12, () -> ((MainMenuScreen) mc.currentScreen).testSearch("server")));
+        l.add(new CosTest.Shot("team_mit", 25, () -> {
+            ck("Falscher Code", !Team.enter("AAAA-BBBB-CCCC") && !Team.on()); ck("Code mit Strichen und klein", Team.enter("test-code-2345") && Team.on());
+            ck("Mit Team: sichtbar", TotemPopTracker.shown(new ItemStack(Items.HEART_OF_THE_SEA)));
+            try { String j = Files.readString(file); ck("Mit Team: bleibt gespeichert", j.contains("heart_of_the_sea") && j.contains("teamKey")); } catch (Exception e) { ck("Datei", false); }
+            String x = ModConfig.exportJson(); ck("Code und Totem nie im Teilen-Code", !x.contains("teamKey") && !x.contains("totemItemId") && !x.contains(code)); ModConfig.importJson(x); ck("Nach Einfügen noch Team", Team.on() && "minecraft:heart_of_the_sea".equals(ModConfig.get().totemItemId)); ModConfig.reset(); ck("Nach Zurücksetzen noch Team", Team.on()); ModConfig.load(); ck("Nach Neustart noch Team", Team.on());
+            MainMenuScreen m = new MainMenuScreen(null); mc.setScreen(m); m.testSelectTab(1); m.testSelectSub(0);
+        }));
+        l.add(new CosTest.Shot(null, 2, () -> { Team.off(); ck("Team aus", !Team.on()); mc.world.removeEntity(990001, Entity.RemovalReason.DISCARDED); mc.world.removeEntity(990002, Entity.RemovalReason.DISCARDED); }));
+    }
+}

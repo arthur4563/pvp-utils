@@ -3,7 +3,7 @@
 Fabric-Mod für Minecraft 1.21.11 (nur Client).
 
 - **Blast Checker**: färbt Rüstung mit Explosionsschutz ein
-- **Totem-Pops**: zählt Pops und erkennt das Server-Totem automatisch
+- **Totem-Pops**: zählt, wer wie viele Totems poppt
 - **Totem-Highlighter**: hebt Totems im Inventar, in Kisten und in der Hotbar hervor
 - **Warnungen**: kein Totem in der Offhand, Rüstung fast kaputt
 - **InvSee-Übersicht**: zählt die Items im Fenster, wenn der Server `/invsee` anbietet
@@ -14,7 +14,11 @@ Fabric-Mod für Minecraft 1.21.11 (nur Client).
 - **HUD-Editor und Menü**: Größe, Farben und Stil anpassen, Einstellungen als Code teilen
 - **Auto-Update** über die Releases dieses Repositories
 
-Alle Effekte und Anzeigen sieht nur der Spieler selbst.
+## Cosmetics von anderen sehen
+Wer die Mod hat, sieht die Cosmetics und den Kill-Effekt von anderen, die sie auch haben. Dafür schickt die Mod die
+eigene Spieler-ID (UUID) und das Outfit an einen kleinen Dienst (Ordner [`server`](server)). Namen von Freunden gehen nur
+mit, wenn das Outfit ihren Skin zeigt. Chat oder der Server, auf dem man spielt, werden nicht gesendet.
+Ausschalten: Effekte → Andere Spieler → „Mein Outfit teilen“, das Outfit wird dann beim Dienst gelöscht.
 
 ## Installation
 Fabric Loader für 1.21.11 installieren und `pvp-utils-<version>.jar` aus den

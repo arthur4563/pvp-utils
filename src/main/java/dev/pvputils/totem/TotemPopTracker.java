@@ -54,6 +54,9 @@ public final class TotemPopTracker {
         return id != null && !id.isBlank() && Registries.ITEM.getId(stack.getItem()).toString().equals(id.trim());
     }
 
+    /** Darf man diesem Item ansehen, dass es ein Totem ist? Ohne Team-Modus nur beim normalen Totem. */
+    public static boolean shown(ItemStack stack) { return dev.pvputils.sync.Team.on() ? isTotem(stack) : stack != null && stack.isOf(Items.TOTEM_OF_UNDYING); }
+
     /** Status 35 vom Server. */
     public static void onTotemSignal(Entity entity) {
         if (!(entity instanceof PlayerEntity player)) return;

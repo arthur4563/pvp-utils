@@ -36,19 +36,19 @@ public final class TotemHighlight {
     }
 
     public static void slotBack(DrawContext ctx, Slot slot) {
-        if (slotOn(slot) && TotemPopTracker.isTotem(slot.getStack())) back(ctx, slot.x, slot.y);
+        if (slotOn(slot) && TotemPopTracker.shown(slot.getStack())) back(ctx, slot.x, slot.y);
     }
 
     public static void slotFront(DrawContext ctx, Slot slot) {
         if (!slotOn(slot) || slot.getStack().isEmpty()) return;
-        if (TotemPopTracker.isTotem(slot.getStack())) front(ctx, slot.x, slot.y);
+        if (TotemPopTracker.shown(slot.getStack())) front(ctx, slot.x, slot.y);
         else dim(ctx, slot.x, slot.y);
     }
 
     public static boolean hotbarOn(ItemStack stack) {
         ModConfig c = ModConfig.get();
         MinecraftClient mc = MinecraftClient.getInstance();
-        if (!c.totemHl || mc.player == null || !TotemPopTracker.isTotem(stack)) return false;
+        if (!c.totemHl || mc.player == null || !TotemPopTracker.shown(stack)) return false;
         if (c.hideOnTab && mc.currentScreen == null && mc.options.playerListKey.isPressed()) return false;
         return stack == mc.player.getOffHandStack() ? c.totemHlOffhand : c.totemHlHotbar;
     }
