@@ -38,7 +38,7 @@ public class MainMenuScreen extends Screen {
             "Kein Totem, Rüstung fast kaputt",
             "Zeigt bei /invsee, was der Gegner hat", "Gesperrte Items kann man nicht droppen",
             "Pop-Effekte und Item-Größen",
-            "Listen und Anzeigen verschieben", "Updates, Tasten und Konfig"};
+            "Listen und Anzeigen verschieben", dev.pvputils.update.Updater.ENABLED ? "Updates, Tasten und Konfig" : "Runden, Menü und Konfig"};
     private static final Item[] ICONS = {Items.NETHERITE_CHESTPLATE, Items.TOTEM_OF_UNDYING, Items.BELL,
             Items.ENDER_EYE, Items.TRIPWIRE_HOOK, Items.FIREWORK_ROCKET, Items.FILLED_MAP, Items.COMPARATOR};
     /** Welche Konfig-Felder "Zurücksetzen" pro Modul auf Standard setzt (Feldname beginnt mit …). */
@@ -361,11 +361,13 @@ public class MainMenuScreen extends Screen {
 
         // ---------------- Allgemein
         List<Setting> gen = new ArrayList<>();
-        gen.add(new Setting.Header("Updates"));
-        gen.add(new Setting.Toggle("Nach Updates suchen", "Beim Start auf GitHub nachschauen", () -> c().updateCheck, v -> c().updateCheck = v));
-        gen.add(new Setting.Toggle("Automatisch installieren", "Neue Version laden, aktiv nach Neustart", () -> c().updateAuto, v -> c().updateAuto = v));
-        gen.add(new Setting.Toggle("Bei jedem Neustart updaten", "Lädt beim Schließen, nächster Start = neueste Version", () -> c().updateOnRestart, v -> c().updateOnRestart = v));
-        gen.add(new Setting.Button("Jetzt prüfen", "Sofort nach einer neuen Version suchen", "Prüfen", true, () -> dev.pvputils.update.Updater.check(true)));
+        if (dev.pvputils.update.Updater.ENABLED) {
+            gen.add(new Setting.Header("Updates"));
+            gen.add(new Setting.Toggle("Nach Updates suchen", "Beim Start auf GitHub nachschauen", () -> c().updateCheck, v -> c().updateCheck = v));
+            gen.add(new Setting.Toggle("Automatisch installieren", "Neue Version laden, aktiv nach Neustart", () -> c().updateAuto, v -> c().updateAuto = v));
+            gen.add(new Setting.Toggle("Bei jedem Neustart updaten", "Lädt beim Schließen, nächster Start = neueste Version", () -> c().updateOnRestart, v -> c().updateOnRestart = v));
+            gen.add(new Setting.Button("Jetzt prüfen", "Sofort nach einer neuen Version suchen", "Prüfen", true, () -> dev.pvputils.update.Updater.check(true)));
+        }
         gen.add(new Setting.Header("Runden-Reset"));
         gen.add(new Setting.Toggle("Runden-Reset", "Zähler leeren, wenn ein neues Duel anfängt", () -> c().roundReset, v -> c().roundReset = v));
         gen.add(new Setting.Toggle("Bei Weltwechsel", "Neue Arena / anderer Server-Teil", () -> c().roundOnWorld, v -> c().roundOnWorld = v));
@@ -1159,7 +1161,7 @@ public class MainMenuScreen extends Screen {
                 ctx.drawText(textRenderer, "config/pvputils.json", x, y + 12, Ui.TEXT, false);
                 ctx.drawText(textRenderer, "Menü: Rechte Shift-Taste", x, y + 32, Ui.MUTED, false);
                 int ly = y + 50;
-                ctx.drawText(textRenderer, "UPDATES", x, ly, Ui.MUTED, false);
+                if (dev.pvputils.update.Updater.ENABLED) ctx.drawText(textRenderer, "UPDATES", x, ly, Ui.MUTED, false);
                 for (String line : dev.pvputils.update.Updater.statusLines()) {
                     ly += 12;
                     for (var part : textRenderer.wrapLines(Text.literal(line), w)) { ctx.drawText(textRenderer, part, x, ly, Ui.TEXT, false); ly += 10; }

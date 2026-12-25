@@ -3,7 +3,9 @@ plugins {
 }
 version = project.mod_version
 group = 'dev.pvputils'
-base { archivesName = 'pvp-utils' }
+// gradlew build -PohneUpdate baut die Fassung ohne Auto-Update (eigener Name, damit die andere Fassung sie nicht als alte Version löscht)
+def ohneUpdate = project.hasProperty('ohneUpdate')
+base { archivesName = ohneUpdate ? 'PvPUtils-ohne-Update' : 'pvp-utils' }
 repositories { maven { url = 'https://repo1.maven.org/maven2/' } }
 dependencies {
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
@@ -39,6 +41,7 @@ tasks.withType(JavaCompile).configureEach { it.options.release = 21; it.options.
 
 // ---- Nur für den automatischen Test (kommt NICHT in die fertige Mod) ----
 sourceSets {
+    main { java.srcDir ohneUpdate ? 'src/noupdate/java' : 'src/update/java' }
     testmod {
         compileClasspath += main.compileClasspath + main.output
         runtimeClasspath += main.runtimeClasspath + main.output

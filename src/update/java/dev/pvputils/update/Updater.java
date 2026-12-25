@@ -32,6 +32,8 @@ import java.util.regex.Pattern;
 public final class Updater {
     private Updater() {}
 
+    /** false in der Fassung ohne Auto-Update (src/noupdate) */
+    public static final boolean ENABLED = true;
     /** GitHub-Repository (Besitzer/Name), aus dem Updates kommen. */
     public static final String REPO = "arthur4563/pvp-utils";
 
