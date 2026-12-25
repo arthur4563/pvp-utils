@@ -1,0 +1,16 @@
+plugins { id 'net.fabricmc.fabric-loom' version '1.20.2' }
+version = project.mod_version
+group = 'dev.pvputils'
+base { archivesName = 'PvPUtils-ohne-Update-mc26' }
+dependencies {
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    ["fabric-api-base", "fabric-lifecycle-events-v1", "fabric-key-mapping-api-v1", "fabric-networking-api-v1", "fabric-rendering-v1", "fabric-screen-api-v1", "fabric-resource-loader-v1", "fabric-transitive-access-wideners-v1"].each { name -> def dep = fabricApi.module(name, project.fabric_version); implementation dep; include dep }
+}
+processResources { inputs.property "version", project.version; filesMatching("fabric.mod.json") { expand "version": project.version } }
+java { sourceCompatibility = JavaVersion.VERSION_25; targetCompatibility = JavaVersion.VERSION_25 }
+tasks.withType(JavaCompile).configureEach { it.options.release = 25; it.options.encoding = 'UTF-8'; it.options.compilerArgs += ['-Xmaxerrs', '3000'] }
+sourceSets { testmod { compileClasspath += main.compileClasspath + main.output; runtimeClasspath += main.runtimeClasspath + main.output } }
+loom { runs { testClient { client(); name = "Test Client"; source sourceSets.testmod; programArgs "--width", "1280", "--height", "720"; vmArgs "-Dpvputils.autotest=true", "-Drenderpearl.vulkan.allowcpudevice=1"; runDir "run" } } }
+tasks.register("testJar", Jar) { from sourceSets.testmod.output; archiveBaseName = 'test'; destinationDirectory = layout.buildDirectory.dir("test") }
+tasks.register("prodClient", net.fabricmc.loom.task.prod.ClientProductionRunTask) { mods.from(tasks.named("jar")); mods.from(tasks.named("testJar")); jvmArgs.add("-Dpvputils.autotest=true"); jvmArgs.add("-Drenderpearl.vulkan.allowcpudevice=1"); programArgs.addAll("--width", "1280", "--height", "720") }

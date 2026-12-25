@@ -34,3 +34,6 @@ Menü: **Rechte Shift-Taste**.
 ./gradlew build
 ```
 Die Jar liegt danach in `build/libs/`.
+
+## Jars ohne Auto-Update
+`tools/mc26/jar.sh` baut nach `build/jars/` die Fassungen ohne Auto-Update für Minecraft 1.21.11 und 26.4.x (gleicher Stand wie die normale Version). Unterschiede zwischen den Minecraft-Versionen stehen in `tools/mc26/port.py`.
