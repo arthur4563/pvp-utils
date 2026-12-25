@@ -87,17 +87,18 @@ public final class Sync {
 
     /** Eigenes Outfit als kurzer Text. Skin-Tausch bleibt privat, Kumpel-Namen gehen nur mit, wenn das Outfit sie braucht. */
     static String own(ModConfig c) {
-        JsonObject o = new JsonObject(), p = new JsonObject(), s = new JsonObject(), m = new JsonObject(), col = new JsonObject(), f = new JsonObject(), x = new JsonObject(), t0 = new JsonObject();
+        JsonObject o = new JsonObject(), p = new JsonObject(), s = new JsonObject(), m = new JsonObject(), col = new JsonObject(), f = new JsonObject(), x = new JsonObject(), t0 = new JsonObject(), la = new JsonObject();
         if (Cosmetics.on()) for (Cat k : Cat.values()) {
             var d = k == Cat.SKIN ? null : Cosmetics.def(k); if (d == null) continue;
             String n = k.name().toLowerCase(Locale.ROOT); p.addProperty(n, d.key());
             if (Cosmetics.size(k) != 100) s.addProperty(n, Cosmetics.size(k));
             if (Cosmetics.mode(k) != 0) m.addProperty(n, Cosmetics.mode(k)); if (Cosmetics.mode(k) == 1) col.addProperty(n, Cosmetics.color(k));
+            if (CosLibrary.land(d)) la.addProperty(n, Cosmetics.land(k));
             int[] pl = Cosmetics.me().place(k); if (pl != null) { JsonArray a = new JsonArray(); for (int v : pl) a.add(v); t0.add(n, a); }
             String fr = d.friend() ? Cosmetics.friendOf(k) : null; if (fr != null && c.cosFriends.contains(fr)) f.addProperty(n, fr);
         }
         if (c.cosWeaponFor != 0) x.addProperty("w", c.cosWeaponFor); if (c.cosElytra != 1) x.addProperty("e", c.cosElytra);
-        o.add("p", p); o.add("s", s); o.add("m", m); o.add("c", col); o.add("f", f); o.add("t", t0); o.add("o", x);
+        o.add("p", p); o.add("s", s); o.add("m", m); o.add("c", col); o.add("f", f); o.add("t", t0); if (la.size() > 0) o.add("l", la); o.add("o", x);
         if (PopEffects.on(true)) {
             PopEffects.Style t = PopEffects.own(true); JsonObject k = new JsonObject(); JsonArray fav = new JsonArray(); if (t.key().equals(PopEffects.RANDOM)) t.fav().stream().limit(40).forEach(fav::add);
             k.addProperty("style", t.key()); k.add("fav", fav); k.addProperty("mode", t.colorMode()); k.addProperty("c1", t.c1()); k.addProperty("c2", t.c2()); k.addProperty("size", t.size()); k.addProperty("speed", t.speed()); k.addProperty("op", t.opacity()); k.addProperty("amt", t.amount()); k.addProperty("h", t.height()); k.addProperty("fig", t.person() ? 1 : 0); o.add("k", k);
@@ -213,15 +214,16 @@ public final class Sync {
     private static int calm(int rgb) { float[] h = java.awt.Color.RGBtoHSB(rgb >> 16 & 255, rgb >> 8 & 255, rgb & 255, null); return h[1] < .15f ? 0xFFFFFF : java.awt.Color.HSBtoRGB(Math.round(h[0] * 24) % 24 / 24f, .7f, 1) & 0xFFFFFF; }
 
     private static Peer peer(JsonObject o) {
-        Map<String, String> pick = new HashMap<>(), friend = new HashMap<>(); Map<String, Integer> size = new HashMap<>(), mode = new HashMap<>(), color = new HashMap<>(); Map<String, int[]> place = new HashMap<>();
-        JsonObject p = sub(o, "p"), s = sub(o, "s"), m = sub(o, "m"), c = sub(o, "c"), f = sub(o, "f"), x = sub(o, "o"), t = sub(o, "t");
+        Map<String, String> pick = new HashMap<>(), friend = new HashMap<>(); Map<String, Integer> size = new HashMap<>(), mode = new HashMap<>(), color = new HashMap<>(); Map<String, int[]> place = new HashMap<>(); Map<String, String> land = new HashMap<>();
+        JsonObject p = sub(o, "p"), s = sub(o, "s"), m = sub(o, "m"), c = sub(o, "c"), f = sub(o, "f"), x = sub(o, "o"), t = sub(o, "t"), la = sub(o, "l");
         for (Cat k : Cat.values()) {
             String n = k.name().toLowerCase(Locale.ROOT); if (k == Cat.SKIN || !p.has(n) || CosLibrary.get(k, p.get(n).getAsString()) == null) continue;
             pick.put(n, p.get(n).getAsString()); size.put(n, num(s, n, 100, 50, 160)); mode.put(n, num(m, n, 0, 0, 2)); color.put(n, calm(num(c, n, 0x8B5CF6, 0, 0xFFFFFF)));
             if (f.has(n) && CosSkins.validName(f.get(n).getAsString())) friend.put(n, f.get(n).getAsString());
+            if (la.has(n) && dev.pvputils.cos.CosFlags.has(la.get(n).getAsString())) land.put(n, la.get(n).getAsString());
             if (t.has(n) && t.get(n).isJsonArray() && t.getAsJsonArray(n).size() == 6) { int[] v = new int[6]; for (int i = 0; i < 6; i++) { int max = i < 3 ? Cosmetics.MOVE : Cosmetics.TURN; v[i] = Math.max(-max, Math.min(max, t.getAsJsonArray(n).get(i).getAsInt())); } place.put(n, v); }
         }
-        Look look = pick.isEmpty() ? null : new Look(pick, size, mode, color, friend, place, num(x, "w", 0, 0, 2), num(x, "e", 1, 0, 2));
+        Look look = pick.isEmpty() ? null : new Look(pick, size, mode, color, friend, place, land, num(x, "w", 0, 0, 2), num(x, "e", 1, 0, 2));
         PopEffects.Style kill = null; JsonObject k = sub(o, "k");
         if (k.has("style")) {
             String st = k.get("style").getAsString(); List<String> fav = new ArrayList<>();

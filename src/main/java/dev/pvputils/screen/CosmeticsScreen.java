@@ -31,6 +31,8 @@ public class CosmeticsScreen extends Screen {
     private long touched;
     /** Platzieren: Regler statt Karten; slider = welcher Regler gerade gezogen wird, moving = in der Vorschau ziehen */
     private static boolean placing;
+    /** Länder-Auswahl statt Karten, mit Suche */
+    private static boolean landing; private String search = "";
     private int slider = -1; private boolean moving; private float dragX, dragY;
     private static final int ROW = 28;
     private static final String[] ROWS = {"Links / Rechts", "Runter / Hoch", "Zurück / Vor", "Drehen", "Neigen", "Kippen"};
@@ -53,11 +55,12 @@ public class CosmeticsScreen extends Screen {
         cols = Math.max(2, Math.min(5, gw / 82)); cw = (gw - (cols - 1) * GAP) / cols; ch = Math.min(104, cw + 12);
     }
     /** Wird gerade platziert? Nur, wenn in der Kategorie etwas ausgesucht ist. */
-    private static boolean place() { return placing && cat != Cat.SKIN && Cosmetics.pick(cat) != null; }
+    private static boolean lands() { return landing && CosLibrary.of(cat).stream().anyMatch(CosLibrary::land); }
+    private static boolean place() { return !lands() && placing && cat != Cat.SKIN && Cosmetics.pick(cat) != null; }
 
     // ------------------------------------------------------------ Leiste mit Einstellungen
 
-    private enum Ctl { SIZE, MODE, HUE, PLACE, RESET, FLY, FIRST, ELYTRA, TOTEM_GUI, WEAPON_FOR, FRIEND, ADD, FOLDER }
+    private enum Ctl { SIZE, MODE, HUE, PLACE, RESET, FLY, LAND, SEARCH, FIRST, ELYTRA, TOTEM_GUI, WEAPON_FOR, FRIEND, ADD, FOLDER }
     private record Item(Ctl id, int x, int y, int w, String arg) {}
     private final List<Item> bar = new ArrayList<>();
     private static boolean usesFriends(Cat k) { return CosLibrary.of(k).stream().anyMatch(Def::friend); }
@@ -68,9 +71,11 @@ public class CosmeticsScreen extends Screen {
     /** Bedienelemente der Kategorie nebeneinander legen, bei wenig Platz in mehreren Reihen. */
     private void layout() {
         measure(); bar.clear(); fx = gx; fy = wy + HEAD + 2;
+        if (!place() && CosLibrary.of(cat).stream().anyMatch(CosLibrary::land)) put(Ctl.LAND, tw(landText()) + 36, null);
+        if (lands()) { put(Ctl.SEARCH, 116, null); gridY = fy + 22; return; }
         if (cat != Cat.SKIN) put(Ctl.SIZE, 118, null);
         if (cat != Cat.SKIN && Cosmetics.pick(cat) != null) put(Ctl.PLACE, tw(placeText()) + 14, null);
-        if (place()) { if (Cosmetics.placed(cat)) put(Ctl.RESET, tw("Zurücksetzen") + 14, null); gridY = fy + 22; return; }
+        if (place()) { put(Ctl.RESET, tw("Zurücksetzen") + 14, null); if (!Cosmetics.placed(cat)) bar.removeLast(); /* Platz bleibt frei, sonst rutschen die Regler unter der Maus weg */ gridY = fy + 22; return; }
         if (cat != Cat.SKIN) put(Ctl.MODE, tw("Farbe: Regenbogen") + 14, null);
         if (cat != Cat.SKIN && Cosmetics.mode(cat) == 1) put(Ctl.HUE, 92, null);
         if (cat == Cat.AURA || cat == Cat.PET) put(Ctl.FIRST, tw(firstText()) + 14, null);
@@ -85,11 +90,13 @@ public class CosmeticsScreen extends Screen {
         gridY = fy + 22;
     }
     private static boolean removable(String f) { return c().cosFriends.contains(f); }
+    private static dev.pvputils.cos.CosFlags.Land country() { return dev.pvputils.cos.CosFlags.ALL.get(dev.pvputils.cos.CosFlags.of(Cosmetics.land(cat))); }
+    private static String landText() { return lands() ? "Zur Auswahl" : "Land: " + Setting.fit(country().name(), 80); }
     private static String placeText() { return place() ? "Zur Auswahl" : "Platzieren"; }
     private static String firstText() { return "Ego-Sicht: " + Cosmetics.FIRST[c().cosFirst]; }
     private static String weaponText() { return "Für: " + (c().cosWeaponFor == 0 ? "Schwerter" : c().cosWeaponFor == 1 ? "Schwerter, Äxte" : "Schwerter, Äxte, Mace"); }
 
-    private int contentH() { if (place()) return (pair() ? 3 : 6) * ROW; int n = CosLibrary.of(cat).size() + 1; return (n + cols - 1) / cols * (ch + GAP) - GAP; }
+    private int contentH() { if (lands()) return (found().size() + landCols() - 1) / landCols() * LH; if (place()) return (pair() ? 3 : 6) * ROW; int n = CosLibrary.of(cat).size() + 1; return (n + cols - 1) / cols * (ch + GAP) - GAP; }
 
     // ------------------------------------------------------------ Zeichnen
 
@@ -136,7 +143,7 @@ public class CosmeticsScreen extends Screen {
             if (Cosmetics.pick(k) != null) Ui.roundHi(ctx, wx + navW - 9, y + (nh - 2) / 2f - 2.5f, 5, 5, 2.5f, sel ? 0xFFFFFFFF : 0xFF22C55E);
         }
         for (Item it : bar) control(ctx, it, mx, my);
-        if (place()) sliders(ctx, mx, my); else grid(ctx, mx, my);
+        if (lands()) countries(ctx, mx, my); else if (place()) sliders(ctx, mx, my); else grid(ctx, mx, my);
         preview(ctx);
         boolean h = System.currentTimeMillis() < hintUntil;
         String f = h ? hint : !c().cosOn ? "Cosmetics sind ausgeschaltet (Schalter oben)." : CosLibrary.count() + (c().syncShare && dev.pvputils.sync.Sync.connected() ? " Cosmetics. Andere mit PvP Utils sehen dein Outfit auch." : c().syncShare ? " Cosmetics. Gerade siehst nur du dein Outfit (nicht verbunden)." : " Cosmetics. Nur du siehst dein Outfit (Teilen ist aus).");
@@ -158,6 +165,8 @@ public class CosmeticsScreen extends Screen {
                 float x = it.x + (h[1] < .1f ? 90 : h[0] * 82); Ui.roundHi(ctx, x - 2, it.y + 2, 5, 13, 2.5f, 0xFFFFFFFF); Ui.roundHi(ctx, x - 1, it.y + 3, 3, 11, 1.5f, 0xFF000000 | Cosmetics.color(cat));
             }
             case FLY -> { chip(ctx, it, CosRender.flyView, mx, my); ctx.drawText(textRenderer, "Flug-Vorschau", it.x + 7, ty, CosRender.flyView ? Ui.textOn(Ui.accent()) : Ui.TEXT, false); }
+            case LAND -> { chip(ctx, it, lands(), mx, my); flag(ctx, dev.pvputils.cos.CosFlags.of(Cosmetics.land(cat)), it.x + 7, it.y + 4, 14, 9); ctx.drawText(textRenderer, landText(), it.x + 26, ty, lands() ? Ui.textOn(Ui.accent()) : Ui.TEXT, false); }
+            case SEARCH -> { Ui.box(ctx, it.x, it.y, it.w, 17, Ui.inputBg(), Ui.accent(), 8); ctx.drawText(textRenderer, Setting.fit(search.isEmpty() ? "Land suchen …" : search + ((System.currentTimeMillis() / 500) % 2 == 0 ? "_" : ""), it.w - 12), it.x + 7, ty, search.isEmpty() ? Ui.MUTED : Ui.TEXT, false); }
             case PLACE -> { chip(ctx, it, place(), mx, my); ctx.drawText(textRenderer, placeText(), it.x + 7, ty, place() ? Ui.textOn(Ui.accent()) : Ui.TEXT, false); }
             case RESET -> { chip(ctx, it, false, mx, my); ctx.drawText(textRenderer, "Zurücksetzen", it.x + 7, ty, Ui.TEXT, false); }
             case FIRST -> { chip(ctx, it, false, mx, my); ctx.drawText(textRenderer, firstText(), it.x + 7, ty, Ui.TEXT, false); }
@@ -202,6 +211,42 @@ public class CosmeticsScreen extends Screen {
             ctx.drawText(textRenderer, n, x + (cw - tw(n)) / 2, y + ch - 12, on ? Ui.textOn(Ui.accent()) : 0xFFEDEBF5, false);
         }
         ctx.disableScissor();
+    }
+
+    // ------------------------------------------------------------ Länder
+    private static final int LW = 62, LH = 52;
+    private int landCols() { return Math.max(2, gw / LW); }
+    private static void flag(DrawContext ctx, int i, int x, int y, int w, int h) {
+        int cw = dev.pvputils.cos.CosFlags.W, ch = dev.pvputils.cos.CosFlags.H, n = dev.pvputils.cos.CosFlags.COLS;
+        ctx.drawTexture(RenderPipelines.GUI_TEXTURED, dev.pvputils.cos.CosFlags.FLAGS, x, y, i % n * cw + .5f, i / n * ch + .5f, w, h, cw - 1, ch - 1, n * cw, dev.pvputils.cos.CosFlags.rows() * ch, -1);
+    }
+    private static String plain(String s) { return java.text.Normalizer.normalize(s.toLowerCase(java.util.Locale.ROOT).replace("ä", "ae").replace("ö", "oe").replace("ü", "ue").replace("ß", "ss"), java.text.Normalizer.Form.NFD).replaceAll("[^a-z]", ""); }
+    /** Nummern der Länder, die zur Suche passen: erst die, die so anfangen. */
+    private List<Integer> found() {
+        List<Integer> l = new ArrayList<>(); var all = dev.pvputils.cos.CosFlags.ALL; String q = plain(search);
+        for (int k = 0; k < 2; k++) for (int i = 0; i < all.size(); i++) { String n = plain(all.get(i).name()); boolean start = n.startsWith(q) || all.get(i).code().equals(q); if (k == 0 ? start : !start && n.contains(q)) l.add(i); }
+        return l;
+    }
+    private void countries(DrawContext ctx, int mx, int my) {
+        int bottom = wy + wh - FOOT, cols = landCols(), w = gw / cols; List<Integer> l = found(); String cur = Cosmetics.land(cat); scroll = Math.max(0, Math.min(Math.max(0, contentH() - (bottom - gridY)), scroll));
+        ctx.enableScissor(gx - 1, gridY, gx + gw + 1, bottom);
+        for (int k = 0; k < l.size(); k++) {
+            int x = gx + k % cols * w, y = gridY + k / cols * LH - (int) scroll; if (y + LH <= gridY || y >= bottom) continue;
+            var c = dev.pvputils.cos.CosFlags.ALL.get(l.get(k)); boolean on = c.code().equals(cur), hov = my >= gridY && my < bottom && Ui.in(mx, my, x, y, w - 4, LH - 4);
+            Ui.box(ctx, x, y, w - 4, LH - 4, on ? Ui.withAlpha(Ui.accent(), 0x60) : Ui.fieldBg(hov), on || hov ? Ui.accent() : Ui.fieldBorder(), 7);
+            int fw = Math.min(w - 14, 45), fh = fw * 2 / 3; flag(ctx, l.get(k), x + (w - 4 - fw) / 2, y + 4, fw, fh); String n = Setting.fit(c.name(), w - 8); ctx.drawText(textRenderer, n, x + (w - 4 - tw(n)) / 2, y + LH - 14, Ui.TEXT, false);
+        }
+        if (l.isEmpty()) ctx.drawText(textRenderer, "Kein Land gefunden.", gx + 4, gridY + 8, Ui.MUTED, false);
+        ctx.disableScissor();
+    }
+    private void clickCountry(double mx, double my) {
+        int cols = landCols(), w = gw / cols; List<Integer> l = found();
+        for (int k = 0; k < l.size(); k++) if (Ui.in(mx, my, gx + k % cols * w, gridY + k / cols * LH - (int) scroll, w - 4, LH - 4)) {
+            Cosmetics.land(cat, dev.pvputils.cos.CosFlags.ALL.get(l.get(k)).code());
+            // noch nichts mit Flagge an: gleich das erste anziehen, damit man etwas sieht
+            if (!CosLibrary.land(CosLibrary.get(cat, Cosmetics.pick(cat)))) CosLibrary.of(cat).stream().filter(CosLibrary::land).findFirst().ifPresent(d -> Cosmetics.pick(cat, d.key()));
+            ModConfig.save(); return;
+        }
     }
 
     // ------------------------------------------------------------ Platzieren
@@ -289,7 +334,7 @@ public class CosmeticsScreen extends Screen {
             ModConfig.save(); return;
         }
         int nh = navH();
-        for (Cat k : Cat.values()) if (Ui.in(mx, my, wx + 6, wy + HEAD + 2 + k.ordinal() * nh, navW - 4, nh - 2)) { if (cat != k) placing = false; cat = k; scroll = 0; layout(); return; }
+        for (Cat k : Cat.values()) if (Ui.in(mx, my, wx + 6, wy + HEAD + 2 + k.ordinal() * nh, navW - 4, nh - 2)) { if (cat != k) { placing = landing = false; search = ""; } cat = k; scroll = 0; layout(); return; }
         for (Item it : bar) if (Ui.in(mx, my, it.x, it.y, it.w, 18)) { use(it, mx); return; }
         if (prevW > 0 && mx > wx + ww - prevW - 8) {
             if (place() && my < wy + HEAD + 26) { yaw = (float) Math.floor((yaw + 1) / 90) * 90 + 90; touched = System.currentTimeMillis(); return; }
@@ -297,6 +342,7 @@ public class CosmeticsScreen extends Screen {
             return;
         }
         if (my < gridY || my >= wy + wh - FOOT) return;
+        if (lands()) { clickCountry(mx, my); return; }
         if (place()) { clickRow(mx, my); return; }
         List<Def> l = CosLibrary.of(cat);
         for (int i = 0; i <= l.size(); i++) if (Ui.in(mx, my, gx + i % cols * (cw + GAP), gridY + i / cols * (ch + GAP) - (int) scroll, cw, ch)) {
@@ -313,6 +359,8 @@ public class CosmeticsScreen extends Screen {
             case HUE -> { hueing = true; slide(mx); return; }
             case MODE -> Cosmetics.mode(cat, (Cosmetics.mode(cat) + 1) % 3);
             case FLY -> CosRender.flyView = !CosRender.flyView;
+            case LAND -> { landing = !lands(); scroll = 0; search = ""; }
+            case SEARCH -> { return; }
             case PLACE -> { placing = !place(); scroll = 0; touched = 0; }
             case RESET -> Cosmetics.unplace(cat);
             case FIRST -> c().cosFirst = (c().cosFirst + 1) % 3;
@@ -352,6 +400,12 @@ public class CosmeticsScreen extends Screen {
 
     @Override
     public boolean keyPressed(KeyInput in) {
+        if (lands() && !typing) {
+            if (in.key() == 259) { if (!search.isEmpty()) search = in.hasCtrlOrCmd() ? "" : search.substring(0, search.length() - 1); scroll = 0; return true; }
+            if (in.key() == 256) { if (search.isEmpty()) landing = false; else search = ""; scroll = 0; return true; }
+            if (in.key() == 257 || in.key() == 335) { style(() -> { layout(); if (!found().isEmpty()) clickCountry(gx + 5, gridY + 5 - scroll); }); return true; }
+            if (in.key() >= 32 && in.key() <= 162) return true;
+        }
         if (typing) {
             if (in.key() == 259) { if (!input.isEmpty()) input = in.hasCtrlOrCmd() ? "" : input.substring(0, input.length() - 1); }
             else if (in.key() == 257 || in.key() == 335) style(this::addFriend);
@@ -362,7 +416,7 @@ public class CosmeticsScreen extends Screen {
         return super.keyPressed(in);
     }
     private static String clean(String s) { s = s.replaceAll("[^A-Za-z0-9_]", ""); return s.length() > 16 ? s.substring(0, 16) : s; }
-    @Override public boolean charTyped(CharInput in) { if (typing) input = clean(input + Character.toString(in.codepoint())); return true; }
+    @Override public boolean charTyped(CharInput in) { if (typing) input = clean(input + Character.toString(in.codepoint())); else if (lands() && search.length() < 24 && (Character.isLetter(in.codepoint()) || in.codepoint() == ' ')) { search += Character.toString(in.codepoint()); scroll = 0; } return true; }
 
     @Override public void close() { CosRender.flyView = false; ModConfig.save(); client.setScreen(parent); }
     @Override public boolean shouldPause() { return false; }
@@ -370,6 +424,8 @@ public class CosmeticsScreen extends Screen {
     // Für den automatischen Test
     public void testCat(Cat k) { cat = k; scroll = 0; layout(); }
     public void testYaw(float y) { yaw = y; touched = System.currentTimeMillis() + 60_000; }
+    public void testLand(boolean on) { landing = on; search = ""; layout(); }
+    public int[] testCountry(int k) { style(this::layout); int w = gw / landCols(); return new int[]{gx + k % landCols() * w + w / 2, gridY + k / landCols() * LH - (int) scroll + LH / 2}; }
     public void testPlace(boolean on) { placing = on; touched = 0; layout(); }
     /** Mitte von Regler i, Breite, und Mitte der Vorschau */
     public int[] testRow(int i) { style(this::layout); return new int[]{rowX(i) + rowW() / 2, rowY(i) + 18, rowW(), wx + ww - prevW / 2 - 8, wy + wh / 2}; }

@@ -312,6 +312,8 @@ public final class ModConfig {
     public Map<String, Integer> cosSize = new java.util.LinkedHashMap<>(), cosMode = new java.util.LinkedHashMap<>(), cosColor = new java.util.LinkedHashMap<>();
     public Map<String, String> cosFriendOf = new java.util.LinkedHashMap<>();
     /** Verschobene Cosmetics: "kategorie_name" -> zur Seite, hoch, nach vorne (Viertel-Pixel), drehen, neigen, kippen (Grad) */
+    /** Land für Flaggen pro Kategorie ("" = zuletzt gewähltes) */
+    public Map<String, String> cosLand = new java.util.LinkedHashMap<>();
     public Map<String, int[]> cosPlace = new java.util.LinkedHashMap<>();
     public List<String> cosFriends = new ArrayList<>();
     /** In der Ego-Sicht: 0 alles, 1 nur Begleiter, 2 nichts */
@@ -508,6 +510,8 @@ public final class ModConfig {
         if (cosColor == null) cosColor = new java.util.LinkedHashMap<>();
         if (cosFriendOf == null) cosFriendOf = new java.util.LinkedHashMap<>();
         if (cosFriends == null) cosFriends = new ArrayList<>();
+        if (cosLand == null) cosLand = new java.util.LinkedHashMap<>();
+        cosLand.values().removeIf(v -> !dev.pvputils.cos.CosFlags.has(v));
         if (cosPlace == null) cosPlace = new java.util.LinkedHashMap<>();
         dev.pvputils.cos.Cosmetics.cleanPlace(cosPlace);
         cosSize.replaceAll((k, v) -> v == null ? 100 : Math.max(50, Math.min(160, v)));

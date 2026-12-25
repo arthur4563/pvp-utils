@@ -4,7 +4,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from lib import *
 import wings, hats, gear, pets, more, pets2, pro, capes
 R = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../src/main/resources/assets/pvputils'); T = R + '/textures/cos'
-for f in glob.glob(T + '/*.*') + glob.glob(T + '/cape/*'): os.remove(f)
+for f in glob.glob(T + '/cape/*'): os.remove(f)
 os.makedirs(T + '/cape', exist_ok=True)
 at = Atlas(1024); d = bake(at); h = 256
 while h < at.y + at.row: h *= 2

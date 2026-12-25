@@ -127,7 +127,7 @@ public final class CosRender {
                 if (head) { float h = size * (armor(s.equippedHeadStack) ? 1.17f : 1), y = k == Cat.HEAD ? 31 : 28; ms.translate(0, y, 0); ms.scale(h, h, k == Cat.FACE && size != 1 ? 1 + (h - 1) * .4f : h); ms.translate(0, -y, 0); }
                 else { ms.translate(0, 19, armor(s.equippedChestStack) ? -3 : -2); ms.scale(size, size, size); ms.translate(0, -19, 2); }
                 Cos g = Cosmetics.state(Cosmetics.canvas(l, k), l, Math.min(1, s.limbSwingAmplitude), s.isGliding);
-                face(g, ms); d.draw().draw(g); submit(g.out, ms, queue, light);
+                g.far = !l.self && s.squaredDistanceToCamera > 14 * 14; face(g, ms); d.draw().draw(g); submit(g.out, ms, queue, light);
                 ms.pop();
             }
         }
@@ -166,7 +166,7 @@ public final class CosRender {
         if (skin != null) me = CosSkins.skinned(skin.key(), me, Cosmetics.friendOf(Cat.SKIN));
         Cos.Who who = me; Def wp = of.apply(Cat.WEAPON), to = of.apply(Cat.TOTEM), pet = of.apply(Cat.PET); float t = Cosmetics.canvas(Cat.SKIN).t, i = Cos.sin(t * 1.5) * 1.6f;
         Pose po = new Pose().arms(i, -i).out(4 + Math.abs(i)); if (wp != null) po.armR = 24 + i; if (to != null) po.armL = 38 - i;
-        long ft = System.nanoTime(); float fd = Math.min(.1f, (ft - flyAt) / 1e9f); flyAt = ft; flySoft += ((flyView ? 1 : 0) - flySoft) * Math.min(1, fd * 5); float fly = flySoft; int el = Cosmetics.me().elytra(); if (fly > .01f) { po.armR += (-12 - po.armR) * fly; po.armL += (-12 - po.armL) * fly; po.armOut += 14 * fly; po.legOut = 3 * fly; }
+        long ft = System.nanoTime(); float fd = Math.min(.1f, (ft - flyAt) / 1e9f); flyAt = ft; flySoft += ((flyView ? 1 : 0) - flySoft) * Math.min(1, fd * 5); float fly = flySoft; int el = Cosmetics.me().elytra(); if (fly > .01f) { po.armR += (14 - po.armR) * fly; po.armL += (14 - po.armL) * fly; po.armOut += 10 * fly; po.legOut = 3 * fly; }
         v.add(Cat.SKIN, g -> g.doll(who, po));
         for (Cat k : new Cat[]{Cat.HEAD, Cat.FACE, Cat.BACK, Cat.CAPE, Cat.AURA}) { Def d = of.apply(k); if (fly > .01f && d != null) { if (k == Cat.CAPE) { if (el == 2) v.add(k, g -> glider(g, CosSkins.cape(d.key()), fly, Cosmetics.size(k) / 100f)); continue; } if (k == Cat.BACK && d.wings() && el == 2) continue; } if (d != null) v.add(k, g -> sized(g, k, k == Cat.HEAD ? 31 : k == Cat.FACE ? 28 : k == Cat.BACK ? 19 : k == Cat.CAPE ? 24 : 0, d)); }
         if (wp != null) v.add(Cat.WEAPON, g -> { g.push().move(-6, 22, 0).rx(-24 - i).move(0, -9.5, .5).rx(78); placed(g, Cat.WEAPON); g.scale(Cosmetics.size(Cat.WEAPON) / 100.); CosLibrary.hold(wp, g); g.pop(); });
@@ -189,7 +189,7 @@ public final class CosRender {
             case PET -> g -> { g.walk = hover ? .8f : 0; d.draw().draw(g); };
             case WEAPON -> g -> { g.push().rz(-42).move(0, -5.5, 0); d.draw().draw(g); g.pop(); };
             case SKIN -> g -> g.doll(CosSkins.skinned(d.key(), me, Cosmetics.friendOf(Cat.SKIN)), new Pose().arms(14, 14).out(8).only(15));
-            default -> g -> d.draw().draw(g);
+            default -> g -> { g.card = true; d.draw().draw(g); };
         };
     }
 

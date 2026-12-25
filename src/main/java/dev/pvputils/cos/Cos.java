@@ -132,6 +132,19 @@ public final class Cos {
         for (int j = 0; j < nb; j++) patch(id, p[0][na][j], p[1][na][j], p[0][na][j + 1], p[1][na][j + 1], edge, 1 + 16f * j / nb, edge + .1f, 1 + 16f * (j + 1) / nb, out, c);
         for (int i = 0; i < na; i++) { float a0 = 6 - s * 5f * i / na, a1 = 6 - s * 5f * (i + 1) / na; patch(id, p[0][i][nb], p[0][i + 1][nb], p[1][i][nb], p[1][i + 1][nb], a0, 16.8f, a1, 16.9f, down, c); patch(id, p[0][i][0], p[0][i + 1][0], p[1][i][0], p[1][i + 1][0], a0, 1.1f, a1, 1.2f, up, c); }
     }
+    /** Freies Viereck aus vier Punkten (u nach rechts, v nach unten), Bild-Koordinaten 0..1, side = ungefähre Richtung nach außen. */
+    void quad(Identifier id, Kind kind, Vector3f o, Vector3f u, Vector3f v, Vector3f w, float u0, float v0, float u1, float v1, Vector3f side) {
+        Vector3f x = new Vector3f(u).sub(o), y = new Vector3f(v).sub(o), n = new Vector3f(x).cross(y); if (n.lengthSquared() < 1e-9f) return; n.normalize(); if (n.dot(side) < 0) n.negate();
+        out.add(new Q(id, kind, new Vector3f(o), x, y, n, u0, v0, u1, v1, argb(0xFFFFFF), new Vector3f(w).sub(o).sub(x).sub(y)));
+    }
+    /** Bild in der eingestellten Farbe (Original, eigene, Regenbogen) */
+    Identifier dyed(Identifier id) { return mode == 0 ? id : CosSkins.tinted(id, mode == 1 ? own : rainbow(t)); }
+    /** Weit weg: weniger Einzelheiten zeichnen */
+    public boolean far;
+    /** Kleine Karte im Menü: man sieht nur die Rückseite, Feinheiten fallen nicht auf */
+    public boolean card;
+    /** Gewähltes Land für Flaggen (Nummer in CosFlags) */
+    public int land;
     private void patch(Identifier id, Vector3f o, Vector3f u, Vector3f v, Vector3f w, float u0, float v0, float u1, float v1, Vector3f side, int c) {
         Vector3f x = new Vector3f(u).sub(o), y = new Vector3f(v).sub(o), n = new Vector3f(x).cross(y); if (n.lengthSquared() < 1e-9f) return; n.normalize(); if (n.dot(side) < 0) n.negate();
         out.add(new Q(id, Kind.LIT, new Vector3f(o), x, y, n, u0 / 64f, v0 / 32f, u1 / 64f, v1 / 32f, c, new Vector3f(w).sub(o).sub(x).sub(y)));

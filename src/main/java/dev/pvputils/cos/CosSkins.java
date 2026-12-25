@@ -150,6 +150,7 @@ public final class CosSkins {
     /** Umhang-Bild (Minecraft-Vorlage, 8-fach): leuchtende Stellen pulsieren, dazu Farbe oder Regenbogen nach der Einstellung. */
     public static Identifier cape(String key) { return cape(key, Cosmetics.me()); }
     static Identifier cape(String key, Look l) {
+        if (key.equals("land")) return flagCape(l.land(Cat.CAPE));
         Identifier base = Identifier.of("pvputils", "textures/cos/cape/" + key + ".png");
         int mode = l.mode(Cat.CAPE), color = mode == 1 ? l.color(Cat.CAPE) : Cos.rainbow(System.currentTimeMillis() / (l.self ? 1 : 3) % 3_600_000L / 1000f);
         boolean lives = LIVING.contains(key); Cos.Who who = key.equals("kumpel") ? friend(l.friendOf(Cat.CAPE), l) : null;
@@ -166,6 +167,15 @@ public final class CosSkins {
             return a;
         });
         return id == null ? base : id;
+    }
+    /** Länder-Flagge hochkant in die Umhang-Vorlage setzen (beide Seiten, Ränder, Kanten). */
+    private static Identifier flagCape(String code) {
+        Identifier id = made("cape/land/" + code, () -> {
+            NativeImage s = read(CosFlags.TALL); if (s == null) return null; int n = CosFlags.of(code), X = n % CosFlags.COLS * 80, Y = n / CosFlags.COLS * 128; NativeImage a = new NativeImage(512, 256, true);
+            for (int y = 0; y < 128; y++) { for (int x = 0; x < 80; x++) { int c = 0xFF000000 | s.getColorArgb(X + x, Y + y); a.setColorArgb(8 + x, 8 + y, c); a.setColorArgb(96 + x, 8 + y, c); } for (int x = 0; x < 8; x++) { a.setColorArgb(x, 8 + y, 0xFF000000 | s.getColorArgb(X, Y + y)); a.setColorArgb(88 + x, 8 + y, 0xFF000000 | s.getColorArgb(X + 79, Y + y)); } }
+            for (int x = 0; x < 80; x++) for (int y = 0; y < 8; y++) { a.setColorArgb(8 + x, y, 0xFF000000 | s.getColorArgb(X + x, Y)); a.setColorArgb(88 + x, y, 0xFF000000 | s.getColorArgb(X + x, Y + 127)); } s.close(); return a;
+        });
+        return id == null ? CosFlags.TALL : id;
     }
     /** Gesicht (8x8, mit zweiter Schicht) groß auf ein Bild malen. */
     private static void face(NativeImage a, NativeImage skin, int x0, int y0, int k) {

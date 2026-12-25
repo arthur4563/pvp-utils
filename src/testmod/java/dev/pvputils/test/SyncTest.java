@@ -49,7 +49,7 @@ final class SyncTest {
         var file = net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve("pvputils.json");
         l.add(new CosTest.Shot(null, 200, () -> {
             try { Files.deleteIfExists(file.resolveSibling("pvputils-sync.key")); } catch (Exception ignored) {}
-            http("/v1/me", "{\"id\":\"" + MATE + "\",\"key\":\"" + "c".repeat(32) + "\",\"data\":{\"p\":{\"head\":\"kabuto\",\"face\":\"oni\",\"back\":\"phoenix\",\"pet\":\"drache\",\"aura\":\"runen\",\"weapon\":\"frost\",\"totem\":\"herz\",\"skin\":\"kumpel_skin\"},\"s\":{\"head\":110},\"t\":{\"head\":[0,12,0,0,0,20],\"back\":[1,2],\"pet\":[9999,0,0,0,0,0]},\"k\":{\"style\":\"zug\",\"size\":120}}}");
+            http("/v1/me", "{\"id\":\"" + MATE + "\",\"key\":\"" + "c".repeat(32) + "\",\"data\":{\"p\":{\"head\":\"kabuto\",\"face\":\"oni\",\"back\":\"phoenix\",\"pet\":\"drache\",\"aura\":\"runen\",\"weapon\":\"frost\",\"totem\":\"herz\",\"skin\":\"kumpel_skin\"},\"s\":{\"head\":110},\"l\":{\"head\":\"tr\",\"back\":\"quatsch\"},\"t\":{\"head\":[0,12,0,0,0,20],\"back\":[1,2],\"pet\":[9999,0,0,0,0,0]},\"k\":{\"style\":\"zug\",\"size\":120}}}");
             ModConfig c = ModConfig.get(); c.popFxSound = false; c.popFxKill = true; c.popFxKillOwn = true; c.popFxKillStyle = "hai"; c.popFxKillWho = 3; Cosmetics.pick(Cat.HEAD, "krone"); Cosmetics.pick(Cat.CAPE, "nebula"); Cosmetics.size(Cat.HEAD, 120); Cosmetics.place(Cat.CAPE, 1, 4);
             System.setProperty("pvputils.syncUrl", url); mc.setScreen(null); mc.options.hudHidden = true; mc.player.setYaw(0); mc.player.setPitch(6); mc.options.setPerspective(Perspective.FIRST_PERSON);
             mate = player(mc, MATE, "Kollege", 990001, 1.6); nomod = player(mc, NOMOD, "OhneMod", 990002, -1.8);
@@ -58,6 +58,7 @@ final class SyncTest {
             var me = mc.player.getUuid(); String all = http("/v1/list", null);
             ck("Status " + Sync.status, Sync.status.startsWith("Verbunden")); ck("Kollege gefunden", Sync.look(MATE) != null && "kabuto".equals(Sync.look(MATE).pick(Cat.HEAD)) && Sync.look(MATE).size(Cat.HEAD) == 110);
             int[] t = Sync.look(MATE).place(Cat.HEAD); ck("Lage vom Kollegen", t != null && t[1] == 12 && t[5] == 20); ck("Kaputte Lage egal", Sync.look(MATE).place(Cat.BACK) == null && Sync.look(MATE).pick(Cat.BACK) != null); ck("Lage höchstens 1 Block", Sync.look(MATE).place(Cat.PET) == null || Sync.look(MATE).place(Cat.PET)[0] <= 64);
+            ck("Land vom Kollegen", "tr".equals(Sync.look(MATE).land(Cat.HEAD)) && "de".equals(Sync.look(MATE).land(Cat.BACK)));
             ck("Eigene Lage beim Dienst", all.contains("\"t\":{\"cape\":[0,4,0,0,0,0]}"));
             ck("Skin-Tausch von anderen wird ignoriert", Sync.look(MATE).pick(Cat.SKIN) == null); ck("Ohne Mod nichts", Sync.look(NOMOD) == null && Sync.kill(NOMOD) == null); ck("Eigenes Outfit nicht in der Liste", Sync.look(me) == null);
             ck("Eigenes Outfit beim Dienst", all.contains("\"" + me + "\":{\"p\":{\"head\":\"krone\",\"cape\":\"nebula\"},\"s\":{\"head\":120}") && all.contains("\"style\":\"hai\"")); ck("Keine Namen beim Dienst", !all.contains(mc.player.getName().getString()));

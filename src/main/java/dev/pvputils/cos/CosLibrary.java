@@ -6,6 +6,8 @@ import dev.pvputils.cos.CosModel.Anim;
 import dev.pvputils.fx.FxCanvas.Sp;
 import org.joml.Matrix4f;
 
+import org.joml.Vector3f;
+
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
@@ -39,6 +41,8 @@ public final class CosLibrary {
     public static void hold(Def d, Cos g) { if (CURVED.contains(d.key) ) g.rz(17).ry(180); d.draw.draw(g); }
     public static List<Def> of(Cat c) { return ALL.get(c); }
     public static Def get(Cat c, String key) { if (key != null) for (Def d : ALL.get(c)) if (d.key.equals(key)) return d; return null; }
+    /** Zeigt die Flagge vom gewählten Land? */
+    public static boolean land(Def d) { return d != null && d.key.startsWith("land"); }
     public static int count() { int n = 0; for (List<Def> l : ALL.values()) n += l.size(); return n; }
 
     private static float d(double deg) { return (float) Math.toRadians(deg); }
@@ -46,6 +50,8 @@ public final class CosLibrary {
     static {
         // ------------------------------------------------ Kopf
         cat = Cat.HEAD;
+        add("land_hut", "Fan-Zylinder", g -> { CosModel.draw(g, "f_hut", CosModel.REST); for (int i = 0; i < 4; i++) { g.push().ry(i * 90).move(0, 37.2, 4.62); CosFlags.flat(g, 9.2f, 6.2f); g.pop(); } });
+        add("land_band", "Fan-Stirnband", g -> { CosModel.draw(g, "f_band", (b, m) -> { if (!b.equals("h")) m.rotateX(d(Math.max(-6, g.swing * .9) + g.walk * 20 + sin(g.t * 2.2 + (b.equals("l") ? 0 : 1)) * 4)).rotateZ(d(g.side * .5)); }); g.push().move(0, 30.6, 5.02); CosFlags.flat(g, 3.6f, 2.4f); g.pop(); });
         model("kasa", "Ronin-Hut", "kasa", (g, b, m) -> { if (b.equals("band")) m.rotateX(d(g.swing * .8 + g.walk * 16 + sin(g.t * 2.1) * 3)).rotateZ(d(g.side * .5)); });
         still("kapuze", "Kapuze"); still("katzen", "Katzen-Headset");
         add("schattenkrone", "Schattenkrone", g -> { CosModel.draw(g, "schattenkrone", (b, m) -> m.translate(0, sin(g.t * 1.5 + (b.equals("s") ? 1 : 0)) * .5f + .5f, 0).rotateY(g.t * (b.equals("s") ? -.9f : .5f))); g.floor(Sp.GLOW, 0, 33.6, 0, 9, 0, 0x8A3CFF, .4); for (int k = 0; k < 8; k++) { float f = (g.t * .4f + r(k, 1)) % 1; double a = r(k, 2) * 6.28 + g.t * .5; g.bill(Sp.GLOW, sin(a) * 4.8, 34 + f * 7, cos(a) * 4.8, .5 * (1 - f) + .1, 0xB45CFF, sin(f * 3.14) * .9); } });
@@ -68,6 +74,8 @@ public final class CosLibrary {
 
         // ------------------------------------------------ Gesicht
         cat = Cat.FACE;
+        add("land_schminke", "Fan-Schminke", g -> { for (int s = -1; s <= 1; s += 2) { g.push().move(2.55 * s, 25.7, 4.56); CosFlags.flat(g, 2.1f, 1.4f); g.pop(); } });
+        add("land_schal", "Fan-Schal", g -> { CosModel.draw(g, "f_schal", CosModel.REST); for (int s = -1; s <= 1; s += 2) { g.push().move(2.5 * s, 23.4, 3.7 + .25 * s).rx(-8 - g.walk * 14 + g.swing * .2).rz(3 * s); CosFlags.banner(g, 3, 9.5f - s, s); g.pop(); } });
         add("augen", "Glühende Augen", g -> { CosModel.draw(g, "augen", CosModel.REST); for (int s = -1; s <= 1; s += 2) { g.bill(Sp.GLOW, 2 * s, 27.5, 4.5, 2.1 + sin(g.t * 5) * .15, 0xFF1E32, .6); for (int k = 1; k < 7; k++) g.bill(Sp.GLOW, 2 * s + s * k * .75, 27.6 + k * .22 + sin(g.t * 6 - k * .7) * .1 * k, 4.4 - k * k * .11 - g.walk * k * .5, 1 - k * .12, 0xFF1E32, .55 - k * .075); } });
         still("led", "LED-Maske"); still("hannya", "Hannya-Maske");
         model("mempo", "Samurai-Maske", "mempo", (g, b, m) -> { if (b.equals("band")) m.rotateX(d(Math.max(-8, g.swing * .9) + g.walk * 20 + sin(g.t * 2.2) * 4)).rotateZ(d(g.side * .5)); });
@@ -80,6 +88,18 @@ public final class CosLibrary {
 
         // ------------------------------------------------ Rücken
         cat = Cat.BACK;
+        add("seraph", "Seraph", true, g -> { CosWings.pair(g, 0, .62f, .5, 34, 21.4, true); CosWings.pair(g, 0, .66f, .9, -46, 17.4, true); CosWings.pair(g, 0, .92f, 0, 0, 19.6, true); });
+        add("erzengel", "Erzengel", true, g -> CosWings.pair(g, 1, 1, 0, 0, 19.8, true)); add("gefallen", "Gefallener Engel", true, g -> CosWings.pair(g, 2, 1, 0, 0, 19.8, true));
+        add("prime", "Phönix Prime", true, g -> { CosWings.pair(g, 3, 1, 0, 0, 19.8, true); for (int k = 0; k < 12; k++) { float f = (g.t * .5f + r(k, 1)) % 1; g.bill(Sp.GLOW, (r(k, 2) - .5) * 40 + sin(f * 5 + k) * 2, 26 - f * 20, -5 - r(k, 3) * 6, .8 * (1 - f) + .15, mix(0xFFE27A, 0xFF4A10, f), sin(f * 3.14) * .9); } });
+        add("eis", "Frostschwingen", true, g -> { CosWings.pair(g, 4, .98f, 0, 0, 19.8, true); for (int k = 0; k < 8; k++) { float f = (g.t * .2f + r(k, 1)) % 1; g.bill(Sp.SNOW, (r(k, 2) - .5) * 40, 26 - f * 24, -4 - r(k, 3) * 6, .8, g.t + k, 0xD8F2FF, sin(f * 3.14) * .85); } });
+        add("nova", "Galaxie-Schwingen", true, g -> CosWings.pair(g, 5, 1, 0, 0, 19.8, true)); add("rabe", "Rabenschwingen", true, g -> CosWings.pair(g, 6, .94f, 0, 0, 19.8, false)); add("falke", "Falkenflügel", true, g -> CosWings.pair(g, 7, .92f, 0, 0, 19.8, false));
+        add("cyber", "Cyber-Engel", true, g -> CosWings.pair(g, 8, .96f, 0, 0, 19.8, true)); add("opal", "Opalflügel", true, g -> CosWings.pair(g, 9, .92f, 0, 0, 19.8, true));
+        add("drachenlord", "Drachenlord", true, g -> CosWings.dragon(g, 0, 1)); add("daemonfuerst", "Dämonenfürst", true, g -> CosWings.dragon(g, 1, 1)); add("leere", "Leerendrache", true, g -> CosWings.dragon(g, 2, 1.04f)); add("jadedrache", "Jadedrache", true, g -> CosWings.dragon(g, 3, .96f));
+        add("land_mast", "Fahne", g -> { CosModel.draw(g, "f_mast", CosModel.REST); g.push().move(3.6, 38.6, -4.3).ry(180 - 38 * (1 - g.walk * .4) + g.side * .4).rz(-g.walk * 6); CosFlags.wave(g, 17, 11.3f, 0); g.pop(); });
+        add("land_doppel", "Zwei Fahnen", g -> { for (int s = -1; s <= 1; s += 2) { g.push().move(0, 13, s > 0 ? -3.4 : -4.3).rz(-s * 27); CosModel.draw(g, "f_stab", CosModel.REST); g.move(.35 * s, 23.6, 0).ry(s > 0 ? 34 * g.walk : 180 - 34 * g.walk).rz(27 - g.walk * 5); CosFlags.wave(g, 12.6f, 8.4f, s, s > 0); g.pop(); } CosModel.draw(g, "f_gurt", CosModel.REST); });
+        add("land_banner", "Samurai-Banner", g -> { CosModel.draw(g, "f_banner", CosModel.REST); g.push().move(0, 41.4, -4.5).rx(g.swing * .12).ry(180); CosFlags.banner(g, 10.4f, 16.6f, 0); g.pop(); });
+        add("land_fluegel", "Flaggen-Flügel", true, g -> { float t = g.t; double w = g.t * 1.4 + g.air * 2.6 + g.run * .8; float f = g.fly, open = by(g, 1, .8); g.push().move(0, 23.4, -2.8);
+            for (int s = 1; s >= -1; s -= 2) { int q = s; float beat = sin(w) * (5 + 15 * f), back = by(g, 8, 26 + sin(w) * 5); g.push().ry(q * back).rz(q * (by(g, 6, -4) + beat * .5)); CosFlags.cloth(g, false, .5f, q > 0 ? 0 : 1, 0, 1, 10, 9, (a, b) -> { float arc = (float) Math.pow(a, .85), top = 4.4f * sin(a * 2.3), len = 17.5f - 5f * a * a + 1.4f * a - 2.4f * Math.abs(sin(a * Math.PI * 3)) * (.35f + .65f * a); return new Vector3f(q * (arc * 21 * open + b * (1.5f + a * 3.5f) * a), top - b * len, -sin(b * 2.5) * 1.5f - a * a * 2.4f + sin(w - a * 2.2 - b) * 1.3f * a + sin(t * 5 - a * 5 - b * 2) * .35f * (a + b)); }); g.pop(); } CosModel.draw(g.move(0, -23.4, 2.8), "f_kern", CosModel.REST); g.pop(); });
         bird("weiss", "Weiße Flügel", null); bird("schwarz", "Schwarze Flügel", null); bird("gold", "Goldene Flügel", null);
         still("daisho", "Doppel-Katana"); still("trio", "Drei Katanas"); still("odachi", "Odachi"); still("titan", "Titanschwert");
         add("schwebe", "Geisterklingen", g -> { CosModel.draw(g, "schwebe", (b, m) -> { int i = b.charAt(1) - '0'; m.translate(0, sin(g.t * 1.7 + i * 1.1) * .9f + g.fly * 2, 0).rotateZ(d(sin(g.t * .9 + i * .8) * 2.5 + (2.5 - i) * -4 * g.walk)).rotateX(d(g.swing * -.3 - 4)); }); for (int i = 0; i < 6; i++) { double a = Math.toRadians((i - 2.5) * 27); g.bill(Sp.GLOW, -sin(a) * 15, 17.5 + cos(a) * 15, -5.4, 4.4, i % 2 == 1 ? 0xFF2A4A : 0x9A4CFF, .24 + .06 * sin(g.t * 2 + i)); } });
@@ -105,11 +125,12 @@ public final class CosLibrary {
 
         // ------------------------------------------------ Umhang (hängt Minecraft selbst an den Spieler, hier nur für die Vorschau)
         cat = Cat.CAPE;
-        for (String[] c : new String[][]{{"drachen", "Goldener Drache"}, {"klingen", "Gekreuzte Klingen"}, {"torii", "Blutmond"}, {"oni", "Oni"}, {"schaedel", "Schädelkönig"}, {"diamant", "Diamant"}, {"kristall", "Endkristall"}, {"gewitter", "Gewitter"}, {"wolf", "Wolfsmond"}, {"welle", "Große Welle"}, {"koi", "Koi-Teich"}, {"rosen", "Rosen"}, {"karte", "Pik-Ass"}, {"platine", "Platine"}, {"nebula", "Nebula"}, {"aurora", "Polarlicht"}, {"magma", "Magma"}, {"void", "Void"}, {"sakura", "Sakura"}, {"ronin", "Ronin"}, {"deco", "Art déco"}, {"royal", "Royal"}, {"frost", "Frost"}, {"carbon", "Carbon"}, {"dusk", "Abendrot"}, {"kumpel", "Kumpel-Porträt"}})
+        for (String[] c : new String[][]{{"land", "Länder-Umhang"}, {"drachen", "Goldener Drache"}, {"klingen", "Gekreuzte Klingen"}, {"torii", "Blutmond"}, {"oni", "Oni"}, {"schaedel", "Schädelkönig"}, {"diamant", "Diamant"}, {"kristall", "Endkristall"}, {"gewitter", "Gewitter"}, {"wolf", "Wolfsmond"}, {"welle", "Große Welle"}, {"koi", "Koi-Teich"}, {"rosen", "Rosen"}, {"karte", "Pik-Ass"}, {"platine", "Platine"}, {"nebula", "Nebula"}, {"aurora", "Polarlicht"}, {"magma", "Magma"}, {"void", "Void"}, {"sakura", "Sakura"}, {"ronin", "Ronin"}, {"deco", "Art déco"}, {"royal", "Royal"}, {"frost", "Frost"}, {"carbon", "Carbon"}, {"dusk", "Abendrot"}, {"kumpel", "Kumpel-Porträt"}})
             add(c[0], c[1], g -> g.push().move(0, 24, -2.7).rx(7 + g.walk * 34 + sin(g.t * 1.7) * 2 + g.swing * .4).cape(CosSkins.cape(c[0])).pop());
 
         // ------------------------------------------------ Aura (um die Füße, 16 Pixel = 1 Block)
         cat = Cat.AURA;
+        add("land_kreis", "Flaggenkreis", g -> { for (int k = 0; k < 6; k++) { g.push().ry(k * 60 + g.t * 24).move(0, 14 + sin(g.t * 1.4 + k * 1.05) * 3, 17).ry(180).move(-3.6, 2.4, 0); CosFlags.wave(g, 7.2f, 4.8f, k * 1.3); g.pop(); } g.floor(Sp.SHOCK, 0, .3, 0, 19, g.t * 12, 0xFFFFFF, .35); });
         add("drachen", "Drachengeist", g -> { int n = 26; double along = 0; for (int i = 0; i < n; i++) { double big = i == 0 ? 1 : 1 - Math.max(0, i - 8) * .044; if (i > 0) along += .205 * big; double a = g.t * 1.25 - along, q = 15 + sin(g.t * .8 - i * .2) * 1.5, y = 27 - i * .95 + sin(g.t * 2.1 - i * .42) * 1.8; g.push().move(sin(a) * q, y, cos(a) * q).ry(Math.toDegrees(a) + 90).rx(cos(g.t * 2.1 - i * .42) * 10 - 9).scale(big); CosModel.draw(g, i == 0 ? "a_lkopf" : "a_lleib", CosModel.REST); g.pop(); if (i % 4 == 0) g.bill(Sp.GLOW, sin(a) * q, y, cos(a) * q, 4.6, 0x3CFFC0, .2); } g.floor(Sp.GLOW, 0, .25, 0, 19, 0, 0x1EC896, .28); });
         add("ki", "Ki-Aura", g -> { for (int k = 0; k < 30; k++) { float f = (g.t * (1.1f + r(k, 5) * .5f) + r(k, 1)) % 1; double a = r(k, 2) * 6.28, q = (8.5 + r(k, 3) * 2.5) * (1 - f * f * .55); g.bill(Sp.FLAME, sin(a) * q, 1 + f * 36, cos(a) * q, (4.2 - f * 2.4), sin(g.t * 5 + k) * .1, mix(0xFFF2A0, 0xFFA81E, f), cl(f * 6) * (1 - f) * .55); } g.bill(Sp.GLOW, 0, 18, 0, 25, 0xFFC83C, .16 + .03 * sin(g.t * 14)).floor(Sp.SHOCK, 0, .3, 0, 12 + (g.t * 1.4f % 1) * 10, 0, 0xFFD86A, .6 * (1 - g.t * 1.4f % 1)).floor(Sp.GLOW, 0, .25, 0, 18, 0, 0xFFB02C, .4); for (int k = 0; k < 4; k++) { double p = g.t * 2.2 + k * .25; int i = (int) p; float f = (float) (p - i); if (f < .25f) { g.push().ry(r(i, k) * 360).move(0, 4 + r(i, k + 4) * 14, 8).scale(.35); CosModel.draw(g, i % 2 == 0 ? "a_blitz0" : "a_blitz1", CosModel.REST); g.pop(); } } });
         add("hoelle", "Höllenfeuer", g -> { for (int k = 0; k < 26; k++) { double a = k * .2417 + g.t * .25; float w = .75f + .3f * sin(g.t * 8 + k * 2.1); g.bill(Sp.FLAME, sin(a) * 15, 3.4 * w, cos(a) * 15, 3.3 * w, sin(g.t * 6 + k) * .14, k % 3 == 0 ? 0xB01EFF : 0xE0123C, .75); } for (int k = 0; k < 14; k++) { float f = (g.t * .3f + r(k, 1)) % 1; double a = r(k, 2) * 6.28 + f * 2, q = 14 - f * 4; g.bill(Sp.GLOW, sin(a) * q, 2 + f * 30, cos(a) * q, .8 * (1 - f) + .2, mix(0xFF3A4A, 0xA01EFF, f), sin(f * 3.14)); } g.floor(Sp.CIRCLE, 0, .4, 0, 17, g.t * -12, 0xFF1E3C, .7).floor(Sp.GLOW, 0, .25, 0, 21, 0, 0xB00E2A, .4); });
@@ -139,6 +160,7 @@ public final class CosLibrary {
 
         // ------------------------------------------------ Waffe (Griff im Nullpunkt, Klinge nach oben)
         cat = Cat.WEAPON;
+        add("land_lanze", "Fahnen-Lanze", g -> { CosModel.draw(g, "w_lanze", CosModel.REST); g.push().move(-.4, 15.6, 0).ry(180); CosFlags.wave(g, 9, 6, 0); g.pop(); });
         for (String[] w : new String[][]{{"blut", "Blut-Katana"}, {"schatten", "Schatten-Katana"}, {"donner", "Donner-Katana"}, {"sakura", "Sakura-Katana"}, {"jade", "Drachen-Katana"}, {"gold", "Gold-Katana"}, {"odachi", "Odachi"}, {"titan", "Titanschwert"}})
             add(w[0], w[1], g -> { CosModel.draw(g, "w_" + w[0], (b, m) -> { if (b.equals("band")) m.rotateZ(d(sin(g.t * 2.3) * 9 + g.side * .4)).rotateX(d(sin(g.t * 1.7) * 7)); }); switch (w[0]) {
                 case "blut" -> { for (int k = 0; k < 5; k++) { float f = (g.t * .6f + r(k, 1)) % 1; g.bill(Sp.GLOW, .6 - r(k, 2) * 3, 4 + r(k, 3) * 11 - f * f * 5, .3, .38 * (1 - f * .5), 0xFF1E32, sin(f * 3.14)); } for (int k = 0; k < 4; k++) g.bill(Sp.GLOW, .4 - k * k * .24, 4 + k * 3.7, 0, 2.2, 0xFF1E32, .2); }
@@ -152,6 +174,7 @@ public final class CosLibrary {
 
         // ------------------------------------------------ Totem (16 hoch, in der Hand)
         cat = Cat.TOTEM;
+        add("land_pokal", "Länder-Pokal", g -> { CosModel.draw(g, "t_pokal", CosModel.REST); g.push().move(0, 1.9, 3.06); CosFlags.flat(g, 4.2f, 2.8f); g.pop(); for (int k = 0; k < 3; k++) { double p = g.t * .7 + k * .33; int i = (int) p; float f = (float) (p - i); g.bill(Sp.SPARK, (r(i, k) - .5) * 8, 6 + r(i, k + 4) * 8, 4, 1.6 * sin(f * 3.14), .5, 0xFFF4C0, .95); } });
         still2("staender", "Katana-Ständer", "t_staender");
         add("kugel", "Drachenkugel", g -> { CosModel.draw(g, "t_kugel", (b, m) -> { if (b.equals("kugel")) m.translate(0, sin(g.t * 1.6) * .25f + .3f, 0).rotateY(g.t * .5f); }); g.bill(Sp.GLOW, 0, 8.6, -1, 9.5, 0xFF9A2A, .34 + .06 * sin(g.t * 2.4)); for (int k = 0; k < 4; k++) { double a = k * 1.571 + g.t * .9; g.bill(Sp.STAR, sin(a) * 1.5, 8.6 + cos(a) * 1.5, 4.6, 1.05, 0xE8301E, .9); } });
         add("kumpel", "Kumpel-Figur", g -> { CosModel.draw(g, "t_podest", CosModel.REST); g.push().move(0, 1.8, 0).scale(.45).doll(g.who, new Pose().arms(sin(g.t * 1.6) * 3, -sin(g.t * 1.6) * 3).out(7)).pop(); });

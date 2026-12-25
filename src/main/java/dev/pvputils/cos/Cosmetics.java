@@ -34,6 +34,9 @@ public final class Cosmetics {
     public static int color(Cat k) { return c().cosColor.getOrDefault(id(k), 0x8B5CF6) & 0xFFFFFF; }
     public static void color(Cat k, int v) { c().cosColor.put(id(k), v & 0xFFFFFF); c().cosMode.put(id(k), 1); }
 
+    public static String land(Cat k) { return me().land(k); }
+    public static void land(Cat k, String code) { c().cosLand.put(id(k), code); c().cosLand.put("", code); }
+
     // ------------------------------------------------------------ Platzieren
     /** Höchstens 1 Block (64 Viertel-Pixel) und eine halbe Drehung */
     public static final int MOVE = 64, TURN = 180;
@@ -73,7 +76,7 @@ public final class Cosmetics {
     public static Cos canvas(Cat k) { return canvas(me(), k); }
     static Cos canvas(Look l, Cat k) {
         Cos g = new Cos();
-        g.t = System.currentTimeMillis() % 3_600_000L / 1000f + k.ordinal() * 1.37f; g.mode = l.mode(k); g.own = l.color(k); g.who = CosSkins.friend(l.friendOf(k), l);
+        g.t = System.currentTimeMillis() % 3_600_000L / 1000f + k.ordinal() * 1.37f; g.mode = l.mode(k); g.own = l.color(k); g.land = CosFlags.of(l.land(k)); g.who = CosSkins.friend(l.friendOf(k), l);
         return g;
     }
 
