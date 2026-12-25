@@ -150,6 +150,7 @@ public final class CosSkins {
     /** Umhang-Bild (Minecraft-Vorlage, 8-fach): leuchtende Stellen pulsieren, dazu Farbe oder Regenbogen nach der Einstellung. */
     public static Identifier cape(String key) { return cape(key, Cosmetics.me()); }
     static Identifier cape(String key, Look l) {
+        if (RUNNING.containsKey(key)) return running(key, l);
         if (key.equals("land")) return flagCape(l.land(Cat.CAPE));
         Identifier base = Identifier.of("pvputils", "textures/cos/cape/" + key + ".png");
         int mode = l.mode(Cat.CAPE), color = mode == 1 ? l.color(Cat.CAPE) : Cos.rainbow(System.currentTimeMillis() / (l.self ? 1 : 3) % 3_600_000L / 1000f);
@@ -168,6 +169,20 @@ public final class CosSkins {
         });
         return id == null ? base : id;
     }
+    /** Umhänge mit laufendem Bild: wie oft Ebene 1 und 2 pro Runde durchlaufen (+ = nach unten) */
+    private static final Map<String, int[]> RUNNING = Map.of("sterne", new int[]{1, 2}, "lava", new int[]{1, 2}, "matrix", new int[]{1, 2}, "schnee", new int[]{1, 2}, "tiefsee", new int[]{-1, -2});
+    private static final Map<String, NativeImage> PARTS = new java.util.HashMap<>();
+    private static Identifier running(String key, Look l) {
+        int n = 64, mode = l.mode(Cat.CAPE), color = mode == 1 ? l.color(Cat.CAPE) : 0xFFFFFF, fr = (int) (System.currentTimeMillis() / (key.equals("lava") ? 130 : 62) % n);
+        Identifier id = made("cape/run/" + key + "/" + fr + "/" + (mode == 1 ? color : -1), () -> {
+            NativeImage s = PARTS.computeIfAbsent(key, k -> read(Identifier.of("pvputils", "textures/cos/cape/" + k + "_l.png"))); if (s == null) return null; int[] v = RUNNING.get(key); NativeImage a = new NativeImage(512, 256, true);
+            for (int y = 0; y < 128; y++) { int y1 = Math.floorMod(y - fr * 128 * v[0] / n, 128), y2 = Math.floorMod(y - fr * 128 * v[1] / n, 128);
+                for (int x = 0; x < 80; x++) { int c = over(over(over(s.getColorArgb(x, y), s.getColorArgb(80 + x, y1)), s.getColorArgb(160 + x, y2)), s.getColorArgb(240 + x, y)) | 0xFF000000; if (mode == 1) c = 0xFF000000 | recolor(c, color); a.setColorArgb(8 + x, 8 + y, c); a.setColorArgb(96 + x, 8 + y, c); if (x == 0) for (int i = 0; i < 8; i++) a.setColorArgb(i, 8 + y, c); if (x == 79) for (int i = 0; i < 8; i++) a.setColorArgb(88 + i, 8 + y, c); if (y == 0) for (int i = 0; i < 8; i++) a.setColorArgb(8 + x, i, c); if (y == 127) for (int i = 0; i < 8; i++) a.setColorArgb(88 + x, i, c); } }
+            return a;
+        });
+        return id == null ? CosFlags.TALL : id;
+    }
+    private static int over(int a, int b) { int al = b >>> 24; if (al == 0) return a; if (al == 255) return b; int o = 0xFF; for (int s = 16; s >= 0; s -= 8) o = o << 8 | ((a >> s & 255) * (255 - al) + (b >> s & 255) * al) / 255; return o; }
     /** Länder-Flagge hochkant in die Umhang-Vorlage setzen (beide Seiten, Ränder, Kanten). */
     private static Identifier flagCape(String code) {
         Identifier id = made("cape/land/" + code, () -> {

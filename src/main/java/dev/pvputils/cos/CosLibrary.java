@@ -21,7 +21,7 @@ public final class CosLibrary {
     /** Bewegung eines Modells: hängt von Zeit und Zustand in g ab */
     private interface Move { void pose(Cos g, String bone, Matrix4f m); }
     public enum Cat {
-        HEAD("Kopf"), FACE("Gesicht"), BACK("Rücken"), CAPE("Umhang"), AURA("Aura"), PET("Begleiter"), WEAPON("Waffe"), TOTEM("Totem"), SKIN("Skin");
+        HEAD("Kopf"), FACE("Gesicht"), BACK("Rücken"), CAPE("Umhang"), AURA("Aura"), PET("Begleiter"), WEAPON("Waffe"), TOTEM("Totem"), SHOULDER("Schulter"), ARMOR("Rüstung"), TAIL("Schwanz"), SHOES("Schuhe"), TRAIL("Fußspur"), SKIN("Skin");
         public final String name; Cat(String n) { name = n; }
     }
     /** friend = benutzt den Skin vom Kumpel, wings = ersetzt auf Wunsch die Elytra */
@@ -125,7 +125,7 @@ public final class CosLibrary {
 
         // ------------------------------------------------ Umhang (hängt Minecraft selbst an den Spieler, hier nur für die Vorschau)
         cat = Cat.CAPE;
-        for (String[] c : new String[][]{{"land", "Länder-Umhang"}, {"drachen", "Goldener Drache"}, {"klingen", "Gekreuzte Klingen"}, {"torii", "Blutmond"}, {"oni", "Oni"}, {"schaedel", "Schädelkönig"}, {"diamant", "Diamant"}, {"kristall", "Endkristall"}, {"gewitter", "Gewitter"}, {"wolf", "Wolfsmond"}, {"welle", "Große Welle"}, {"koi", "Koi-Teich"}, {"rosen", "Rosen"}, {"karte", "Pik-Ass"}, {"platine", "Platine"}, {"nebula", "Nebula"}, {"aurora", "Polarlicht"}, {"magma", "Magma"}, {"void", "Void"}, {"sakura", "Sakura"}, {"ronin", "Ronin"}, {"deco", "Art déco"}, {"royal", "Royal"}, {"frost", "Frost"}, {"carbon", "Carbon"}, {"dusk", "Abendrot"}, {"kumpel", "Kumpel-Porträt"}})
+        for (String[] c : new String[][]{{"sterne", "Sternschnuppen"}, {"lava", "Lavafluss"}, {"matrix", "Matrix"}, {"schnee", "Schneefall"}, {"tiefsee", "Tiefsee"}, {"land", "Länder-Umhang"}, {"drachen", "Goldener Drache"}, {"klingen", "Gekreuzte Klingen"}, {"torii", "Blutmond"}, {"oni", "Oni"}, {"schaedel", "Schädelkönig"}, {"diamant", "Diamant"}, {"kristall", "Endkristall"}, {"gewitter", "Gewitter"}, {"wolf", "Wolfsmond"}, {"welle", "Große Welle"}, {"koi", "Koi-Teich"}, {"rosen", "Rosen"}, {"karte", "Pik-Ass"}, {"platine", "Platine"}, {"nebula", "Nebula"}, {"aurora", "Polarlicht"}, {"magma", "Magma"}, {"void", "Void"}, {"sakura", "Sakura"}, {"ronin", "Ronin"}, {"deco", "Art déco"}, {"royal", "Royal"}, {"frost", "Frost"}, {"carbon", "Carbon"}, {"dusk", "Abendrot"}, {"kumpel", "Kumpel-Porträt"}})
             add(c[0], c[1], g -> g.push().move(0, 24, -2.7).rx(7 + g.walk * 34 + sin(g.t * 1.7) * 2 + g.swing * .4).cape(CosSkins.cape(c[0])).pop());
 
         // ------------------------------------------------ Aura (um die Füße, 16 Pixel = 1 Block)
@@ -184,6 +184,41 @@ public final class CosLibrary {
         add("herz", "Herz des Lebens", g -> { double q = Math.pow(Math.max(0, sin(g.t * 3.6)), 6) * .09 + Math.pow(Math.max(0, sin(g.t * 3.6 - .9)), 6) * .05; CosModel.draw(g, "t_herz", (b, m) -> { if (b.equals("herz")) m.scale((float) (1 + q)); else m.rotateY(g.t * .8f); }); g.bill(Sp.GLOW, 0, 7.6, -1, 9.5, 0xFF2A4E, .26 + q * 2); });
         add("ei", "Drachenei", g -> { float w = twitch(g.t * .8f) * 5; CosModel.draw(g, "t_ei", (b, m) -> { if (b.equals("ei")) m.rotateZ(d(w * sin(g.t * 26))); }); g.bill(Sp.GLOW, 0, 7, -1, 9, 0xA04CFF, .22 + .08 * sin(g.t * 2)); });
 
+        // ------------------------------------------------ Schulter (links, Füße bei x 5,9 und y 24)
+        cat = Cat.SHOULDER;
+        for (String[] w : new String[][]{{"papagei", "Papagei"}, {"rabe", "Rabe"}}) add(w[0], w[1], g -> { double t = g.t + (w[0].equals("rabe") ? 5 : 0); g.push().move(5.9, 24.2 + Math.abs(sin(g.t * 9)) * g.walk * .4, 0).scale(.62); CosModel.draw(g, "s_" + w[0], (b, m) -> { if (b.equals("kopf")) m.rotateY(d(look(t * 1.3) * 58)).rotateZ(d(look(t * 1.3 + 3) * 12)); else if (b.startsWith("fluegel")) { int s = b.endsWith("l") ? 1 : -1; m.rotateZ(d(s * (twitch(t * .6) * 42 + g.fly * (60 + sin(g.t * 16) * 34) + g.walk * 6))); } else if (b.startsWith("schwanz")) m.rotateX(d(sin(t * 1.7) * 4 + g.swing * .15)); else if (b.equals("koerper")) m.rotateX(d(sin(t * 1.4) * 2 + g.swing * .12)); }); g.pop(); });
+        for (String[] w : new String[][]{{"drache", "Mini-Drache"}, {"eule", "Kleine Eule"}, {"katze", "Kätzchen"}, {"phoenix", "Phönixküken"}, {"geist", "Schultergeist"}}) add(w[0], w[1], g -> { double y = w[0].equals("drache") ? 22.6 : w[0].equals("geist") ? 23.4 : 24.1; g.push().move(5.9, y, -.2).scale(w[0].equals("katze") ? .5 : .46); float wk = g.walk; g.walk = 0; get(Cat.PET, w[0]).draw.draw(g); g.walk = wk; g.pop(); });
+
+        // ------------------------------------------------ Rüstung (linker Arm, rechts gespiegelt)
+        cat = Cat.ARMOR;
+        still2("daemon", "Dämonenplatten", "r_daemon"); still2("ritter", "Ritter-Schultern", "r_ritter"); still2("drachen", "Drachenschuppen", "r_drachen"); still2("sode", "Samurai-Schultern", "r_sode");
+        add("kristall", "Kristall-Schultern", g -> { CosModel.draw(g, "r_kristall", CosModel.REST); g.bill(Sp.GLOW, 6.6, 26, 0, 5, 0x5AB0FF, .3 + .06 * sin(g.t * 2)); });
+        add("cyber", "Cyber-Arme", g -> CosModel.draw(g, "r_cyber", CosModel.REST)); add("cyber1", "Cyber-Arm (rechts)", g -> { if (g.part < 0) CosModel.draw(g, "r_cyber", CosModel.REST); });
+        add("faust", "Flammenfäuste", g -> { for (int k = 0; k < 14; k++) { float f = (g.t * (1.2f + r(k, 5) * .5f) + r(k, g.part + 3)) % 1; g.bill(k % 3 == 0 ? Sp.GLOW : Sp.FLAME, 6 + sin(r(k, 2) * 6.28) * 2.7 * (1 - f * .4), 11.4 + f * 6.5, cos(r(k, 2) * 6.28) * 2.7 * (1 - f * .4) - g.walk * f * 2, 2.5 - f * 1.6, sin(g.t * 7 + k) * .2, mix(0xFFD24A, 0xFF3A10, f * 1.2), cl(f * 6) * (1 - f) * .95); } g.bill(Sp.GLOW, 6, 13, 0, 5, 0xFF7A1E, .4); });
+
+        // ------------------------------------------------ Schwanz
+        cat = Cat.TAIL;
+        for (String[] w : new String[][]{{"drache", "Drachenschwanz", "7"}, {"teufel", "Teufelsschwanz", "11"}, {"katze", "Katzenschwanz", "10"}, {"fuchs", "Fuchsschwanz", "8"}, {"skorpion", "Skorpion", "4"}, {"mecha", "Mecha-Schwanz", "7"}}) add(w[0], w[1], g -> tail(g, "q_" + w[0], Integer.parseInt(w[2])));
+
+        // ------------------------------------------------ Schuhe (linkes Bein, rechts gespiegelt)
+        cat = Cat.SHOES;
+        add("flammen", "Flammen-Schuhe", g -> { CosModel.draw(g, "b_flammen", CosModel.REST); for (int k = 0; k < 7; k++) { float f = (g.t * (1 + r(k, 5) * .5f) + r(k, g.part + 3)) % 1; g.bill(Sp.FLAME, 2 + (r(k, 2) - .5) * 4.4, .6 + f * 4.5, -2.4 + (r(k, 3) - .5) * 2 - f * (1.5 + g.walk * 4), 1.9 - f * 1.3, sin(g.t * 7 + k) * .2, mix(0xFFD24A, 0xFF3A10, f * 1.2), cl(f * 6) * (1 - f) * .9); } g.floor(Sp.GLOW, 2, .1, 0, 5, 0, 0xFF6A1E, .35); });
+        add("neon", "Neon-Sneaker", g -> { CosModel.draw(g, "b_neon", CosModel.REST); g.floor(Sp.GLOW, 2, .05, .6, 5.6, 0, 0x2CF0FF, .45); });
+        model("fluegel", "Flügel-Schuhe", "b_fluegel", (g, b, m) -> { if (b.equals("w")) m.rotateX(d(sin(g.t * 3 + g.run * 14 + g.air * 10) * (9 + g.walk * 16 + g.fly * 18))); });
+        still2("pranke", "Drachenpranken", "b_pranke"); model("hase", "Hasen-Pantoffeln", "b_hase", (g, b, m) -> { if (b.startsWith("ohr")) m.rotateX(d(sin(g.t * 11 + b.charAt(3)) * 16 * g.walk + twitch(g.t + b.charAt(3) * 1.7) * 14)); }); still2("cyber", "Cyber-Stiefel", "b_cyber"); still2("gold", "Königsstiefel", "b_gold");
+
+        // ------------------------------------------------ Fußspur (ein Schritt: life = Alter 0..1, +z = Laufrichtung)
+        cat = Cat.TRAIL;
+        add("feuer", "Feuerspur", g -> { float l = g.life, a = 1 - l; g.floor(Sp.GLOW, 0, .1, 0, 4.4, 0, mix(0xFFB03C, 0xC0200E, l), .75 * a); for (int k = 0; k < 4; k++) { float f = (l * 2.4f + r(k + g.step * 5, 1)) % 1; g.bill(Sp.FLAME, (r(k + g.step * 5, 2) - .5) * 4, 1.6 * a + f * 5, (r(k + g.step * 5, 3) - .5) * 4, (2.5 - f * 1.6) * (a * .8 + .2), sin(g.t * 7 + k) * .2, mix(0xFFD24A, 0xFF3A10, f), a * (1 - f)); } });
+        add("blueten", "Blütenspur", g -> { float l = g.life, a = cl(l * 9) * cl(3 - l * 3); g.floor(Sp.LOTUS, 0, .1, 0, 3.4 * Math.min(1, .3 + l * 7), g.step * 47, 0xFF9CC6, .9 * a); for (int k = 0; k < 3; k++) { double w = k * 2.1 + g.step; g.bill(Sp.PETAL, sin(w) * (1 + l * 6), 1 + sin(l * 3.1) * 7 * (.6 + r(k + g.step, 1) * .6), cos(w) * (1 + l * 6), 1, g.t * 2 + k, 0xFFB8D6, a); } });
+        add("blitz", "Blitzspur", g -> { float l = g.life, a = 1 - l; g.floor(Sp.SHOCK, 0, .1, 0, 1.5 + l * 6, g.step * 40, 0x7CB8FF, a * .9).floor(Sp.GLOW, 0, .05, 0, 4, 0, 0x4C8CFF, a * .6); if (l < .09) { g.push().ry(g.step * 71).scale(.42); CosModel.draw(g, g.step % 2 == 0 ? "a_blitz0" : "a_blitz1", CosModel.REST); g.pop(); } for (int k = 0; k < 3; k++) { double w = r(k + g.step * 3, 1) * 6.28; float f = cl(l * 2.4); g.bill(Sp.SPARK, sin(w) * f * 6, .6 + sin(f * 3.14) * 4, cos(w) * f * 6, .8 * (1 - f), w, 0xDCEBFF, 1 - f); } });
+        add("eis", "Eisspur", g -> { float l = g.life, a = cl(3 - l * 3); g.floor(Sp.SNOW, 0, .1, 0, 3.8 * Math.min(1, .2 + l * 8), g.step * 33, 0xBFEAFF, .95 * a).floor(Sp.GLOW, 0, .05, 0, 4.4, 0, 0x5CB8FF, .4 * a); for (int k = 0; k < 2; k++) g.bill(Sp.SNOW, (r(k + g.step * 3, 1) - .5) * 6, 1 + l * 9, (r(k + g.step * 3, 2) - .5) * 6, .8, g.t + k, 0xE4F6FF, a * .8); });
+        add("regenbogen", "Regenbogen", g -> { float a = cl(2.2 - g.life * 2.2) * .85f; int[] c = {0xFF3A4A, 0xFF9A2A, 0xFFE83C, 0x3CE86A, 0x3CA8FF, 0xA05CFF}; double x = g.step % 2 == 0 ? -2.56 : 2.56; for (int i = 0; i < 6; i++) g.push().move(x + (i - 2.5) * 1.15, .12 + .01 * i, -4).scale(.58, 1, 5.6).floor(Sp.SOLID, 0, 0, 0, 1, 0, c[i], a).pop(); g.floor(Sp.GLOW, x, .06, -4, 8, 0, 0xFFFFFF, a * .16); });
+        add("sterne", "Sternenspur", g -> { float l = g.life, a = 1 - l; int c = hsb(g.step * .13, .45, 1); g.floor(Sp.STAR, 0, .1, 0, 2.8, g.step * 50 + g.t * 40, c, a); for (int k = 0; k < 3; k++) { double w = k * 2.1 + g.step; g.bill(k == 0 ? Sp.STAR : Sp.SPARK, sin(w) * 3, 1 + l * (7 + k * 3), cos(w) * 3, 1.1 * a + .2, g.t * 2 + k, c, a); } });
+        add("herzen", "Herzspur", g -> { float l = g.life, a = cl(l * 8) * (1 - l); g.floor(Sp.HEART, 0, .1, 0, 2.6, 180, 0xFF4A7A, a); g.bill(Sp.HEART, sin(g.t * 2 + g.step) * 1.2, 2 + l * 11, 0, 1.3, sin(g.t * 3 + g.step) * .2, mix(0xFF5C8A, 0xFFB0CC, r(g.step, 1)), a); });
+        add("seelen", "Seelenspur", g -> { float l = g.life, a = 1 - l; g.floor(Sp.GLOW, 0, .1, 0, 4.4, 0, 0x16C8C0, .7 * a); for (int k = 0; k < 3; k++) { float f = (l * 1.8f + r(k + g.step * 5, 1)) % 1; g.bill(k == 0 ? Sp.GHOST : Sp.FLAME, (r(k + g.step * 5, 2) - .5) * 3, 1.6 + f * 8, (r(k + g.step * 5, 3) - .5) * 3, k == 0 ? 1.8 : 2.1 - f, sin(g.t * 5 + k) * .15, 0x4CF2E6, a * (1 - f) * .9); } });
+        add("pfoten", "Leucht-Pfoten", g -> { float a = cl(2.5 - g.life * 2.5); int c = hsb(g.step * .04 + .75, .6, 1); g.floor(Sp.DISC, 0, .1, -.6, 1.7, 0, c, a).floor(Sp.GLOW, 0, .05, 0, 4, 0, c, a * .4); for (int k = 0; k < 4; k++) g.floor(Sp.DISC, (k - 1.5) * 1.15, .1, k == 0 || k == 3 ? .9 : 1.8, .68, 0, c, a); });
+
         // ------------------------------------------------ Skin (macht CosSkins)
         cat = Cat.SKIN;
         add("kumpel_hand", "Hand vom Kumpel", g -> {}); add("kumpel_skin", "Skin vom Kumpel", g -> {});
@@ -204,6 +239,8 @@ public final class CosLibrary {
             pair(g, key, (q, b, m) -> { switch (b) { case "a" -> m.rotateY(d(by(g, 5 + s * 4, 33 + s * 6 * k))).rotateZ(d(by(g, -18 + s * 6, 6 + s * 4 * k))); case "b" -> m.rotateY(d(by(g, 0, 4 + l * 4 * k))).rotateZ(d(by(g, -6 + l * 4, l * 3 * k))); default -> m.rotateY(d(by(g, 0, 6 + e * 6 * k))).rotateZ(d(by(g, 24 + e * 4, -14 + e * 5 * k))); } });
             if (extra != null) extra.draw(g); });
     }
+    /** Schwanz: jedes Glied (t0, t1 ...) folgt dem davor, wedelt im Stehen und zieht beim Laufen hinterher; amp = wie weit */
+    private static void tail(Cos g, String model, double amp) { CosModel.draw(g, model, (b, m) -> { int i = Character.digit(b.charAt(1), 16); double w = g.t * 1.7 + g.run * 5 - i * .55; if (i == 0) m.rotateX(d(g.swing * .35 - g.fly * 30)).rotateZ(d(sin(w) * amp * .5 + g.side * .5)); else m.rotateZ(d(sin(w) * amp * (.5 + i * .12) + g.side * .08)).rotateX(d(sin(g.t * 1.1 - i * .5) * amp * .28 + g.walk * sin(g.run * 9 - i * .7) * 2.5)); }); }
     /** Vierbeiner: laufen, umschauen, mit den Ohren zucken, tail = wie weit der Schwanz schwingt */
     private static void four(Cos g, String model, double tail) { CosModel.draw(g, model, (b, m) -> { double w = g.t * 11, k = g.walk * 34; switch (b) { case "bein_vl", "bein_hr" -> m.rotateX(d(sin(w) * k)); case "bein_vr", "bein_hl" -> m.rotateX(d(-sin(w) * k)); case "koerper" -> m.translate(0, Math.abs(sin(w)) * .4f * g.walk, 0); case "kopf" -> m.rotateY(d(look(g.t) * 22 * (1 - g.walk))).rotateX(d(sin(g.t * 1.4) * 2)); case "ohr_l" -> m.rotateZ(d(-twitch(g.t) * 18)); case "ohr_r" -> m.rotateZ(d(twitch(g.t + 2.3f) * 18)); default -> m.rotateY(d(sin(g.t * 2.2 - (b.charAt(b.length() - 1) - '0') * .55) * tail)).rotateX(d(g.walk * -8)); } }); }
     /** Kurzes Zucken alle paar Sekunden (0..1). */

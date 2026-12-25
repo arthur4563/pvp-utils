@@ -52,15 +52,16 @@ public final class CosItems {
     private static final Vector3fc[] BOX = {new Vector3f(0, 0, .3f), new Vector3f(1, 0, .3f), new Vector3f(0, 1, .7f), new Vector3f(1, 1, .7f)};
     private static final SpecialModelRenderer<Data> RENDERER = new SpecialModelRenderer<>() {
         @Override public void render(Data data, ItemDisplayContext ctx, MatrixStack ms, OrderedRenderCommandQueue queue, int light, int overlay, boolean glint, int i) {
-            Def d = data.def; Cos g = Cosmetics.canvas(data.look, d.cat()); float s = data.look.size(d.cat()) / 100f / 16f;
+            Def d = data.def; float s = data.look.size(d.cat()) / 100f / 16f;
             ms.push();
             if (d.cat() == Cat.WEAPON) { ms.translate(3.6f / 16, 3.6f / 16, .5f); ms.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(-45)); if (ctx.isFirstPerson()) s *= .88f; ms.scale(s, s, s); }
             else if (ctx.isFirstPerson()) { s *= .5f; ms.translate(ctx.isLeftHand() ? .56f : .44f, .64f - 8 * s, .5f); ms.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(ctx.isLeftHand() ? 24 : -24)); ms.multiply(RotationAxis.POSITIVE_X.rotationDegrees(6)); ms.scale(s, s, s); }
             else if (ctx == ItemDisplayContext.GUI) { ms.translate(.5f, .02f, .5f); ms.scale(1 / 17f, 1 / 17f, 1 / 17f); }
             else { ms.translate(.5f, .5f - 8 * s, .5f); ms.scale(s, s, s); }
             if (ctx != ItemDisplayContext.GUI) CosRender.place(ms, d.cat(), data.look, data.look.size(d.cat()) / 100f);
-            CosRender.face(g, ms, ctx == ItemDisplayContext.GUI || ctx.isFirstPerson());
-            if (d.cat() == Cat.WEAPON) CosLibrary.hold(d, g); else d.draw().draw(g); CosRender.submit(g.out, ms, queue, light);
+            CosRender.submit(CosRender.bake(data.look, 20 + ctx.ordinal() * 2 + (d.cat() == Cat.TOTEM ? 1 : 0), d, data.look.self ? 8_300_000L : 30_000_000L, () -> {
+                Cos g = Cosmetics.canvas(data.look, d.cat()); CosRender.face(g, ms, ctx == ItemDisplayContext.GUI || ctx.isFirstPerson());
+                if (d.cat() == Cat.WEAPON) CosLibrary.hold(d, g); else d.draw().draw(g); return g; }), ms, queue, light);
             ms.pop();
         }
         @Override public void collectVertices(Consumer<Vector3fc> c) { for (Vector3fc v : BOX) c.accept(v); }

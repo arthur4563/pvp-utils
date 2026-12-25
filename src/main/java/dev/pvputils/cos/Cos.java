@@ -143,6 +143,10 @@ public final class Cos {
     public boolean far;
     /** Kleine Karte im Menü: man sieht nur die Rückseite, Feinheiten fallen nicht auf */
     public boolean card;
+    /** Paarige Teile: 1 = linke Körperseite, -1 = rechte (wird gespiegelt gezeichnet) */
+    public int part = 1;
+    /** Fußspur: Alter 0..1 und Nummer vom Schritt (gerade = links) */
+    public float life; public int step;
     /** Gewähltes Land für Flaggen (Nummer in CosFlags) */
     public int land;
     private void patch(Identifier id, Vector3f o, Vector3f u, Vector3f v, Vector3f w, float u0, float v0, float u1, float v1, Vector3f side, int c) {

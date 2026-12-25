@@ -61,7 +61,7 @@ final class CosTest {
                 int[] q = g[0].testBar("FRIEND", "Kollege_1"); click.accept(new int[]{q[0] + q[2] / 2 - 5, q[1]}); ck.accept("Kumpel löschen", ModConfig.get().cosFriends.isEmpty());
                 for (int i = 0; i < 200; i++) { Cosmetics.random(); for (Cat k : Cat.values()) if (Cosmetics.pick(k) != null && Cosmetics.def(k) == null) ck.accept("Zufall " + k, false); } ck.accept("Zufall 200x", true);
                 java.util.Set<String> keys = new java.util.HashSet<>(); for (Cat k : Cat.values()) for (var d : CosLibrary.of(k)) if (!keys.add(k + d.key())) ck.accept("Doppelt " + d.key(), false);
-                for (Cat k : Cat.values()) for (var d : CosLibrary.of(k)) { var cv = Cosmetics.canvas(k); d.draw().draw(cv); if (k != Cat.SKIN && cv.out.isEmpty()) ck.accept("Leer " + k + " " + d.key(), false); }
+                for (Cat k : Cat.values()) for (var d : CosLibrary.of(k)) { var cv = Cosmetics.canvas(k); cv.part = -1; cv.life = .3f; d.draw().draw(cv); if (k != Cat.SKIN && cv.out.isEmpty()) ck.accept("Leer " + k + " " + d.key(), false); }
                 // Nur eigene Items werden getauscht, nie die von anderen Spielern
                 ModConfig.get().cosPick.clear(); Cosmetics.pick(Cat.WEAPON, "katana"); Cosmetics.pick(Cat.TOTEM, "herz");
                 var other = new net.minecraft.client.network.OtherClientPlayerEntity(mc.world, new com.mojang.authlib.GameProfile(new java.util.UUID(5, 1), "Anderer"));
@@ -125,6 +125,30 @@ final class CosTest {
             for (String k : w) l.add(new Shot("hdf_" + k, 9, () -> { if (!(mc.currentScreen instanceof CosmeticsScreen)) mc.setScreen(new CosmeticsScreen(null)); ((CosmeticsScreen) mc.currentScreen).testCat(Cat.BACK); ((CosmeticsScreen) mc.currentScreen).testYaw(170); dev.pvputils.cos.CosRender.flyView = true; Cosmetics.pick(Cat.BACK, k); }));
             l.add(new Shot(null, 2, () -> { dev.pvputils.cos.CosRender.flyView = false; long t0 = System.nanoTime(); int q = 0; for (int i = 0; i < 200; i++) { var cv = Cosmetics.canvas(Cat.BACK); CosLibrary.get(Cat.BACK, i % 2 == 0 ? "erzengel" : "drachenlord").draw().draw(cv); q += cv.out.size(); } System.out.println("[AUTOTEST] Rechenzeit HD-Flügel: " + (System.nanoTime() - t0) / 200000 + " µs, " + q / 200 + " Flächen"); var far = Cosmetics.canvas(Cat.BACK); far.far = true; CosLibrary.get(Cat.BACK, "erzengel").draw().draw(far); System.out.println("[AUTOTEST] Weit weg: " + far.out.size() + " Flächen"); }));
         }
+        if (only.contains("mehr") || only.contains("spur")) {
+            Cat[] kc = {Cat.SHOULDER, Cat.ARMOR, Cat.TAIL, Cat.SHOES, Cat.TRAIL, Cat.CAPE};
+            String[][] n = {{"papagei", "daemon", "drache", "flammen", "feuer", null}, {"rabe", "ritter", "teufel", "neon", "blueten", null}, {"drache", "drachen", "katze", "pranke", "blitz", null}, {"geist", "kristall", "fuchs", "fluegel", "eis", null}, {"eule", "sode", "skorpion", "hase", "regenbogen", null}, {"katze", "cyber", "mecha", "cyber", "sterne", null}, {"phoenix", "faust", null, "gold", "herzen", null}, {null, "cyber1", null, null, "pfoten", "sterne"}, {null, null, null, null, "seelen", "lava"}, {null, null, null, null, null, "matrix"}, {null, null, null, null, null, "schnee"}, {null, null, null, null, null, "tiefsee"}};
+            l.add(new Shot(null, 4, () -> { mc.setScreen(null); mc.options.hudHidden = true; ModConfig.get().cosPick.clear(); }));
+            for (int i = 0; i < n.length; i++) { String[] q = n[i]; int no = i;
+                l.add(new Shot(null, i < 9 ? 34 : 8, () -> { mc.options.setPerspective(Perspective.THIRD_PERSON_BACK); mc.player.setPitch(16); for (int k = 0; k < 6; k++) Cosmetics.pick(kc[k], q[k]); mc.options.forwardKey.setPressed(no < 9); }));
+                l.add(new Shot("mehr_" + (i < 10 ? "0" : "") + i + "_a", 2, () -> {})); if (i < 8) l.add(new Shot("mehr_0" + i + "_b", 8, () -> { mc.options.forwardKey.setPressed(false); mc.options.setPerspective(Perspective.THIRD_PERSON_FRONT); mc.player.setPitch(-2); })); }
+            for (String k : new String[]{"feuer", "blueten", "blitz", "eis", "regenbogen", "sterne", "herzen", "seelen", "pfoten"}) {
+                l.add(new Shot(null, 24, () -> { Cosmetics.pick(Cat.CAPE, null); Cosmetics.pick(Cat.TRAIL, k); Cosmetics.pick(Cat.ARMOR, null); mc.options.setPerspective(Perspective.THIRD_PERSON_BACK); mc.player.setPitch(38); mc.options.forwardKey.setPressed(true); }));
+                l.add(new Shot("spur_" + k, 13, () -> mc.player.setYaw(mc.player.getYaw() + 100)));
+            }
+            for (Cat k : new Cat[]{Cat.SHOULDER, Cat.ARMOR, Cat.TAIL, Cat.SHOES, Cat.TRAIL, Cat.CAPE}) l.add(new Shot("mehr_m_" + k.name().toLowerCase(), 10, () -> { mc.options.forwardKey.setPressed(false); if (!(mc.currentScreen instanceof CosmeticsScreen)) mc.setScreen(new CosmeticsScreen(null)); for (int j = 0; j < 5; j++) Cosmetics.pick(kc[j], n[0][j]); Cosmetics.pick(Cat.CAPE, null); ((CosmeticsScreen) mc.currentScreen).testCat(k); }));
+            l.add(new Shot("mehr_m_klein", 10, () -> { mc.options.getGuiScale().setValue(4); mc.onResolutionChanged(); var c0 = new CosmeticsScreen(null); mc.setScreen(c0); c0.testCat(Cat.SHOES); c0.mouseScrolled(30, 100, 0, -10); }));
+            l.add(new Shot(null, 3, () -> { mc.options.getGuiScale().setValue(2); mc.onResolutionChanged(); mc.setScreen(null); }));
+        }
+        if (only.contains("perf")) l.add(new Shot(null, 4, () -> {
+            java.util.Map<String, String> pk = new java.util.HashMap<>(java.util.Map.of("head", "zylinder", "face", "oni", "back", "erzengel", "aura", "runen", "pet", "drache", "shoulder", "papagei", "armor", "ritter", "tail", "drache", "shoes", "flammen", "weapon", "blut")); List<dev.pvputils.cos.Look> ls = new ArrayList<>();
+            for (int i = 0; i < 10; i++) ls.add(new dev.pvputils.cos.Look(pk, java.util.Map.of(), java.util.Map.of(), java.util.Map.of(), java.util.Map.of(), java.util.Map.of(), java.util.Map.of(), 0, 1));
+            for (int round = 0; round < 2; round++) for (boolean on : new boolean[]{false, true}) {
+                dev.pvputils.cos.CosRender.reuse = on; long work = 0, worst = 0, next = System.nanoTime(); int fr = 480; for (int f = 0; f < fr; f++) { while (System.nanoTime() < next) Thread.onSpinWait(); next += 4_166_667L; long t = System.nanoTime(); for (int i = 0; i < 10; i++) dev.pvputils.cos.CosRender.testFrame(ls.get(i), i < 3 ? 36 : i < 7 ? 260 : 900); t = System.nanoTime() - t; work += t; worst = Math.max(worst, t); }
+                if (round == 1) System.out.println("[AUTOTEST] 240 FPS, 10 Spieler, " + (on ? "neu" : "alt") + ": " + work / fr / 1000 + " µs pro Bild, Spitze " + worst / 1000 + " µs");
+            }
+            dev.pvputils.cos.CosRender.reuse = true;
+        }));
         if (only.contains("pro")) {
             String[][] n = {{"kasa", "mempo", "daisho", null, null, "lung"}, {"kapuze", "augen", "schwebe", null, "drachen", "katze"}, {"schattenkrone", "led", "greifer", null, "hoelle", "wolf"}, {"schwerthalo", null, "ring", null, "ki", null}, {"katzen", null, "weiss", null, null, "katze"}, {"flammen", "hannya", "ender", null, null, null},
                     {null, null, "schweife", null, null, "fuchs"}, {null, null, "titan", null, null, null}, {null, null, "odachi", null, null, null}, {null, null, "trio", null, null, null}, {null, null, "schwarz", null, null, null}, {null, null, "gold", null, null, null}, {null, null, "fledermaus", null, null, null}, {null, null, null, "drachen", null, null}, {null, null, null, "oni", null, null}, {null, null, null, "klingen", null, null}, {null, null, null, "torii", null, null}, {null, null, null, "schaedel", null, null}};

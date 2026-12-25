@@ -56,7 +56,7 @@ public class CosmeticsScreen extends Screen {
     }
     /** Wird gerade platziert? Nur, wenn in der Kategorie etwas ausgesucht ist. */
     private static boolean lands() { return landing && CosLibrary.of(cat).stream().anyMatch(CosLibrary::land); }
-    private static boolean place() { return !lands() && placing && cat != Cat.SKIN && Cosmetics.pick(cat) != null; }
+    private static boolean place() { return !lands() && placing && cat != Cat.SKIN && cat != Cat.TRAIL && Cosmetics.pick(cat) != null; }
 
     // ------------------------------------------------------------ Leiste mit Einstellungen
 
@@ -74,7 +74,7 @@ public class CosmeticsScreen extends Screen {
         if (!place() && CosLibrary.of(cat).stream().anyMatch(CosLibrary::land)) put(Ctl.LAND, tw(landText()) + 36, null);
         if (lands()) { put(Ctl.SEARCH, 116, null); gridY = fy + 22; return; }
         if (cat != Cat.SKIN) put(Ctl.SIZE, 118, null);
-        if (cat != Cat.SKIN && Cosmetics.pick(cat) != null) put(Ctl.PLACE, tw(placeText()) + 14, null);
+        if (cat != Cat.SKIN && cat != Cat.TRAIL && Cosmetics.pick(cat) != null) put(Ctl.PLACE, tw(placeText()) + 14, null);
         if (place()) { put(Ctl.RESET, tw("Zurücksetzen") + 14, null); if (!Cosmetics.placed(cat)) bar.removeLast(); /* Platz bleibt frei, sonst rutschen die Regler unter der Maus weg */ gridY = fy + 22; return; }
         if (cat != Cat.SKIN) put(Ctl.MODE, tw("Farbe: Regenbogen") + 14, null);
         if (cat != Cat.SKIN && Cosmetics.mode(cat) == 1) put(Ctl.HUE, 92, null);
@@ -124,7 +124,9 @@ public class CosmeticsScreen extends Screen {
     private int doneX() { return wx + ww - 10 - tw("Fertig") - 16; }
     private int offX() { return doneX() - 6 - tw("Ausziehen") - 16; }
     private int rndX() { return offX() - 6 - tw("Zufall") - 16; }
-    private int navH() { return Math.min(26, (wh - HEAD - FOOT - 4) / Cat.values().length); }
+    private double navScroll; private int navSpace() { return wh - HEAD - FOOT - 4; }
+    private int navH() { return Math.max(17, Math.min(26, navSpace() / Cat.values().length)); }
+    private int navY(Cat k) { navScroll = Math.max(0, Math.min(Math.max(0, navH() * Cat.values().length - navSpace()), navScroll)); return wy + HEAD + 2 + k.ordinal() * navH() - (int) navScroll; }
 
     private void draw(DrawContext ctx, int mx, int my) {
         Ui.shadow(ctx, wx, wy, ww, wh, 12, 10, 0x60);
@@ -136,12 +138,16 @@ public class CosmeticsScreen extends Screen {
         Ui.button(ctx, textRenderer, doneX(), wy + 8, wx + ww - 10 - doneX(), 17, "Fertig", Ui.in(mx, my, doneX(), wy + 8, wx + ww - 10 - doneX(), 17), true);
         // Kategorien
         int nh = navH();
+        ctx.enableScissor(wx, wy + HEAD, wx + navW + 6, wy + HEAD + 2 + navSpace());
         for (Cat k : Cat.values()) {
-            int y = wy + HEAD + 2 + k.ordinal() * nh; boolean sel = k == cat, hov = Ui.in(mx, my, wx + 6, y, navW - 4, nh - 2);
+            int y = navY(k); boolean sel = k == cat, hov = Ui.in(mx, my, wx + 6, y, navW - 4, nh - 2);
             if (sel) Ui.roundHi(ctx, wx + 6, y, navW - 4, nh - 2, 7, Ui.accent()); else if (hov) Ui.roundHi(ctx, wx + 6, y, navW - 4, nh - 2, 7, Ui.light ? 0x12000000 : 0x18FFFFFF);
             ctx.drawText(textRenderer, Setting.fit(k.name, navW - 24), wx + 14, y + (nh - 2 - 8) / 2 + 1, sel ? Ui.textOn(Ui.accent()) : Ui.TEXT, false);
             if (Cosmetics.pick(k) != null) Ui.roundHi(ctx, wx + navW - 9, y + (nh - 2) / 2f - 2.5f, 5, 5, 2.5f, sel ? 0xFFFFFFFF : 0xFF22C55E);
         }
+        ctx.disableScissor();
+        // Hinweis, dass es weitergeht
+        if (nh * Cat.values().length > navSpace()) { float all = nh * Cat.values().length, sp = navSpace(); Ui.roundHi(ctx, wx + 2, wy + HEAD + 2 + (float) navScroll / all * sp, 2, sp * sp / all, 1, Ui.withAlpha(Ui.accent(), 0x90)); }
         for (Item it : bar) control(ctx, it, mx, my);
         if (lands()) countries(ctx, mx, my); else if (place()) sliders(ctx, mx, my); else grid(ctx, mx, my);
         preview(ctx);
@@ -303,7 +309,7 @@ public class CosmeticsScreen extends Screen {
         if (prevW == 0) return;
         int x = wx + ww - prevW - 8, y = wy + HEAD + 2, w = prevW, h = wh - HEAD - FOOT - 4;
         stage(ctx, x, y, w, h, Ui.fieldBorder());
-        long now = System.currentTimeMillis(); boolean back = cat == Cat.BACK || cat == Cat.CAPE;
+        long now = System.currentTimeMillis(); boolean back = cat == Cat.BACK || cat == Cat.CAPE || cat == Cat.TAIL || cat == Cat.TRAIL;
         // nach dem Loslassen langsam zu der Seite drehen, auf der man die Kategorie gut sieht
         if (place()) { if (touched == 0) yaw = back ? 152 : -28; }
         else if (!turning && now - touched > 2500) { float want = (back ? 152 : -28) + 10 * (float) Math.sin(now / 2100.), d = ((want - yaw) % 360 + 540) % 360 - 180; yaw += d * .06f; }
@@ -334,7 +340,7 @@ public class CosmeticsScreen extends Screen {
             ModConfig.save(); return;
         }
         int nh = navH();
-        for (Cat k : Cat.values()) if (Ui.in(mx, my, wx + 6, wy + HEAD + 2 + k.ordinal() * nh, navW - 4, nh - 2)) { if (cat != k) { placing = landing = false; search = ""; } cat = k; scroll = 0; layout(); return; }
+        for (Cat k : Cat.values()) if (my < wy + HEAD + 2 + navSpace() && Ui.in(mx, my, wx + 6, navY(k), navW - 4, nh - 2)) { if (cat != k) { placing = landing = false; search = ""; } cat = k; scroll = 0; layout(); return; }
         for (Item it : bar) if (Ui.in(mx, my, it.x, it.y, it.w, 18)) { use(it, mx); return; }
         if (prevW > 0 && mx > wx + ww - prevW - 8) {
             if (place() && my < wy + HEAD + 26) { yaw = (float) Math.floor((yaw + 1) / 90) * 90 + 90; touched = System.currentTimeMillis(); return; }
@@ -396,7 +402,7 @@ public class CosmeticsScreen extends Screen {
 
     @Override public boolean mouseDragged(Click click, double dx, double dy) { if (turning) { yaw += (float) dx * 1.1f; touched = System.currentTimeMillis(); } if (moving) drag(dx, dy); slide(click.x()); return true; }
     @Override public boolean mouseReleased(Click click) { if (sliding || hueing || moving || slider >= 0) ModConfig.save(); turning = sliding = hueing = moving = false; slider = -1; return true; }
-    @Override public boolean mouseScrolled(double mx, double my, double h, double v) { scroll -= v * 32; return true; }
+    @Override public boolean mouseScrolled(double mx, double my, double h, double v) { if (mx < wx + navW + 4) navScroll -= v * 20; else scroll -= v * 32; return true; }
 
     @Override
     public boolean keyPressed(KeyInput in) {

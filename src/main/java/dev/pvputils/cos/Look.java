@@ -35,6 +35,9 @@ public final class Look {
         self = false; this.pick = pick; this.size = size; this.mode = mode; this.color = color; this.friend = friend; this.place = place; this.land = land; this.weaponFor = weaponFor; this.elytra = elytra;
     }
 
+    /** Fertig berechnete Teile, siehe CosRender.bake */
+    final CosRender.Baked[] baked = new CosRender.Baked[64];
+
     static String id(Cat k) { return k.name().toLowerCase(Locale.ROOT); }
     public String pick(Cat k) { return pick.get(id(k)); }
     public Def def(Cat k) { return CosLibrary.get(k, pick(k)); }

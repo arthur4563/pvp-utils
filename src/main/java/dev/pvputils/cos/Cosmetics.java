@@ -41,7 +41,7 @@ public final class Cosmetics {
     /** Höchstens 1 Block (64 Viertel-Pixel) und eine halbe Drehung */
     public static final int MOVE = 64, TURN = 180;
     /** Punkt, um den gedreht wird: {Höhe, nach vorne} */
-    private static double[] pivot(Cat k) { return switch (k) { case HEAD -> new double[]{31, 0}; case FACE -> new double[]{28, 2}; case BACK -> new double[]{19, -2}; case CAPE -> new double[]{24, -2}; case PET -> new double[]{4, 0}; case TOTEM -> new double[]{8, 0}; default -> new double[]{0, 0}; }; }
+    private static double[] pivot(Cat k) { return switch (k) { case HEAD -> new double[]{31, 0}; case FACE -> new double[]{28, 2}; case BACK -> new double[]{19, -2}; case CAPE -> new double[]{24, -2}; case PET -> new double[]{4, 0}; case TOTEM -> new double[]{8, 0}; case SHOULDER -> new double[]{24, 0, 5.9}; case ARMOR -> new double[]{22, 0, 6}; case TAIL -> new double[]{12.6, -2}; case SHOES -> new double[]{1, 0, 2}; default -> new double[]{0, 0}; }; }
     /** Der Begleiter darf weiter weg: 3 Blöcke. */
     public static int reach(Cat k) { return k == Cat.PET ? 3 : 1; }
     public static int place(Cat k, int i) { int[] p = me().place(k); return p == null ? 0 : p[i]; }
@@ -55,8 +55,8 @@ public final class Cosmetics {
     /** Lage als Matrix (Skin-Pixel, y nach oben, z nach vorne) oder null. size = Größe, die danach noch kommt und das Verschieben nicht ändern soll. */
     static org.joml.Matrix4f matrix(Cat k, int[] p, float size) {
         if (p == null) return null;
-        double[] o = pivot(k); float q = .25f / size;
-        return new org.joml.Matrix4f().translate(-p[0] * q, p[1] * q + (float) o[0], p[2] * q + (float) o[1]).rotateY((float) Math.toRadians(p[3])).rotateX((float) Math.toRadians(p[4])).rotateZ((float) Math.toRadians(p[5])).translate(0, (float) -o[0], (float) -o[1]);
+        double[] o = pivot(k); float q = .25f / size, x = o.length > 2 ? (float) o[2] : 0;
+        return new org.joml.Matrix4f().translate(x - p[0] * q, p[1] * q + (float) o[0], p[2] * q + (float) o[1]).rotateY((float) Math.toRadians(p[3])).rotateX((float) Math.toRadians(p[4])).rotateZ((float) Math.toRadians(p[5])).translate(-x, (float) -o[0], (float) -o[1]);
     }
     /** Für die Konfig: kaputte Einträge raus, Werte in den erlaubten Bereich. */
     public static void cleanPlace(Map<String, int[]> m) {
@@ -98,7 +98,7 @@ public final class Cosmetics {
     /** Zufälliges Outfit: Hut oder Maske, Rücken oder Umhang, manchmal Aura und Begleiter. */
     public static void random() {
         Random r = new Random(); boolean wings = r.nextInt(3) > 0;
-        pick(Cat.HEAD, r, r.nextInt(5) > 0); pick(Cat.FACE, r, r.nextInt(3) == 0); pick(Cat.BACK, r, wings); pick(Cat.CAPE, r, !wings); pick(Cat.AURA, r, r.nextInt(3) == 0); pick(Cat.PET, r, r.nextInt(2) == 0);
+        pick(Cat.HEAD, r, r.nextInt(5) > 0); pick(Cat.FACE, r, r.nextInt(3) == 0); pick(Cat.BACK, r, wings); pick(Cat.CAPE, r, !wings); pick(Cat.AURA, r, r.nextInt(3) == 0); pick(Cat.PET, r, r.nextInt(2) == 0); pick(Cat.SHOULDER, r, r.nextInt(4) == 0); pick(Cat.ARMOR, r, r.nextInt(3) == 0); pick(Cat.TAIL, r, r.nextInt(4) == 0); pick(Cat.SHOES, r, r.nextInt(2) == 0); pick(Cat.TRAIL, r, r.nextInt(3) == 0);
     }
     private static void pick(Cat k, Random r, boolean on) { List<Def> l = CosLibrary.of(k); pick(k, on ? l.get(r.nextInt(l.size())).key() : null); }
 
