@@ -352,3 +352,134 @@ ed('egap/EgapColor.java',('List<BakedQuad> q = l.prepareQuadList(); if (q.isEmpt
  ('q.addAll(out); l.setRenderType(RenderTypes.itemEntityTranslucentCull(m.tex));','l.setQuads(new net.minecraft.client.resources.model.geometry.ItemQuads(out, out, List.of()));'),('            q.clear(); ','            '),('EgapColor::onOwn)','x -> onOwn(x, m.tex))'),('onOwn(BakedQuad b) {','onOwn(BakedQuad b, Identifier tex) {'),('TextureAtlasSprite s = b.sprite();','var i = b.materialInfo(); TextureAtlasSprite s = i.sprite();'),
  ('-1, b.direction(), s, b.shade(), b.lightEmission());','b.direction(), new BakedQuad.MaterialInfo(s, i.layer(), RenderTypes.itemCutout(tex), RenderTypes.itemCutoutGlint(tex), RenderTypes.itemCutoutGlintSpecial(tex), -1, i.shadeDirectionOverride(), i.lightEmission()));'))
 ed('text/AutoText.java',('getOrCreate(code)','getOrCreate(Keys.neu(code))'),('getOrCreate(button)','getOrCreate(button == 0 ? 1 : button == 1 ? 3 : button == 2 ? 2 : button + 1)'),('import dev.pvputils.config.ModConfig;','import dev.pvputils.config.ModConfig;\nimport dev.pvputils.util.Keys;'))
+# ---- 4.0.0: Gameplay, Himmel, Hitboxen
+for p in ['play/DuraGuard.java','play/Hitbox.java']:
+    s=rd(B+p); s=re.sub(r'mc\.player\.displayClientMessage\((.*), true\);',r'mc.player.sendOverlayMessage(\1);',s); s=s.replace('forUI(SoundEvents.NOTE_BLOCK_BASS.value(),','forUI(SoundEvents.NOTE_BLOCK_BASS,'); wr(B+p,s)
+ed('play/SkyImages.java',('Minecraft.getInstance().getTextureManager().register(i.id, new DynamicTexture(() -> "pvputils sky", n));','dev.pvputils.util.Tex.put(i.id, n);'))
+ed('play/Sky.java',('cam.getFluidInCamera()','cam.getFogType()'),('mc.level.getDayTime()','mc.level.getOverworldClockTime()'))
+s=rd(B+'play/Play.java')
+s=s.replace('| shade(c.playCloudColor, (Integer) v);','X').replace('return Math.round(c.playCloudAlpha * 2.55f) << 24 X','{ org.joml.Vector4fc r = (org.joml.Vector4fc) v; float m = Math.max(r.x(), Math.max(r.y(), r.z())); int o = c.playCloudColor; return new org.joml.Vector4f((o >> 16 & 255) / 255f * m, (o >> 8 & 255) / 255f * m, (o & 255) / 255f * m, c.playCloudAlpha / 100f); }').replace('return 0xFF000000 | Sky.fog;','return new org.joml.Vector3f((Sky.fog >> 16 & 255) / 255f, (Sky.fog >> 8 & 255) / 255f, (Sky.fog & 255) / 255f);')
+wr(B+'play/Play.java',s)
+ed('screen/PlayPages.java',('mc.gameRenderer.displayItemActivation(','mc.player.displayItemActivation('))
+ed('screen/MainMenuScreen.java',('confirmLinkNow(this, DISCORD, true)','confirmLinkNow(this, java.net.URI.create(DISCORD), true)'))
+wr(B+'util/Pick.java','''package dev.pvputils.util;
+
+import java.nio.file.Path;
+import java.util.List;
+import java.util.function.Consumer;
+
+/** Diese Minecraft-Version bringt kein Datei-Fenster mit: Der Ordner geht auf, Bilder darin erscheinen von selbst. */
+public final class Pick {
+    private Pick() {}
+    public static void image(String title, Path folder, Consumer<List<Path>> done) { folder(folder); }
+    public static void folder(Path p) { try { java.nio.file.Files.createDirectories(p); com.mojang.blaze3d.Blaze3D.openPath(p); } catch (Throwable ignored) {} }
+}
+''')
+s=rd(B+'play/ColorFilter.java')
+s=s.replace('import net.minecraft.client.renderer.CachedOrthoProjectionMatrixBuffer;','import net.minecraft.client.renderer.Projection;\nimport net.minecraft.client.renderer.ProjectionMatrixBuffer;').replace('private static CachedOrthoProjectionMatrixBuffer proj;','private static Projection proj; private static ProjectionMatrixBuffer buf;')
+s=re.sub(r'if \(proj == null\) proj = new CachedOrtho[^\n]*','if (proj == null) { proj = new Projection(); proj.setupOrtho(.1f, 1000, 1, 1, false); buf = new ProjectionMatrixBuffer("pvputils colors"); }',s).replace('"colors"), proj);','"colors"), proj, buf);').replace('mc.getMainRenderTarget()','mc.gameRenderer.mainRenderTarget()').replace('core/screenquad','core/screentriangle'); wr(B+'play/ColorFilter.java',s)
+wr(B+'play/SkyLayers.java','''package dev.pvputils.play;
+
+import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.renderpearl.api.pipeline.BlendFunction;
+import com.mojang.renderpearl.api.pipeline.ColorTargetState;
+import com.mojang.renderpearl.api.pipeline.CompareOp;
+import com.mojang.renderpearl.api.pipeline.DepthStencilState;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
+import com.mojang.renderpearl.api.textures.AddressMode;
+import com.mojang.renderpearl.api.textures.FilterMode;
+import net.minecraft.client.renderer.BindGroupLayouts;
+import net.minecraft.client.renderer.rendertype.RenderSetup;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.resources.Identifier;
+
+import java.util.HashMap;
+import java.util.Map;
+
+/** Zeichenarten für den Himmel: ohne Nebel, hinter allem anderen. */
+final class SkyLayers {
+    private SkyLayers() {}
+    private static final Map<String, RenderType> MADE = new HashMap<>();
+    private static RenderPipeline make(String n, boolean image, ColorTargetState blend) {
+        var b = RenderPipeline.builder().withLocation(Identifier.fromNamespaceAndPath("pvputils", "pipeline/" + n)).withBindGroupLayout(BindGroupLayouts.GLOBALS).withBindGroupLayout(BindGroupLayouts.PROJECTION).withBindGroupLayout(BindGroupLayouts.DYNAMIC_TRANSFORMS);
+        if (image) b.withBindGroupLayout(BindGroupLayouts.SAMPLER0); String s = image ? "core/position_tex_color" : "core/position_color";
+        return b.withVertexShader(s).withFragmentShader(s).withVertexBinding(0, image ? DefaultVertexFormat.POSITION_TEX_COLOR : DefaultVertexFormat.POSITION_COLOR).withPrimitiveTopology(PrimitiveTopology.QUADS).withCull(false)
+                .withColorTargetState(blend).withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, false)).build();
+    }
+    static RenderType color() { return MADE.computeIfAbsent("color", k -> RenderType.create("pvputils_sky", RenderSetup.nonOitBuilder(make("sky", false, new ColorTargetState(BlendFunction.TRANSLUCENT))).createRenderSetup())); }
+    static RenderType glow() { return MADE.computeIfAbsent("glow", k -> RenderType.create("pvputils_sky_glow", RenderSetup.nonOitBuilder(make("sky_glow", false, new ColorTargetState(BlendFunction.LIGHTNING))).createRenderSetup())); }
+    private static RenderPipeline tex, texGlow;
+    static RenderType image(Identifier id, boolean light) {
+        return MADE.computeIfAbsent(id + "/" + light, k -> {
+            if (tex == null) { tex = make("sky_tex", true, new ColorTargetState(BlendFunction.TRANSLUCENT)); texGlow = make("sky_tex_glow", true, new ColorTargetState(BlendFunction.LIGHTNING)); }
+            return RenderType.create("pvputils_sky_image", RenderSetup.nonOitBuilder(light ? texGlow : tex).withTexture("Sampler0", id, () -> RenderSystem.getSamplerCache().getSampler(AddressMode.REPEAT, AddressMode.CLAMP_TO_EDGE, FilterMode.LINEAR, FilterMode.LINEAR, false)).createRenderSetup());
+        });
+    }
+    static void forget(Identifier id) { MADE.remove(id + "/true"); MADE.remove(id + "/false"); }
+}
+''')
+# Himmel zuerst, dann der Rest; Linien brauchen ihre Dicke
+s=rd(B+'PvpUtilsClient.java'); s=s.replace('of(dev.pvputils.fx.NeonRings::render,','of(dev.pvputils.play.Sky::render, dev.pvputils.play.Hitbox::render, dev.pvputils.fx.NeonRings::render,'); wr(B+'PvpUtilsClient.java',s)
+s=rd(U+'WorldDraw.java'); s=s.replace('int[] c = new int[3 * 256]; int n;','int[] c = new int[3 * 256]; int n; float w = -1;').replace('c[b + 2], f[a + 5], f[a + 6], f[a + 7]); }','c[b + 2], f[a + 5], f[a + 6], f[a + 7]); if (w > 0) vc.setLineWidth(w); } }').replace('for (int i = 0, a = 0, b = 0; i < n; i++, a += 8, b += 3) vc.','for (int i = 0, a = 0, b = 0; i < n; i++, a += 8, b += 3) { vc.').replace('setLineWidth(float w) { return this; }','setLineWidth(float w) { this.w = w; return this; }'); wr(U+'WorldDraw.java',s)
+def mix(n,target,imps,body,doc=''):
+    wr(X+n+'.java','package dev.pvputils.mixin;\n\nimport dev.pvputils.play.Play;\n'+''.join('import '+i+';\n' for i in sorted(set(imps+['org.spongepowered.asm.mixin.Mixin'])))+'\n@Mixin('+target+')\npublic abstract class '+n+' {\n'+body+'}\n')
+IJ='org.spongepowered.asm.mixin.injection.'; WR='com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod'; OPR='com.llamalad7.mixinextras.injector.wrapoperation.Operation'; CBI=IJ+'callback.CallbackInfo'; CBR=IJ+'callback.CallbackInfoReturnable'
+mix('PlayLightMixin','LightmapRenderStateExtractor.class',['net.minecraft.client.renderer.LightmapRenderStateExtractor','net.minecraft.client.renderer.state.LightmapRenderState',IJ+'At',IJ+'Inject',CBI],'''    @Inject(method = "extract", at = @At("RETURN"), require = 0)
+    private void pvputils$bright(LightmapRenderState s, float d, CallbackInfo ci) { s.brightness = (float) Play.gamma(s.brightness); }
+''')
+mix('PlayWeatherMixin','ClientLevel.class',['net.minecraft.client.multiplayer.ClientLevel','net.minecraft.world.level.biome.Biome',IJ+'At',IJ+'Inject',CBR,WR,OPR],'''    @Inject(method = "getPrecipitationAt", at = @At("RETURN"), cancellable = true, require = 0)
+    private void pvputils$kind(CallbackInfoReturnable<Biome.Precipitation> cir) { int k = Play.ticking ? 0 : Play.precipitation(); if (k > 0) cir.setReturnValue(k == 2 ? Biome.Precipitation.SNOW : Biome.Precipitation.RAIN); }
+    @WrapMethod(method = "tickWeatherEffects", require = 0)
+    private void pvputils$drops(Operation<Void> original) { boolean t = Play.ticking; Play.ticking = false; try { original.call(); } finally { Play.ticking = t; } }
+''')
+mix('PlayWorldMixin','Level.class',['net.minecraft.client.multiplayer.ClientLevel','net.minecraft.world.level.Level',IJ+'At',IJ+'Inject',CBR],'''    @Inject(method = "getRainLevel", at = @At("RETURN"), cancellable = true, require = 0)
+    private void pvputils$rain(float d, CallbackInfoReturnable<Float> cir) { if ((Object) this instanceof ClientLevel) cir.setReturnValue(Play.rain(cir.getReturnValueF())); }
+    @Inject(method = "getThunderLevel", at = @At("RETURN"), cancellable = true, require = 0)
+    private void pvputils$thunder(float d, CallbackInfoReturnable<Float> cir) { if ((Object) this instanceof ClientLevel) cir.setReturnValue(Play.thunder(cir.getReturnValueF())); }
+''')
+mix('PlayClockMixin','ClientClockManager.ClientClockInstance.class',['net.minecraft.client.ClientClockManager',IJ+'At',IJ+'Inject',CBR],'''    @Inject(method = "totalTicks", at = @At("RETURN"), cancellable = true, require = 0)
+    private void pvputils$time(CallbackInfoReturnable<Long> cir) { cir.setReturnValue(Play.time(cir.getReturnValueJ())); }
+''')
+mix('PlayFogEdgeMixin','FogRenderer.class',['net.minecraft.client.renderer.fog.FogData','net.minecraft.client.renderer.fog.FogRenderer',IJ+'At',IJ+'Inject',CBI],'''    @Inject(method = "updateBuffer(Lnet/minecraft/client/renderer/fog/FogData;)V", at = @At("HEAD"), require = 0)
+    private void pvputils$edge(FogData f, CallbackInfo ci) { if (Play.noEdge() && f.environmentalEnd > 1e6f) { f.renderDistanceStart = 1e6f; f.renderDistanceEnd = 1.1e6f; } }
+''')
+mix('PlayCameraMixin','Camera.class',['net.minecraft.client.Camera',IJ+'At',IJ+'Inject',CBR],'''    @Inject(method = "calculateFov", at = @At("RETURN"), cancellable = true, require = 0)
+    private void pvputils$zoom(float d, CallbackInfoReturnable<Float> cir) { float f = cir.getReturnValueF(), n = Play.fov(f); if (n != f) cir.setReturnValue(n); }
+''')
+mix('PlayGameRendererMixin','GameRenderer.class',['com.mojang.blaze3d.resource.CrossFrameResourcePool','dev.pvputils.play.ColorFilter','net.minecraft.client.renderer.GameRenderer','org.spongepowered.asm.mixin.Final','org.spongepowered.asm.mixin.Shadow',IJ+'At',IJ+'Inject',CBI],'''    @Shadow @Final private CrossFrameResourcePool resourcePool;
+    @Inject(method = "applyPostEffects", at = @At("HEAD"), require = 0)
+    private void pvputils$colors(CallbackInfo ci) { ColorFilter.render(resourcePool); }
+''')
+mix('PlaySwingMixin','LivingEntity.class',['net.minecraft.client.Minecraft','net.minecraft.world.entity.LivingEntity',IJ+'At',IJ+'Inject',CBR],'''    @Inject(method = "getModifiedSwingDuration", at = @At("RETURN"), cancellable = true, require = 0)
+    private void pvputils$swing(CallbackInfoReturnable<Integer> cir) { if ((Object) this == Minecraft.getInstance().player) cir.setReturnValue(Play.swing(cir.getReturnValueI())); }
+''')
+mix('PlayHandMixin','FirstPersonHandsAndItemsRenderer.class',['com.mojang.blaze3d.vertex.PoseStack','net.minecraft.client.renderer.FirstPersonHandsAndItemsRenderer','net.minecraft.world.entity.HumanoidArm',WR,OPR],'''    @WrapMethod(method = "applyItemArmTransform", require = 0)
+    private void pvputils$still(PoseStack ms, HumanoidArm arm, float equip, Operation<Void> original) { original.call(ms, arm, Play.still() ? 0f : equip); }
+''')
+mix('PlayPopMixin','ItemActivation.class',['net.minecraft.client.player.ItemActivation',IJ+'Constant',IJ+'ModifyConstant'],'''    @ModifyConstant(method = "activate", constant = @Constant(intValue = 40), require = 0)
+    private int pvputils$popStart(int t) { return Play.popStart(); }
+''')
+mix('PlayOverlayMixin','ScreenEffectRenderer.class',['com.mojang.blaze3d.vertex.PoseStack','net.minecraft.client.renderer.ScreenEffectRenderer','net.minecraft.client.renderer.SubmitNodeCollector','net.minecraft.client.renderer.state.level.PlayerRenderState','net.minecraft.client.renderer.texture.TextureAtlasSprite',IJ+'Constant',IJ+'ModifyConstant',WR,OPR],'''    @WrapMethod(method = "submitFire", require = 0)
+    private static void pvputils$fire(PoseStack ms, SubmitNodeCollector q, TextureAtlasSprite s, Operation<Void> original) { if (Play.fireAlpha() <= 0) return; ms.pushPose(); ms.translate(0, -Play.fireDown(), 0); original.call(ms, q, s); ms.popPose(); }
+    @ModifyConstant(method = "buildFireQuad", constant = @Constant(intValue = -436207617), require = 0)
+    private static int pvputils$fireAlpha(int c) { return Math.round((c >>> 24) * Play.fireAlpha()) << 24 | c & 0xFFFFFF; }
+    @WrapMethod(method = "submitWater", require = 0)
+    private static void pvputils$water(PlayerRenderState.WaterOverlay w, PoseStack ms, SubmitNodeCollector q, Operation<Void> original) { if (!Play.clearWater()) original.call(w, ms, q); }
+    @WrapMethod(method = "renderItemActivationAnimation", require = 0)
+    private void pvputils$pop(PlayerRenderState p, PoseStack ms, float d, SubmitNodeCollector q, Operation<Void> original) { if (Play.popOff()) return; ms.pushPose(); ms.translate(0, Play.popHeight(), 0); original.call(p, ms, d, q); ms.popPose(); }
+    @ModifyConstant(method = "renderItemActivationAnimation", constant = @Constant(intValue = 40), require = 0)
+    private int pvputils$popTicks(int t) { return Play.popLength(); }
+    @ModifyConstant(method = "renderItemActivationAnimation", constant = @Constant(floatValue = 40), require = 0)
+    private float pvputils$popTime(float t) { return Play.popLength(); }
+    @ModifyConstant(method = "renderItemActivationAnimation", constant = @Constant(floatValue = .8f), require = 0)
+    private float pvputils$popSize(float s) { return s * Play.popSize(); }
+    @ModifyConstant(method = "renderItemActivationAnimation", constant = @Constant(floatValue = 900), require = 0)
+    private float pvputils$popSpin(float s) { return s * Play.popSpin(); }
+''')
+j=N+'/src/main/resources/pvputils.mixins.json'; s=rd(j); s=s.replace('    "PlayClientMixin",','    "PlayCameraMixin",\n    "PlayClientMixin",\n    "PlayClockMixin",').replace('    "PlayOverlayMixin",','    "PlayOverlayMixin",\n    "PlayPopMixin",'); wr(j,s)
+ed('mixin/PlayCloudMixin.java',('getCloudsType','getCloudStatus'))
+if os.environ.get('STRENG'): # Test: jeder Eingriff muss greifen
+    for f in os.listdir(X):
+        if f.startswith('Play'): wr(X+f,rd(X+f).replace(', require = 0',''))

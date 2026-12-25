@@ -27,6 +27,8 @@ public final class Look {
     }
     /** Nach einer Änderung vom Dienst: Bewegung läuft ohne Sprung weiter. */
     public Look from(Look o) { if (o != null) { ramp = o.ramp; fly = o.fly; run = o.run; air = o.air; at = o.at; original = o.original; } return this; }
+    /** Prüfsumme vom eigenen Umhang-Bild (nur bei anderen) */
+    public String cape;
     /** Echter Skin dieses Spielers (zuletzt gesehen) */
     SkinTextures original;
 
@@ -40,7 +42,7 @@ public final class Look {
 
     static String id(Cat k) { return k.name().toLowerCase(Locale.ROOT); }
     public String pick(Cat k) { return pick.get(id(k)); }
-    public Def def(Cat k) { return CosLibrary.get(k, pick(k)); }
+    public Def def(Cat k) { Def d = CosLibrary.get(k, pick(k)); return d != null && k == Cat.CAPE && d.key().equals(Capes.KEY) && Capes.of(this) == null ? null : d; }
     public int size(Cat k) { return size.getOrDefault(id(k), 100); }
     public int mode(Cat k) { return Math.floorMod(mode.getOrDefault(id(k), 0), 3); }
     public int color(Cat k) { return color.getOrDefault(id(k), 0x8B5CF6) & 0xFFFFFF; }

@@ -29,6 +29,7 @@ public final class ModConfig {
     /** Version der Konfig, für einmalige Umstellungen. */
     public int configVersion = 0;
 
+    private static int lim(int v, int a, int b) { return Math.max(a, Math.min(b, v)); }
     /** Immer genau KEY_TEXTS Plätze, nichts davon null. */
     public void fillKeyTexts() {
         if (autoTexts == null) autoTexts = new ArrayList<>();
@@ -71,6 +72,69 @@ public final class ModConfig {
     /** 0 = sofort senden, 1 = Chat öffnen und Text eintragen */
     public int autoTextMode = 0;
     public List<KeyText> autoTexts = new ArrayList<>();
+
+    // ---------- Gameplay ----------
+    public boolean playEnabled = true;
+    public boolean playBright = false;
+    public int playBrightLevel = 100;
+    public boolean playNoFog = false, playFogEdge = true, playWater = false;
+    public int playWaterDist = 100;
+    /** Zoom: Taste halten; Stärke in Zehnteln (40 = 4x) */
+    public boolean playZoom = true, playZoomSmooth = true, playZoomScroll = true, playZoomSlow = true;
+    public int playZoomFactor = 40;
+    /** 0 vom Server, 1 feste Zeit, 2 echte Uhrzeit; Zeit in 100 Ticks */
+    public int playTime = 0, playTimeOfDay = 60;
+    /** 0 vom Server, 1 klar, 2 Regen, 3 Schnee, 4 Gewitter */
+    public int playWeather = 0;
+    /** 0 normal, 1 ultra-realistisch, 2 eigene Bilder */
+    public int playSky = 0;
+    public String playSkyDay = "tag", playSkyNight = "galaxie";
+    public int playSkyLight = 100, playSkyTurn = 0, playStars = 100, playSunSize = 100;
+    public boolean playSkySpin = false, playMilky = true, playShooting = true;
+    public boolean playAurora = false, playAuroraDay = false;
+    public int playAuroraColor = 0xFF3DFFA0, playAuroraColor2 = 0xFFA24CFF, playAuroraPower = 100, playAuroraSpeed = 100;
+    /** 0 normal, 1 aus, 2 eigene */
+    public int playClouds = 0, playCloudHeight = 192, playCloudColor = 0xFFFFFFFF, playCloudAlpha = 80;
+    public int playParticles = 100, playCrits = 1;
+    public boolean playHideExplosion = false, playHideTotem = false, playHideCrit = false, playHidePotion = false, playHideBlock = false, playHideFirework = false;
+    public int playFire = 100, playFireAlpha = 100;
+    public boolean playColors = false;
+    public int playSat = 120, playLum = 100, playWarm = 0;
+    public boolean playSwing = false, playSwingStill = false;
+    public int playSwingTicks = 10;
+
+    // ---------- Hitboxen ----------
+    public boolean hitEnabled = false, hitF3 = true;
+    public boolean hitPlayers = true, hitSelf = true, hitMobs = false, hitCrystals = true, hitItems = false, hitProjectiles = false, hitOther = false;
+    public int hitColor = 0xFFFFFFFF, hitCrystalColor = 0xFFFF6BE8, hitOtherColor = 0xFFFFC83D;
+    /** Dicke in Zehntel-Pixeln */
+    public int hitWidth = 25, hitAlpha = 100, hitFill = 0, hitRange = 64;
+    /** 0 ganze Box, 1 nur Ecken, 2 nur Boden */
+    public int hitStyle = 0;
+    public boolean hitRainbow = false, hitHurt = true, hitEye = true, hitLook = true;
+    public int hitHurtColor = 0xFFFF3B3B, hitEyeColor = 0xFFFF0000, hitLookColor = 0xFF3B6BFF, hitLookLen = 20;
+
+    // ---------- Cape-Manager ----------
+    /** Getragener eigener Umhang (Dateiname) und Zuschnitt pro Bild */
+    public String capeOwn = "";
+    public Map<String, int[]> capeSet = new java.util.LinkedHashMap<>();
+    /** Eigene Umhänge von anderen zeigen */
+    public boolean syncCapes = true;
+
+    // ---------- Durability Guard ----------
+    public boolean duraEnabled = false;
+    /** 0 Prozent, 1 Haltbarkeit, 2 beides */
+    public int duraType = 0, duraPercent = 10, duraPoints = 30;
+    public boolean duraPlain = false, duraOnly = false, duraAttack = false, duraUse = false, duraMessage = true, duraSound = true;
+    /** Ausnahmen, mit Komma getrennt, * erlaubt */
+    public String duraItems = "";
+
+    // ---------- Pop-Animation ----------
+    public boolean totemAnim = true;
+    /** Größe in %, Dauer in Zehntelsekunden, Höhe in %, Drehung in % */
+    public int totemAnimSize = 100, totemAnimTime = 20, totemAnimHeight = 0, totemAnimSpin = 100;
+    /** Wie lange die Partikel um den Spieler sprühen, in Zehntelsekunden */
+    public int totemAnimParticles = 15;
 
     // ---------- Totem Pop Counter ----------
     public boolean totemEnabled = true;
@@ -223,7 +287,7 @@ public final class ModConfig {
     /** Schein-Größe in 1/10 (32 = 3.2x so breit wie die Spur) */
     public int pearlTrailGlowSize = 32;
     public boolean pearlTrailTaper = true, pearlTrailFade = true, pearlTrailLand = true;
-    /** HUD von PvP Utils ausblenden, solange Tab (Spielerliste) gedrückt ist */
+    /** HUD von BankPvP Mod ausblenden, solange Tab (Spielerliste) gedrückt ist */
     public boolean hideOnTab = true;
     /** Größe der Items in der Hand (Ich-Perspektive), in % */
     public int handMainScale = 100;
@@ -373,11 +437,11 @@ public final class ModConfig {
         ModConfig c = read(FILE);
         if (c != null) {
             instance = c;
-            try { Files.copy(FILE, BACKUP, StandardCopyOption.REPLACE_EXISTING); } catch (Exception e) { System.err.println("[PvP Utils] Sicherungskopie ging nicht: " + e); }
+            try { Files.copy(FILE, BACKUP, StandardCopyOption.REPLACE_EXISTING); } catch (Exception e) { System.err.println("[BankPvP] Sicherungskopie ging nicht: " + e); }
         } else if (Files.exists(FILE)) {
             // Datei kaputt: nie einfach mit Standard überschreiben, sondern aufheben und die Sicherungskopie nehmen
             try { Files.copy(FILE, BROKEN, StandardCopyOption.REPLACE_EXISTING); } catch (Exception ignored) {}
-            if (!loaded && (c = read(BACKUP)) != null) { instance = c; System.out.println("[PvP Utils] Einstellungen aus der Sicherungskopie geholt"); }
+            if (!loaded && (c = read(BACKUP)) != null) { instance = c; System.out.println("[BankPvP] Einstellungen aus der Sicherungskopie geholt"); }
         }
         loaded = true;
         instance.sanitize();
@@ -388,7 +452,7 @@ public final class ModConfig {
     private static ModConfig read(Path p) {
         if (!Files.exists(p)) return null;
         try (Reader r = Files.newBufferedReader(p)) { return GSON.fromJson(r, ModConfig.class); }
-        catch (Exception e) { System.err.println("[PvP Utils] " + p.getFileName() + " konnte nicht gelesen werden: " + e); return null; }
+        catch (Exception e) { System.err.println("[BankPvP] " + p.getFileName() + " konnte nicht gelesen werden: " + e); return null; }
     }
 
     /** Erst in eine zweite Datei schreiben, dann austauschen: bei einem Absturz bleibt immer eine ganze Datei übrig. */
@@ -399,7 +463,7 @@ public final class ModConfig {
             try { Files.move(TEMP, FILE, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE); }
             catch (java.nio.file.AtomicMoveNotSupportedException e) { Files.move(TEMP, FILE, StandardCopyOption.REPLACE_EXISTING); }
         } catch (Exception e) {
-            System.err.println("[PvP Utils] Konfig konnte nicht gespeichert werden: " + e);
+            System.err.println("[BankPvP] Konfig konnte nicht gespeichert werden: " + e);
         }
     }
 
@@ -533,6 +597,15 @@ public final class ModConfig {
         if (totemDeathFormat == null) totemDeathFormat = new ModConfig().totemDeathFormat;
         blastMinLevel = Math.max(1, Math.min(4, blastMinLevel));
         fillKeyTexts();
+        playBrightLevel = lim(playBrightLevel, 0, 100); playWaterDist = lim(playWaterDist, 10, 200); playZoomFactor = lim(playZoomFactor, 15, 200); playTime = lim(playTime, 0, 2); playTimeOfDay = lim(playTimeOfDay, 0, 239); playWeather = lim(playWeather, 0, 4); playSky = lim(playSky, 0, 2);
+        if (capeOwn == null) capeOwn = ""; if (capeSet == null) capeSet = new java.util.LinkedHashMap<>();
+        if (playSkyDay == null) playSkyDay = ""; if (playSkyNight == null) playSkyNight = ""; if (duraItems == null) duraItems = "";
+        playSkyLight = lim(playSkyLight, 20, 150); playSkyTurn = lim(playSkyTurn, 0, 359); playStars = lim(playStars, 0, 200); playSunSize = lim(playSunSize, 30, 300); playAuroraPower = lim(playAuroraPower, 20, 200); playAuroraSpeed = lim(playAuroraSpeed, 10, 300);
+        playClouds = lim(playClouds, 0, 2); playCloudHeight = lim(playCloudHeight, 60, 400); playCloudAlpha = lim(playCloudAlpha, 5, 100); playParticles = lim(playParticles, 0, 100); playCrits = lim(playCrits, 1, 6); playFire = lim(playFire, 0, 100); playFireAlpha = lim(playFireAlpha, 0, 100);
+        playSat = lim(playSat, 0, 250); playLum = lim(playLum, 50, 160); playWarm = lim(playWarm, -50, 50); playSwingTicks = lim(playSwingTicks, 2, 30);
+        hitWidth = lim(hitWidth, 5, 100); hitAlpha = lim(hitAlpha, 5, 100); hitFill = lim(hitFill, 0, 80); hitRange = lim(hitRange, 5, 128); hitStyle = lim(hitStyle, 0, 2); hitLookLen = lim(hitLookLen, 5, 60);
+        duraType = lim(duraType, 0, 2); duraPercent = lim(duraPercent, 1, 90); duraPoints = lim(duraPoints, 1, 500);
+        totemAnimSize = lim(totemAnimSize, 10, 250); totemAnimTime = lim(totemAnimTime, 3, 80); totemAnimHeight = lim(totemAnimHeight, -50, 50); totemAnimSpin = lim(totemAnimSpin, 0, 300); totemAnimParticles = lim(totemAnimParticles, 0, 60);
         while (invseeItems.size() > 42) invseeItems.remove(invseeItems.size() - 1);
         if (cosPick == null) cosPick = new java.util.LinkedHashMap<>();
         if (cosSize == null) cosSize = new java.util.LinkedHashMap<>();

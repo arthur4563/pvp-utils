@@ -150,6 +150,7 @@ public final class CosSkins {
     /** Umhang-Bild (Minecraft-Vorlage, 8-fach): leuchtende Stellen pulsieren, dazu Farbe oder Regenbogen nach der Einstellung. */
     public static Identifier cape(String key) { return cape(key, Cosmetics.me()); }
     static Identifier cape(String key, Look l) {
+        if (key.equals(Capes.KEY)) { Identifier o = Capes.of(l); return o != null ? o : Identifier.of("pvputils", "textures/cos/cape/carbon.png"); }
         if (RUNNING.containsKey(key)) return running(key, l);
         if (key.equals("land")) return flagCape(l.land(Cat.CAPE));
         Identifier base = Identifier.of("pvputils", "textures/cos/cape/" + key + ".png");

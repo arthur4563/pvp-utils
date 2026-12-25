@@ -1,7 +1,7 @@
 plugins { id 'net.fabricmc.fabric-loom' version '1.20.2' }
 version = project.mod_version
 group = 'dev.pvputils'
-base { archivesName = 'PvPUtils-ohne-Update-mc26' }
+base { archivesName = 'BankPvP-Mod-ohne-Update-mc26' }
 dependencies {
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
     implementation "net.fabricmc:fabric-loader:${project.loader_version}"

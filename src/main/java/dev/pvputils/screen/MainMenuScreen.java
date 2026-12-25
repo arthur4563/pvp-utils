@@ -31,29 +31,40 @@ import java.util.UUID;
 /** Hauptmenü "Seitenleiste": Module links, Einstellungen in der Mitte, Live-Vorschau rechts. */
 public class MainMenuScreen extends Screen {
     private static int lastTab = 0;
-    private static final String[] TABS = {"Blast", "Totem Pops", "Warnungen", "InvSee", "Item Lock", "Effekte", "HUD", "Allgemein", "Auto-Text"};
-    private static final String[] TITLES = {"Blast Checker", "Totem Pops", "Warnungen", "InvSee", "Item Lock", "Effekte", "HUD", "Allgemein", "Auto-Text"};
+    private static final String[] TABS = {"Blast", "Totem Pops", "Warnungen", "InvSee", "Item Lock", "Effekte", "HUD", "Allgemein", "Auto-Text", "Gameplay", "Hitboxen", "Durability"};
+    /** Reihenfolge in der Seitenleiste */
+    private static final int[] ORDER = {0, 1, 2, 3, 4, 5, 9, 10, 11, 6, 8, 7};
+    private static final String[] TITLES = {"Blast Checker", "Totem Pops", "Warnungen", "InvSee", "Item Lock", "Effekte", "HUD", "Allgemein", "Auto-Text", "Gameplay", "Hitboxen", "Durability Guard"};
     private static final String[] DESCS = {
             "Färbt Explosionsschutz und Egaps ein", "Zählt, wer wie viele Totems poppt",
             "Kein Totem, Rüstung fast kaputt",
             "Zeigt bei /invsee, was der Gegner hat", "Gesperrte Items kann man nicht droppen",
             "Pop-Effekte und Item-Größen",
             "Listen und Anzeigen verschieben", dev.pvputils.update.Updater.ENABLED ? "Updates, Tasten und Konfig" : "Runden, Menü und Konfig",
-            "Taste drücken = Text oder Befehl senden"};
+            "Taste drücken = Text oder Befehl senden", "Sicht, Zoom, Himmel, Wetter, Partikel, Farben", "Eigene Hitboxen, Farben und Linien", "Stoppt Werkzeuge, bevor sie kaputtgehen"};
     private static final Item[] ICONS = {Items.NETHERITE_CHESTPLATE, Items.TOTEM_OF_UNDYING, Items.BELL,
-            Items.ENDER_EYE, Items.TRIPWIRE_HOOK, Items.FIREWORK_ROCKET, Items.FILLED_MAP, Items.COMPARATOR, Items.WRITABLE_BOOK};
+            Items.ENDER_EYE, Items.TRIPWIRE_HOOK, Items.FIREWORK_ROCKET, Items.FILLED_MAP, Items.COMPARATOR, Items.WRITABLE_BOOK, Items.GRASS_BLOCK, Items.ARMOR_STAND, Items.DIAMOND_PICKAXE};
     /** Welche Konfig-Felder "Zurücksetzen" pro Modul auf Standard setzt (Feldname beginnt mit …). */
     private static final String[][] RESET_PREFIX = {{"blast", "egap"}, {"totem"}, {"warn", "armorWarn"}, {"invsee"}, {"lock"}, {"popFx", "hand", "dropped", "ring", "pearl", "sync"},
-            {"hud", "totemHud", "hideOnTab"}, {"update", "accentColor", "round", "menu", "moduleColors", "smoothFont", "darkGlass"}, {"autoText"}};
+            {"hud", "totemHud", "hideOnTab"}, {"update", "accentColor", "round", "menu", "moduleColors", "smoothFont", "darkGlass"}, {"autoText"}, {"play"}, {"hit"}, {"dura"}};
     /** Höhe einer Zeile in der Seitenleiste (bei wenig Höhe etwas kleiner). */
     private int NAV_H = 18;
+    /** Sichtbare Höhe der Liste links; passt nicht alles hin, kann man sie scrollen */
+    private int navH, navMax, navScroll;
+    private int navRow(int i) { for (int k = 0; k < ORDER.length; k++) if (ORDER[k] == i) return wy + navY + k * NAV_H - navScroll; return wy + navY + TABS.length * NAV_H - navScroll; }
+    private boolean inNav(double my) { return my >= wy + navY && my < wy + navY + navH; }
+    /** Bis dann ist das Menü ausgeblendet („Im Spiel ansehen“) */
+    private long peek;
+    private static final String DISCORD = "https://discord.gg/ffnhaKxzAT";
+    /** Discord-Link unten links: {x, y, Breite} */
+    private int[] link() { return new int[]{wx + 8, wy + wh - 15, side - 14}; }
     /** Größe der Item-Icons in der Seitenleiste (scharf: ganze Bildschirm-Pixel pro Icon-Pixel). */
     private float iconScale = 0.75f;
     /** Vorschau-Spalte rechts; fällt bei wenig Platz weg, die Seitenleiste bleibt dann voll (A2). */
     private boolean showPreview = true;
     /** Eigene Farbe pro Modul (einstellbar unter Allgemein → Farben). */
     /** Farb-Platz pro Tab (Effekte hat keinen eigenen und nimmt Lila). */
-    private static final int[] COLOR_SLOT = {0, 1, 2, 4, 5, -1, 6, 7, -1};
+    private static final int[] COLOR_SLOT = {0, 1, 2, 4, 5, -1, 6, 7, -1, -1, -1, -1};
     private int moduleColor(int i) { int k = COLOR_SLOT[i]; return k < 0 ? ModConfig.LILA : c().moduleColors.get(k) & 0xFFFFFF; }
     /** Breite der Seitenleiste: 118 normal, 30 kompakt (nur Icons) bei wenig Platz. */
     private int side = 118, navY = 58;
@@ -81,7 +92,7 @@ public class MainMenuScreen extends Screen {
     private int wx, wy, ww, wh, listX, listY, listW, listH, prevX;
 
     public MainMenuScreen(Screen parent) {
-        super(Text.literal("PvP Utils"));
+        super(Text.literal("BankPvP Mod"));
         this.parent = parent;
         build();
     }
@@ -98,7 +109,7 @@ public class MainMenuScreen extends Screen {
         blast.add(new Setting.Toggle("Rüstungs-Items", "Inventar, Hand, Boden, InvSee", () -> c().blastItems, v -> c().blastItems = v));
         blast.add(new Setting.Toggle("Rahmen im Inventar", "Zusätzlich farbiger Rahmen um Blast-Items", () -> c().blastFrame, v -> c().blastFrame = v));
         if (BlastArmor.OTHER_BLAST_CHECKER) {
-            blast.add(0, new Setting.Toggle("Zusammen mit Blast Checker", "Blast Checker ist installiert – an = PvP Utils färbt auch", () -> c().blastWithOther, v -> c().blastWithOther = v));
+            blast.add(0, new Setting.Toggle("Zusammen mit Blast Checker", "Blast Checker ist installiert – an = BankPvP färbt auch", () -> c().blastWithOther, v -> c().blastWithOther = v));
         }
         blast.add(new Setting.Cycle("Mindest-Stufe", "Ab welcher Stufe markiert wird", new String[]{"Stufe I", "Stufe II", "Stufe III", "Stufe IV"},
                 () -> c().blastMinLevel - 1, v -> c().blastMinLevel = v + 1));
@@ -169,6 +180,7 @@ public class MainMenuScreen extends Screen {
         totem.add(new Setting.Toggle("In Kisten", "Kisten, Shulker und andere Fenster", () -> c().totemHlChests, v -> c().totemHlChests = v));
         totem.add(new Setting.Toggle("In der Hotbar", "Hotbar unten am Bildschirm", () -> c().totemHlHotbar, v -> c().totemHlHotbar = v));
         totem.add(new Setting.Toggle("In der Offhand", "Offhand-Slot neben der Hotbar", () -> c().totemHlOffhand, v -> c().totemHlOffhand = v));
+        PlayPages.pop(totem);
         tabs.add(totem);
 
         // ---------------- Totem-Warnung
@@ -284,11 +296,12 @@ public class MainMenuScreen extends Screen {
         fx.add(new Setting.Slider("Lautstärke", "Lautstärke vom Effekt-Ton", 0, 100, () -> c().popFxVolume, v -> c().popFxVolume = v, v -> v + " %"));
 
         fx.add(new Setting.Header("Andere Spieler"));
-        fx.add(new Setting.Toggle("Mein Outfit teilen", "Andere mit PvP Utils sehen deine Cosmetics und deinen Kill-Effekt", () -> c().syncShare, v -> c().syncShare = v));
-        fx.add(new Setting.Toggle("Cosmetics von anderen", "Zeigt, was andere mit PvP Utils tragen", () -> c().syncShow, v -> c().syncShow = v));
+        fx.add(new Setting.Toggle("Mein Outfit teilen", "Andere mit der Mod sehen deine Cosmetics und deinen Kill-Effekt", () -> c().syncShare, v -> c().syncShare = v));
+        fx.add(new Setting.Toggle("Cosmetics von anderen", "Zeigt, was andere mit der Mod tragen", () -> c().syncShow, v -> c().syncShow = v));
         fx.add(new Setting.Toggle("Begleiter & Auren", "Auch bei anderen zeigen. Aus = mehr FPS und Übersicht", () -> c().syncExtras, v -> c().syncExtras = v));
-        fx.add(new Setting.Toggle("Kill-Effekt von anderen", "Tötet jemand mit PvP Utils, siehst du seinen Effekt statt deinem", () -> c().syncKills, v -> c().syncKills = v));
-        fx.add(new Setting.Toggle("Emotes von anderen", "Zeigt, wenn andere mit PvP Utils tanzen", () -> c().syncEmotes, v -> c().syncEmotes = v));
+        fx.add(new Setting.Toggle("Eigene Umhänge von anderen", "Zeigt Bilder, die andere im Cape-Manager hochgeladen haben", () -> c().syncCapes, v -> c().syncCapes = v));
+        fx.add(new Setting.Toggle("Kill-Effekt von anderen", "Tötet jemand mit der Mod, siehst du seinen Effekt statt deinem", () -> c().syncKills, v -> c().syncKills = v));
+        fx.add(new Setting.Toggle("Emotes von anderen", "Zeigt, wenn andere mit der Mod tanzen", () -> c().syncEmotes, v -> c().syncEmotes = v));
         fx.add(new Setting.Slider("Sichtweite", "So nah müssen andere sein", 8, 128, () -> c().syncRange, v -> c().syncRange = v, v -> v + " m"));
         fx.add(new Setting.Button("Verbindung", dev.pvputils.sync.Sync.status, "Neu anzeigen", false, this::clearAndInit));
 
@@ -441,6 +454,9 @@ public class MainMenuScreen extends Screen {
         for (int i = 0; i < ModConfig.KEY_TEXTS; i++) txt.add(new Setting.KeyText(i + 1, c().autoTexts.get(i)));
         txt.add(new Setting.Cycle("Beim Drücken", "Sofort senden oder erst im Chat ansehen", new String[]{"Senden", "Chat öffnen"}, () -> c().autoTextMode, v -> c().autoTextMode = v));
         tabs.add(txt);
+        List<Setting> play = new ArrayList<>(), hit = new ArrayList<>(), dura = new ArrayList<>();
+        PlayPages.gameplay(play, () -> peek = System.currentTimeMillis() + 5000, this::build); PlayPages.hitbox(hit, COLORS); PlayPages.dura(dura);
+        tabs.add(play); tabs.add(hit); tabs.add(dura);
 
         // Hauptschalter im Kopf (statt einer Zeile "Modul aktiv")
         masterGet.clear(); masterSet.clear();
@@ -453,6 +469,9 @@ public class MainMenuScreen extends Screen {
         master(null, null);
         master(null, null);
         master(() -> c().autoTextEnabled, v -> c().autoTextEnabled = v);
+        master(() -> c().playEnabled, v -> c().playEnabled = v);
+        master(() -> c().hitEnabled, v -> c().hitEnabled = v);
+        master(() -> c().duraEnabled, v -> c().duraEnabled = v);
         for (List<Setting> l : tabs) l.removeIf(st -> st.label.equals("Modul aktiv"));
         tabs.get(4).removeIf(st -> st.label.equals("Übersicht"));
     }
@@ -520,8 +539,9 @@ public class MainMenuScreen extends Screen {
         NAV_H = Math.max(NAV_H, need);
         // bei wenig Höhe Zeilen und Icons kleiner, damit nichts hinter den Knöpfen unten verschwindet
         if (!compact() && wh < 260) navY = 54;
-        int room = (wh - (showPreview ? 8 : 30) - navY) / (TABS.length + 1);
-        if (room < NAV_H) { NAV_H = Math.max(10, room); while (16 * iconScale + 3 > NAV_H && iconScale > .45f) iconScale -= 1 / Ui.guiScale(); iconScale = Math.max(.3f, iconScale); }
+        navH = wh - (showPreview ? 20 : 32) - navY; int room = navH / (TABS.length + 1);
+        if (room < NAV_H) { NAV_H = Math.max(14, room); while (16 * iconScale + 3 > NAV_H && iconScale > .45f) iconScale -= 1 / Ui.guiScale(); iconScale = Math.max(.3f, iconScale); }
+        navMax = Math.max(0, (TABS.length + 1) * NAV_H - navH); navScroll = Math.max(0, Math.min(navMax, navScroll));
         int prevW = showPreview ? Math.max(120, Math.min(160, ww / 4)) : 0;
         prevX = wx + ww - prevW;
         listX = wx + side + 18;
@@ -722,6 +742,7 @@ public class MainMenuScreen extends Screen {
     /** Spiel bleibt sichtbar: nur leicht abdunkeln, keine Unschärfe (Glas-Stil). */
     @Override
     public void renderBackground(DrawContext ctx, int mx, int my, float delta) {
+        if (client != null && client.world != null && System.currentTimeMillis() < peek) return;
         if (client != null && client.world != null) {
             if (style() > 0) { applyBlur(ctx); ctx.fill(0, 0, width, height, style() == 1 ? 0x1A000000 : 0x26000000); }
             else ctx.fill(0, 0, width, height, Ui.withAlpha(0, Math.round(c().menuDim * 2.55f)));
@@ -741,6 +762,7 @@ public class MainMenuScreen extends Screen {
 
     @Override
     public void render(DrawContext ctx, int mx, int my, float delta) {
+        if (System.currentTimeMillis() < peek) { Ui.smoothActive = c().smoothFont; try { String h = "Noch " + (peek - System.currentTimeMillis() + 999) / 1000 + " s – Klick = zurück zum Menü"; int hw = textRenderer.getWidth(h) + 16; Ui.box(ctx, (width - hw) / 2, 8, hw, 18, 0xC0131418, 0x40FFFFFF, 8); ctx.drawText(textRenderer, h, (width - hw) / 2 + 8, 13, 0xFFFFFFFF, false); } finally { Ui.smoothActive = false; } return; }
         float t = openAmount();
         if (closing && t <= 0f) { client.setScreen(parent); return; }
         if (active == null && (c().menuScale != lastScale || c().menuOffX != lastOffX || c().menuOffY != lastOffY)) layoutWindow();
@@ -813,9 +835,9 @@ public class MainMenuScreen extends Screen {
         Ui.roundHi(ctx, wx + 1, wy + 1, side - 1, wh - 2, 11, panelBg(), 1 | 4);
         ctx.fill(wx + side, wy + 1, wx + side + 1, wy + wh - 1, sepLine());
         Ui.roundHi(ctx, wx + 6 + (compact() ? 0 : 4), wy + 10, 18, 18, 6, Ui.accent());
-        ctx.drawText(textRenderer, "PU", wx + 15 + (compact() ? 0 : 4) - textRenderer.getWidth("PU") / 2, wy + 15, Ui.textOn(Ui.accent()), false);
+        ctx.drawText(textRenderer, "BP", wx + 15 + (compact() ? 0 : 4) - textRenderer.getWidth("BP") / 2, wy + 15, Ui.textOn(Ui.accent()), false);
         if (!compact()) {
-        ctx.drawText(textRenderer, "PvP Utils", wx + 34, wy + 10, Ui.TEXT, false);
+        ctx.drawText(textRenderer, "BankPvP Mod", wx + 34, wy + 10, Ui.TEXT, false);
         ctx.drawText(textRenderer, "Version " + dev.pvputils.update.Updater.currentVersion(), wx + 34, wy + 20, Ui.MUTED, false);
         // Suchfeld
         int sx = wx + 8, sy = wy + 36, sw = side - 16;
@@ -824,9 +846,10 @@ public class MainMenuScreen extends Screen {
         ctx.drawText(textRenderer, Setting.fit(st, sw - 10), sx + 5, sy + 4, search.isEmpty() && !searchFocused ? Ui.MUTED : Ui.TEXT, false);
         }
         // Module
+        ctx.enableScissor(wx + 2, wy + navY, wx + side, wy + navY + navH);
         for (int i = 0; i < TABS.length; i++) {
-            int ny = wy + navY + i * NAV_H;
-            boolean sel = i == tab && search.isBlank(), hover = Ui.in(mx, my, wx + 6, ny, side - 12, NAV_H - 2);
+            int ny = navRow(i);
+            boolean sel = i == tab && search.isBlank(), hover = inNav(my) && Ui.in(mx, my, wx + 6, ny, side - 12, NAV_H - 2);
             int mc = style() == 2 ? dg() : moduleColor(i);
             if (sel) {
                 Ui.roundHi(ctx, wx + 6, ny, side - 12, NAV_H - 2, 7, Ui.withAlpha(mc, 0x2E));
@@ -845,13 +868,18 @@ public class MainMenuScreen extends Screen {
             if (hasMaster(i) && !compact()) Ui.roundHi(ctx, wx + side - 15, ny + (NAV_H - 2) / 2f - 2.5f, 5, 5, 2.5f, masterGet.get(i).get() ? 0xFF22C55E : (style() == 1 ? 0xFFC9C9D2 : 0xFF3A3D45));
         }
         { // Cosmetics: eigener Bildschirm
-            int ny = wy + navY + TABS.length * NAV_H; boolean hover = Ui.in(mx, my, wx + 6, ny, side - 12, NAV_H - 2); float isz = 16 * iconScale, tile = isz + 3, tx0 = wx + (compact() ? 7 : 8), ty0 = ny + (NAV_H - 2 - tile) / 2f;
+            int ny = navRow(-1); boolean hover = inNav(my) && Ui.in(mx, my, wx + 6, ny, side - 12, NAV_H - 2); float isz = 16 * iconScale, tile = isz + 3, tx0 = wx + (compact() ? 7 : 8), ty0 = ny + (NAV_H - 2 - tile) / 2f;
             if (hover) Ui.roundHi(ctx, wx + 6, ny, side - 12, NAV_H - 2, 7, style() == 1 ? 0x0D000000 : 0x12FFFFFF);
             Ui.roundHi(ctx, tx0, ty0, tile, tile, 5, Ui.withAlpha(0xEC4899, 0x33));
             ctx.getMatrices().pushMatrix(); ctx.getMatrices().translate(Ui.snap(tx0 + 1.5f), Ui.snap(ty0 + 1.5f)); ctx.getMatrices().scale(iconScale, iconScale); ctx.drawItem(new ItemStack(Items.GOLDEN_HELMET), 0, 0); ctx.getMatrices().popMatrix();
             if (!compact()) { ctx.drawText(textRenderer, "Cosmetics", Math.round(tx0 + tile + 6), ny + (NAV_H - 2 - 8) / 2 + 1, navText(false, hover), false); Ui.roundHi(ctx, wx + side - 15, ny + (NAV_H - 2) / 2f - 2.5f, 5, 5, 2.5f, dev.pvputils.cos.Cosmetics.on() ? 0xFF22C55E : (style() == 1 ? 0xFFC9C9D2 : 0xFF3A3D45)); }
         }
-        if (!compact() && showPreview && navY + (TABS.length + 1) * NAV_H < wh - 16) ctx.drawText(textRenderer, "Rechts-Shift = Menü", wx + 10, wy + wh - 14, Ui.MUTED, false);
+        ctx.disableScissor();
+        if (navMax > 0) { int bh = Math.max(12, navH * navH / (navH + navMax)); Ui.roundHi(ctx, wx + side - 4, wy + navY + (navH - bh) * navScroll / (float) navMax, 2, bh, 1, 0x50808080); }
+        if (!compact() && showPreview) { // Discord statt Tasten-Hinweis, anklickbar
+            int[] k = link(); boolean hov = Ui.in(mx, my, k[0], k[1] - 2, k[2], 13); float s = Math.min(1, k[2] / (float) textRenderer.getWidth(DISCORD)); var q = ctx.getMatrices();
+            q.pushMatrix(); q.translate(k[0], k[1] + (1 - s) * 4); q.scale(s, s); ctx.drawText(textRenderer, DISCORD, 0, 0, hov ? Ui.accent() : Ui.MUTED, false); q.popMatrix();
+        }
 
         // ---------- Kopf
         boolean searching = !search.isBlank();
@@ -939,11 +967,39 @@ public class MainMenuScreen extends Screen {
         try { r.run(); } finally { Ui.TEXT = t; Ui.MUTED = m; Ui.light = l; }
     }
 
+    private int skyPic(DrawContext ctx, String t, String key, int x, int y, int w) {
+        int h = w / 2; Ui.box(ctx, x, y, w, h, previewBg(), Ui.fieldBorder(), 4); net.minecraft.util.Identifier id = dev.pvputils.play.SkyImages.preview(key); int[] s = dev.pvputils.play.SkyImages.size(key);
+        if (id != null && s != null) ctx.drawTexture(net.minecraft.client.gl.RenderPipelines.GUI_TEXTURED, id, x + 1, y + 1, 0, 0, w - 2, h - 2, s[0], s[1], s[0], s[1]);
+        ctx.drawText(textRenderer, t + ": " + dev.pvputils.play.SkyImages.name(key), x, y + h + 3, Ui.MUTED, false); return y + h + 16;
+    }
+
+    /** Bilder ins Menü gezogen: Himmel. */
+    @Override public void onFilesDropped(List<java.nio.file.Path> files) {
+        String k = dev.pvputils.play.SkyImages.add(files); if (k == null) return; boolean night = client.world != null && client.world.isNight();
+        c().playSky = 2; if (night) c().playSkyNight = k; else c().playSkyDay = k; tab = lastTab = 9; SUB[9] = 3; scroll = 0; search = ""; ModConfig.save(); build();
+    }
+
     private void renderPreview(DrawContext ctx, int x, int y, int w, int mx, int my) {
         ctx.drawText(textRenderer, "Live-Vorschau", x, y, Ui.MUTED, false);
         y += 14;
         ModConfig cfg = c();
         switch (TABS[tab]) {
+            case "Gameplay" -> {
+                String[] t = {"Fullbright, Nebel und Wasser. Bei Blindheit und Finsternis bleibt es dunkel.", "Taste C halten. Mausrad = näher oder weiter.", "Nur du siehst das. Auf dem Server ändert sich nichts.", "Eigene Bilder: PNG oder JPG ins Menü ziehen. Am besten Rundum-Bilder im Format 2:1.", "Leuchten nachts. Mit „Feste Zeit“ siehst du sie sofort.", "Farbe, Höhe und Deckkraft gelten bei „Eigene“.", "Ausgeblendete Partikel kosten keine FPS.", "Damit du beim Brennen mehr siehst.", "Gilt nur für das Spielbild.", "Andere sehen dich ganz normal schlagen."};
+                int g = search.isBlank() ? subIndex() : 0; if (g == 3 && cfg.playSky == 2) { y = skyPic(ctx, "Tag", cfg.playSkyDay, x, y, w); y = skyPic(ctx, "Nacht", cfg.playSkyNight, x, y, w); }
+                for (var part : textRenderer.wrapLines(Text.literal(t[Math.min(g, t.length - 1)]), w)) { ctx.drawText(textRenderer, part, x, y + 2, Ui.MUTED, false); y += 11; }
+            }
+            case "Hitboxen" -> {
+                int bh = 150; Ui.box(ctx, x, y, w, bh, previewBg(), Ui.fieldBorder(), 8);
+                dev.pvputils.cos.CosRender.hitbox(ctx, cfg, x + 2, y + 2, w - 4, bh - 4, System.currentTimeMillis() % 12_000 / 12_000f * 360);
+                for (var part : textRenderer.wrapLines(Text.literal("Durch Wände und bei Unsichtbaren zeigt es nie etwas, genau wie F3+B."), w)) { ctx.drawText(textRenderer, part, x, y + bh + 6, Ui.MUTED, false); y += 11; }
+            }
+            case "Durability" -> {
+                ItemStack h = client.player == null ? ItemStack.EMPTY : client.player.getMainHandStack(); Ui.box(ctx, x, y, w, 46, previewBg(), Ui.fieldBorder(), 8);
+                if (h.isDamageable()) { boolean low = dev.pvputils.play.DuraGuard.low(h); int left = dev.pvputils.play.DuraGuard.left(h), pc = left * 100 / h.getMaxDamage(); ctx.drawItem(h, x + 8, y + 15); ctx.drawText(textRenderer, left + " / " + h.getMaxDamage(), x + 30, y + 13, Ui.TEXT, false); ctx.drawText(textRenderer, low ? "gestoppt" : pc + " % übrig", x + 30, y + 25, low ? Ui.RED : Ui.MUTED, false); }
+                else for (var part : textRenderer.wrapLines(Text.literal("Nimm ein Werkzeug in die Hand"), w - 16)) { ctx.drawText(textRenderer, part, x + 8, y + 12, Ui.MUTED, false); y += 11; }
+                y += 54; for (var part : textRenderer.wrapLines(Text.literal("An/aus auch per Taste (Steuerung → BankPvP Mod). Im Kreativmodus greift es nicht."), w)) { ctx.drawText(textRenderer, part, x, y, Ui.MUTED, false); y += 11; }
+            }
             case "Auto-Text" -> {
                 int n = 0; for (ModConfig.KeyText t : cfg.autoTexts) if (!t.key.isEmpty() && !t.text.isBlank() && n < 6) {
                     n++; String k = Setting.fit(dev.pvputils.text.AutoText.show(t.key), 40); int kw = textRenderer.getWidth(k) + 10;
@@ -978,6 +1034,14 @@ public class MainMenuScreen extends Screen {
                 ctx.drawText(textRenderer, "Hose hat normalen Schutz", x, y + 11, Ui.MUTED, false);
             }
             case "Totem Pops" -> {
+                if (search.isBlank() && subIndex() == 2) {
+                    // dieselbe Bewegung wie im Spiel: aufsteigen, drehen, verschwinden
+                    int bh = 110; Ui.box(ctx, x, y, w, bh, previewBg(), Ui.fieldBorder(), 8);
+                    if (cfg.totemAnim) { float dur = cfg.totemAnimTime / 10f, f = System.currentTimeMillis() % (long) (dur * 1000 + 600) / (dur * 1000); if (f < 1) { float f2 = f * f, f3 = f * f2, j = 10.25f * f3 * f2 - 24.95f * f2 * f2 + 25.5f * f3 - 13.8f * f2 + 4 * f, si = (float) Math.sin(j * Math.PI), z = Math.max(0, si) * 3.2f * cfg.totemAnimSize / 100f, turn = (float) Math.cos(Math.toRadians(900 * Math.abs(si) * cfg.totemAnimSpin / 100f));
+                        ctx.enableScissor(x + 1, y + 1, x + w - 1, y + bh - 1); var q = ctx.getMatrices(); q.pushMatrix(); q.translate(x + w / 2f, y + bh / 2f - cfg.totemAnimHeight * .8f); q.scale(z * Math.max(.08f, Math.abs(turn)), z); ctx.drawItem(new ItemStack(Items.TOTEM_OF_UNDYING), -8, -8); q.popMatrix(); ctx.disableScissor(); } }
+                    ctx.drawText(textRenderer, String.format("%.1f Sekunden", cfg.totemAnimTime / 10f), x, y + bh + 6, Ui.MUTED, false);
+                    return;
+                }
                 if (search.isBlank() && subIndex() == 1) {
                     // Mini-Inventar mit Totems und anderen Items
                     Item[] demoItems = {Items.TOTEM_OF_UNDYING, Items.END_CRYSTAL, Items.TOTEM_OF_UNDYING, Items.ENDER_PEARL, Items.OBSIDIAN,
@@ -1260,6 +1324,7 @@ public class MainMenuScreen extends Screen {
     }
 
     private boolean clicked(Click click, boolean doubled) {
+        if (System.currentTimeMillis() < peek) { peek = 0; return true; }
         double mx = click.x(), my = click.y();
         if (click.button() > 1) for (Setting st : visible()) if (st instanceof Setting.KeyText k && k.mouse(click.button())) { ModConfig.save(); return true; }
         if (click.button() != 0) return super.mouseClicked(click, doubled);
@@ -1269,12 +1334,13 @@ public class MainMenuScreen extends Screen {
         if (searchFocused) { unfocusAll(); return true; }
         // Module in der Seitenleiste
         for (int i = 0; i < TABS.length; i++) {
-            if (Ui.in(mx, my, wx + 6, wy + navY + i * NAV_H, side - 12, NAV_H - 2)) {
+            if (inNav(my) && Ui.in(mx, my, wx + 6, navRow(i), side - 12, NAV_H - 2)) {
                 if (tab != i || !search.isBlank()) { tab = i; lastTab = i; scroll = 0; search = ""; unfocusAll(); confirmReset = false; confirmTabReset = false; }
                 return true;
             }
         }
-        if (Ui.in(mx, my, wx + 6, wy + navY + TABS.length * NAV_H, side - 12, NAV_H - 2)) { client.setScreen(new CosmeticsScreen(this)); return true; }
+        if (inNav(my) && Ui.in(mx, my, wx + 6, navRow(-1), side - 12, NAV_H - 2)) { client.setScreen(new CosmeticsScreen(this)); return true; }
+        if (!compact() && showPreview && Ui.in(mx, my, link()[0], link()[1] - 2, link()[2], 13)) { net.minecraft.client.gui.screen.ConfirmLinkScreen.open(this, DISCORD, true); return true; }
         // Hauptschalter
         if (search.isBlank() && hasMaster(tab) && Ui.in(mx, my, listX + listW - 22, wy + 12, 30, 18)) {
             masterSet.get(tab).accept(!masterGet.get(tab).get());
@@ -1333,6 +1399,7 @@ public class MainMenuScreen extends Screen {
     @Override
     public boolean mouseScrolled(double mx, double my, double h, double v) {
         if (editMode) { setScale(c().menuScale + (v > 0 ? 5 : -5)); ModConfig.save(); return true; }
+        if (mx / ms >= wx && mx / ms < wx + side && navMax > 0) { navScroll = Math.max(0, Math.min(navMax, navScroll - (int) (v * 14))); return true; }
         scroll -= v * 16;
         return true;
     }

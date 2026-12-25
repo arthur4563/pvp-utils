@@ -79,8 +79,8 @@ public final class Updater {
                 if (p.equals(own)) continue;
                 Matcher m = JAR.matcher(p.getFileName().toString());
                 if (m.matches() && compare(m.group(1), cur) < 0) {
-                    try { Files.deleteIfExists(p); System.out.println("[PvP Utils] Alte Version gelöscht: " + p.getFileName()); }
-                    catch (Exception e) { System.out.println("[PvP Utils] Konnte alte Version nicht löschen: " + p.getFileName()); }
+                    try { Files.deleteIfExists(p); System.out.println("[BankPvP] Alte Version gelöscht: " + p.getFileName()); }
+                    catch (Exception e) { System.out.println("[BankPvP] Konnte alte Version nicht löschen: " + p.getFileName()); }
                 }
             }
         } catch (Exception ignored) {}
@@ -97,7 +97,7 @@ public final class Updater {
         status = "prüfe…";
         Thread t = new Thread(() -> {
             try { run(manual, install); }
-            catch (Exception e) { status = "Fehler: " + e.getClass().getSimpleName(); System.out.println("[PvP Utils] Update-Check fehlgeschlagen: " + e); }
+            catch (Exception e) { status = "Fehler: " + e.getClass().getSimpleName(); System.out.println("[BankPvP] Update-Check fehlgeschlagen: " + e); }
             finally { running = false; }
         }, "PvPUtils-Updater");
         t.setDaemon(true);
@@ -113,7 +113,7 @@ public final class Updater {
             Thread t = worker; if (running && t != null) t.join(Math.max(1, end - System.currentTimeMillis())); // läuft gerade schon eine Suche?
             start(false, true); t = worker;
             if (t != null) t.join(Math.max(1, end - System.currentTimeMillis()));
-            System.out.println("[PvP Utils] Update beim Schließen: " + status);
+            System.out.println("[BankPvP] Update beim Schließen: " + status);
         } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
     }
 
@@ -133,7 +133,7 @@ public final class Updater {
         String cur = currentVersion();
         if (compare(tag, cur) <= 0) {
             status = "aktuell (" + cur + ")";
-            if (manual) toast("PvP Utils ist aktuell", "Version " + cur);
+            if (manual) toast("BankPvP Mod ist aktuell", "Version " + cur);
             return;
         }
         // passende Jar im Release finden
@@ -151,7 +151,7 @@ public final class Updater {
         Path own = ownJar();
         if (!ModConfig.get().updateAuto && !install || own == null || url == null) {
             status = "Update " + tag + " verfügbar";
-            toast("PvP Utils " + tag + " verfügbar", own == null ? "Bitte von GitHub laden" : "Im Menü installieren");
+            toast("BankPvP Mod " + tag + " verfügbar", own == null ? "Bitte von GitHub laden" : "Im Menü installieren");
             return;
         }
         Path target = own.getParent().resolve(name);
@@ -170,8 +170,8 @@ public final class Updater {
             Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING);
         }
         status = "Update " + tag + " installiert – Neustart nötig";
-        System.out.println("[PvP Utils] Update installiert: " + target.getFileName());
-        toast("PvP Utils " + tag + " installiert", "Wird beim nächsten Start geladen");
+        System.out.println("[BankPvP] Update installiert: " + target.getFileName());
+        toast("BankPvP Mod " + tag + " installiert", "Wird beim nächsten Start geladen");
     }
 
     private static void toast(String title, String text) {

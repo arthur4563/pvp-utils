@@ -1,7 +1,10 @@
 {
-  "key.pvputils.menu": "PvP-Utils-Menü öffnen",
-  "key.category.pvputils.main": "PvP Utils",
+  "key.pvputils.menu": "BankPvP-Menü öffnen",
+  "key.category.pvputils.main": "BankPvP Mod",
   "key.pvputils.lock": "Item sperren / entsperren",
   "key.pvputils.reset": "Zähler zurücksetzen (neue Runde)",
-  "key.pvputils.emote": "Emote-Rad (halten)"
+  "key.pvputils.emote": "Emote-Rad (halten)",
+  "key.pvputils.zoom": "Zoom (halten)",
+  "key.pvputils.hitbox": "Hitboxen an/aus",
+  "key.pvputils.dura": "Durability Guard an/aus"
 }

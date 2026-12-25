@@ -18,7 +18,7 @@ public final class PvpHud {
         MinecraftClient mc = MinecraftClient.getInstance();
         if (mc.options.hudHidden || mc.player == null) return;
         ModConfig c = ModConfig.get();
-        // Solange Tab (Spielerliste) gedrückt ist: alles von PvP Utils ausblenden
+        // Solange Tab (Spielerliste) gedrückt ist: alles von BankPvP Mod ausblenden
         if (c.hideOnTab && mc.currentScreen == null && mc.options.playerListKey.isPressed()) return;
         TotemCounter.render(ctx);
         dev.pvputils.warn.TotemWarning.render(ctx);

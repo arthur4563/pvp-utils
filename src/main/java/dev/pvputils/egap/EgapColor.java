@@ -64,7 +64,7 @@ public final class EgapColor {
             for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) o.setColorArgb(x, y, recolor(a.getColorArgb(x, y), rgb));
             Identifier t = Identifier.of("pvputils", "egap/" + next++);
             mc.getTextureManager().registerTexture(t, new NativeImageBackedTexture(() -> "pvputils egap", o)); m.tex = t;
-        } catch (Exception e) { System.out.println("[PvP Utils] Egap-Bild nicht lesbar: " + e); }
+        } catch (Exception e) { System.out.println("[BankPvP] Egap-Bild nicht lesbar: " + e); }
         if (MADE.size() > 32) { var it = MADE.values().iterator(); Made old = it.next(); it.remove(); if (old.tex != null) mc.getTextureManager().destroyTexture(old.tex); }
         return m;
     }

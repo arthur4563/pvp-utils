@@ -2,9 +2,10 @@
   "schemaVersion": 1,
   "id": "pvputils",
   "version": "${version}",
-  "name": "PvP Utils",
-  "description": "Blast Checker, Totem Pop Counter und InvSee-Übersicht in einer Mod. Rein clientseitig.",
+  "name": "BankPvP Mod",
+  "description": "PvP-Mod für Minecraft: Totem-Pops, Blast Checker, Cosmetics, Emotes, Effekte, Hitboxen, Himmel, Zoom und mehr. Rein clientseitig.",
   "authors": [],
+  "contact": { "homepage": "https://discord.gg/ffnhaKxzAT", "sources": "https://github.com/arthur4563/pvp-utils" },
   "license": "MIT",
   "environment": "client",
   "entrypoints": {

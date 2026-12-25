@@ -20,4 +20,5 @@ for f in os.listdir(T):
     s=s.replace('boolean dropped = mc.player.drop(false);','int before = mc.player.getMainHandItem().getCount(); mc.gameMode.dropItem(mc.player, false); boolean dropped = mc.player.getMainHandItem().getCount() < before;')
     s=s.replace('"xyzoom"));','"xyzoom")); fake.setId(765432);')
     s=re.sub(r'"onMouseClick",\s*net\.minecraft\.world\.inventory\.Slot\.class','"slotClicked", net.minecraft.client.gui.components.inventory.SlotWidget.class',s); s=s.replace('m.invoke(screen, slot, slotId, button, type);','net.minecraft.client.gui.components.inventory.SlotWidget w = slot == null ? null : new net.minecraft.client.gui.components.inventory.SlotWidget(slot, mc, 176, 0, 0, net.minecraft.client.gui.components.inventory.SlotWidget.defaultTooltip(mc)); m.invoke(screen, w, slotId, button, type);')
+    s=s.replace('onFilesDropped(','onFilesDrop(').replace('g.text("BP"','g.drawString("BP"').replace('g.text("FOTO"','g.drawString("FOTO"').replace('.getDayTime()','.getOverworldClockTime()').replace('mc.level.getLevelData().getOverworldClockTime()','mc.getSingleplayerServer().overworld().getOverworldClockTime()')
     wr(T+f,s)

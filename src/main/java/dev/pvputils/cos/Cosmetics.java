@@ -100,7 +100,7 @@ public final class Cosmetics {
         Random r = new Random(); boolean wings = r.nextInt(3) > 0;
         pick(Cat.HEAD, r, r.nextInt(5) > 0); pick(Cat.FACE, r, r.nextInt(3) == 0); pick(Cat.BACK, r, wings); pick(Cat.CAPE, r, !wings); pick(Cat.AURA, r, r.nextInt(3) == 0); pick(Cat.PET, r, r.nextInt(2) == 0); pick(Cat.SHOULDER, r, r.nextInt(4) == 0); pick(Cat.ARMOR, r, r.nextInt(3) == 0); pick(Cat.TAIL, r, r.nextInt(4) == 0); pick(Cat.SHOES, r, r.nextInt(2) == 0); pick(Cat.TRAIL, r, r.nextInt(3) == 0);
     }
-    private static void pick(Cat k, Random r, boolean on) { List<Def> l = CosLibrary.of(k); pick(k, on ? l.get(r.nextInt(l.size())).key() : null); }
+    private static void pick(Cat k, Random r, boolean on) { List<Def> l = CosLibrary.of(k).stream().filter(d -> !d.key().equals(Capes.KEY)).toList(); pick(k, on ? l.get(r.nextInt(l.size())).key() : null); }
 
     // ------------------------------------------------------------ Nachschwingen (Stoff, Zipfel, Laterne)
     private static float swing, side, vSwing, vSide, lastYaw; private static long at;

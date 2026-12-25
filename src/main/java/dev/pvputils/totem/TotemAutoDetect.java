@@ -109,7 +109,7 @@ public final class TotemAutoDetect {
         if (c.totemAutoMessage && dev.pvputils.sync.Team.on() && mc.inGameHud != null) {
             ItemStack shown = value.isEmpty() ? new ItemStack(Items.TOTEM_OF_UNDYING)
                     : new ItemStack(Registries.ITEM.get(Identifier.tryParse(value)));
-            mc.inGameHud.getChatHud().addMessage(Text.literal("[PvP Utils] ").formatted(Formatting.DARK_AQUA)
+            mc.inGameHud.getChatHud().addMessage(Text.literal("[BankPvP] ").formatted(Formatting.DARK_AQUA)
                     .append(Text.literal("Neues Server-Totem erkannt: ").formatted(Formatting.GRAY))
                     .append(shown.getName().copy().formatted(Formatting.GOLD)));
         }

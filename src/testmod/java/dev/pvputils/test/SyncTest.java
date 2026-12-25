@@ -44,6 +44,8 @@ final class SyncTest {
         mc.world.removeEntity(v.getId(), Entity.RemovalReason.DISCARDED); return PopEffects.lastKey();
     }
 
+    private static int status(String p) { try { return HTTP.send(java.net.http.HttpRequest.newBuilder(URI.create(System.getenv("PVPU_SYNC") + p)).build(), java.net.http.HttpResponse.BodyHandlers.discarding()).statusCode(); } catch (Exception e) { return -1; } }
+
     static void add(MinecraftClient mc, List<CosTest.Shot> l) {
         String url = System.getenv("PVPU_SYNC"); if (url == null) { ck("PVPU_SYNC fehlt", false); return; }
         var file = net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve("pvputils.json");
@@ -82,6 +84,15 @@ final class SyncTest {
                 w[0].sendText("{\"id\":\"" + MATE + "\",\"key\":\"" + "c".repeat(32) + "\",\"emote\":\"floss\"}", true).join(); t0 = System.nanoTime(); while (dev.pvputils.emote.Emotes.of(990001) == null && System.nanoTime() - t0 < 2_000_000_000L) { dev.pvputils.emote.Emotes.tick(mc); Thread.sleep(5); } ck("Emote vom Kollegen nach " + (System.nanoTime() - t0) / 1_000_000 + " ms", dev.pvputils.emote.Emotes.of(990001) != null); w[0].abort(); } catch (Exception e) { ck("Emote " + e, false); }
             dev.pvputils.emote.Emotes.stop(mc); mc.options.setPerspective(Perspective.FIRST_PERSON);
         }));
+        String[] ch = new String[1];
+        if (System.getenv("PVPU_ALT") == null) l.add(new CosTest.Shot(null, 90, () -> { try {
+            // Kollege lädt einen eigenen Umhang hoch, ich auch
+            var b = new java.awt.image.BufferedImage(160, 128, 1); var g = b.createGraphics(); g.setColor(new java.awt.Color(0x20C060)); g.fillRect(0, 0, 160, 128); g.setColor(java.awt.Color.WHITE); g.fillOval(16, 30, 48, 48); g.dispose(); var o = new java.io.ByteArrayOutputStream(); javax.imageio.ImageIO.write(b, "png", o); ch[0] = dev.pvputils.cos.Capes.sum(o.toByteArray());
+            ck("Umhang vom Kollegen hochgeladen", http("/v1/cape", "{\"id\":\"" + MATE + "\",\"key\":\"" + "c".repeat(32) + "\",\"img\":\"" + java.util.Base64.getEncoder().encodeToString(o.toByteArray()) + "\"}").contains(ch[0])); http("/v1/me", "{\"id\":\"" + MATE + "\",\"key\":\"" + "c".repeat(32) + "\",\"data\":{\"p\":{\"head\":\"kabuto\",\"cape\":\"eigen\"},\"h\":\"" + ch[0] + "\",\"k\":{\"style\":\"zug\",\"size\":120}}}");
+            dev.pvputils.cos.Capes.wear(dev.pvputils.cos.Capes.add(List.of(CapeTest.file("sync.png", 400, 640, false)))); mc.player.setYaw(0);
+            mate.setYaw(180); mate.setBodyYaw(180); mate.setHeadYaw(180); } catch (Exception e) { e.printStackTrace(); ck("Umhang-Austausch", false); } }));
+        if (System.getenv("PVPU_ALT") == null) l.add(new CosTest.Shot("sync_cape", 30, () -> { mate.setBodyYaw(0); mate.setHeadYaw(0); mate.setYaw(0); }));
+        if (System.getenv("PVPU_ALT") == null) l.add(new CosTest.Shot(null, 4, () -> { var k = Sync.look(MATE); ck("Umhang vom Kollegen geladen", k != null && ch[0].equals(k.cape) && k.def(Cat.CAPE) != null); String h = dev.pvputils.cos.Capes.hash(); ck("Mein Umhang beim Dienst (" + h + ")", h != null && http("/v1/list", null).contains("\"h\":\"" + h + "\"") && status("/v1/cape/" + h) == 200); ModConfig.get().syncCapes = false; ck("Schalter aus = kein fremder Umhang", k != null && k.def(Cat.CAPE) == null); ModConfig.get().syncCapes = true; dev.pvputils.cos.Capes.delete("sync.png"); Cosmetics.pick(Cat.CAPE, "nebula"); }));
         l.add(new CosTest.Shot("sync_aus", 12, () -> { PopEffects.testAt = -1; PopEffects.clear(); ModConfig.get().syncShow = false; }));
         l.add(new CosTest.Shot("sync_schleicht", 12, () -> { ModConfig.get().syncShow = true; mate.setSneaking(true); mate.setPose(net.minecraft.entity.EntityPose.CROUCHING); }));
         l.add(new CosTest.Shot("sync_unsichtbar", 12, () -> { mate.setSneaking(false); mate.setPose(net.minecraft.entity.EntityPose.STANDING); mate.setInvisible(true); }));

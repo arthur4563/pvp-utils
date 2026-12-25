@@ -226,6 +226,24 @@ public final class CosRender {
         float s = outfitScale(w, h); CosGui.add(ctx, v.out, x, y, w, h, s, 0, s * 17.5f, null);
     }
 
+    /** Eigene Figur mit einem Umhang-Bild, für den Cape-Manager. */
+    public static void caped(DrawContext ctx, Identifier cape, int x, int y, int w, int h, float yaw) {
+        Cos g = new Cos(); float t = System.currentTimeMillis() % 3_600_000L / 1000f; g.rx(6).ry(yaw).doll(CosSkins.self(), new Pose().arms(2, -2)).push().move(0, 24, -2.7).rx(9 + Cos.sin(t * 1.7) * 2).cape(cape).pop(); float s = Math.min(h / 38f, w / 26f); CosGui.add(ctx, g.out, x, y, w, h, s, 0, s * 16.5f, null);
+    }
+
+    /** Vorschau: eigene Figur mit der Hitbox nach den Einstellungen. */
+    public static void hitbox(DrawContext ctx, dev.pvputils.config.ModConfig c, int x, int y, int w, int h, float yaw) {
+        Cos g = new Cos(); g.rx(14).ry(yaw).push().scale(.9375).doll(CosSkins.self(), new Pose().arms(0, 0)).pop(); float s = Math.min(h / 46f, w / 34f); boolean hurt = c.hitHurt && System.currentTimeMillis() % 4000 > 3400;
+        int col = hurt ? c.hitHurtColor : c.hitRainbow ? java.awt.Color.HSBtoRGB((System.currentTimeMillis() % 4000) / 4000f, .75f, 1) : c.hitColor, a = Math.round(c.hitAlpha * 2.55f) << 24; double lw = Math.max(.12, c.hitWidth / 10. / s / dev.pvputils.ui.Ui.guiScale() / 2), k = 16;
+        List<double[]> ls = new java.util.ArrayList<>();
+        dev.pvputils.play.Hitbox.shape(c, -.3, 0, -.3, .3, 1.8, .3, 1.62, 0, 0, 1, col, new dev.pvputils.play.Hitbox.Pen() {
+            @Override public void line(double x1, double y1, double z1, double x2, double y2, double z2, int rgb) { ls.add(new double[]{x1 * k, y1 * k, z1 * k, x2 * k, y2 * k, z2 * k, a | rgb & 0xFFFFFF}); }
+            @Override public void face(double[] p, int argb) { double[] q = p.clone(); for (int i = 0; i < 12; i++) q[i] *= k; g.face(q, argb); }
+        });
+        for (double[] q : ls) g.line(q[0], q[1], q[2], q[3], q[4], q[5], lw, (int) (long) q[6]);
+        CosGui.add(ctx, g.out, x, y, w, h, s, 0, s * 15.5f, null);
+    }
+
     /** Eigene Figur, die ein Emote vormacht, im Feld (x, y, w, h). Ruhende Karten laufen etwas langsamer. */
     public static void figure(DrawContext ctx, dev.pvputils.emote.Emotes.Emote e, int x, int y, int w, int h, float yaw, boolean active, net.minecraft.client.gui.ScreenRect clip) {
         float t = dev.pvputils.emote.Emotes.clock() * (active ? 1 : .75f) + (active ? 0 : e.key().hashCode() % 7), d = e.time() > 0 ? e.time() + .5f : 0; if (d > 0) t = t % d;

@@ -1,4 +1,4 @@
-# PvP Utils
+# BankPvP Mod
 
 Fabric-Mod für Minecraft 1.21.11 (nur Client).
 
@@ -10,6 +10,11 @@ Fabric-Mod für Minecraft 1.21.11 (nur Client).
 - **Item Lock**: gesperrte Items können nicht gedroppt werden (Taste K)
 - **Pop- und Kill-Effekte**: 70 eigene Effekte mit Live-Galerie, Favoriten und Zufall
 - **Cosmetics**: 218 eigene 3D-Modelle und Umhänge, Flaggen von über 230 Ländern mit Bewegung (Kopf, Gesicht, Flügel, Schulter, Rüstung, Schwanz, Schuhe, Fußspur, Begleiter, Waffen, Totem), auch mit dem Skin von Freunden
+- **Gameplay**: Fullbright, kein Nebel, klares Wasser, Zoom (C halten), eigene Zeit und eigenes Wetter, realistischer Himmel oder eigene Himmel-Bilder, Nordlichter, Wolken, Partikel, niedriges Feuer, Farbfilter, Schlag-Animation. Alles nur Optik bei dir
+- **Hitboxen**: Form, Farben, Dicke, Füllung, Augen- und Blicklinie mit Vorschau; wie F3+B nie durch Wände und nie bei Unsichtbaren
+- **Durability Guard**: stoppt Werkzeuge kurz vor dem Kaputtgehen (Prozent oder Haltbarkeit, Ausnahmen, Taste)
+- **Pop-Animation**: Größe, Dauer, Höhe und Drehung vom Totem im Bild
+- **Cape-Manager**: eigene Bilder als Umhang, andere mit der Mod sehen sie
 - **Auto-Text**: bis zu 10 Texte oder Befehle auf eigene Tasten legen (auch Seitentasten der Maus)
 - **Egap-Färber**: Goldäpfel in eigener Farbe, klappt mit jedem Texturen-Paket
 - **Emotes**: 57 Tänze, Gesten und Akrobatik mit Emote-Rad (Taste B halten), andere mit der Mod sehen sie live
@@ -20,7 +25,8 @@ Fabric-Mod für Minecraft 1.21.11 (nur Client).
 ## Cosmetics von anderen sehen
 Wer die Mod hat, sieht die Cosmetics und den Kill-Effekt von anderen, die sie auch haben. Dafür schickt die Mod die
 eigene Spieler-ID (UUID) und das Outfit an einen kleinen Dienst (Ordner [`server`](server)). Namen von Freunden gehen nur
-mit, wenn das Outfit ihren Skin zeigt. Chat oder der Server, auf dem man spielt, werden nicht gesendet.
+mit, wenn das Outfit ihren Skin zeigt. Trägst du einen eigenen Umhang aus dem
+Cape-Manager, geht auch das verkleinerte Umhang-Bild (160x128) mit und ist für alle mit der Mod sichtbar. Chat oder der Server, auf dem man spielt, werden nicht gesendet.
 Ausschalten: Effekte → Andere Spieler → „Mein Outfit teilen“, das Outfit wird dann beim Dienst gelöscht.
 
 ## Installation
@@ -34,6 +40,8 @@ Menü: **Rechte Shift-Taste**.
 ./gradlew build
 ```
 Die Jar liegt danach in `build/libs/`.
+
+Discord: https://discord.gg/ffnhaKxzAT
 
 ## Jars ohne Auto-Update
 `tools/mc26/jar.sh` baut nach `build/jars/` die Fassungen ohne Auto-Update für Minecraft 1.21.11 und 26.4.x (gleicher Stand wie die normale Version). Unterschiede zwischen den Minecraft-Versionen stehen in `tools/mc26/port.py`.

@@ -48,7 +48,7 @@ public final class RoundReset {
         ModConfig c = ModConfig.get();
         if (!c.roundReset || c.roundWords == null || c.roundWords.isBlank() || message == null) return;
         String s = message.getString();
-        if (s.startsWith("[PvP Utils]")) return; // eigene Meldungen nie
+        if (s.startsWith("[BankPvP]")) return; // eigene Meldungen nie
         String low = s.toLowerCase(Locale.ROOT);
         for (String w : c.roundWords.split(",")) {
             String t = w.trim().toLowerCase(Locale.ROOT);

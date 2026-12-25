@@ -1,4 +1,4 @@
-# PvP Utils Sync
+# BankPvP Mod Sync
 Kleiner Dienst, über den sich Spieler mit der Mod gegenseitig ihre Cosmetics und Kill-Effekte zeigen.
 Läuft kostenlos bei Cloudflare.
 
@@ -13,7 +13,8 @@ Läuft kostenlos bei Cloudflare.
 ## Was gespeichert wird
 Spieler-UUID, Outfit, Zeitpunkt der letzten Meldung und die Prüfsumme eines Zufalls-Schlüssels, damit niemand das Outfit
 eines anderen ändern kann. Der Dienst speichert keine IP-Adressen und erfährt nicht, wer auf welchem Server spielt.
-Outfits von Leuten, die 45 Tage nicht da waren, werden gelöscht.
+Outfits von Leuten, die 45 Tage nicht da waren, werden gelöscht. Eigene Umhang-Bilder (höchstens 24 KB, genau 160x128) werden
+gelöscht, sobald das Outfit nicht mehr darauf verweist. Ein Bild sperren: seine Prüfsumme in `BLOCKED` in `src/index.js` eintragen.
 
 ## Testen
 `npm install`, `npm run dev`, dann `node test.mjs http://localhost:8787`

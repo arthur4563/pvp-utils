@@ -149,6 +149,9 @@ final class CosTest {
             }
             dev.pvputils.cos.CosRender.reuse = true;
         }));
+        if (only.contains("cape")) CapeTest.add(mc, l);
+        if (only.contains("sky")) PlayTest.sky(mc, l);
+        if (only.contains("play")) PlayTest.rest(mc, l);
         if (only.contains("text")) TextTest.add(mc, l);
         if (only.contains("emote")) {
             l.add(new Shot(null, 4, () -> { ModConfig.get().cosPick.clear(); mc.setScreen(null); mc.options.hudHidden = true;

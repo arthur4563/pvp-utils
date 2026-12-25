@@ -28,6 +28,7 @@ public final class PvpUtilsClient implements ClientModInitializer {
     public static KeyBinding lockKey;
     public static KeyBinding resetKey;
     public static KeyBinding emoteKey;
+    public static KeyBinding zoomKey, hitKey, duraKey;
 
     @Override
     public void onInitializeClient() {
@@ -42,6 +43,9 @@ public final class PvpUtilsClient implements ClientModInitializer {
         lockKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.pvputils.lock", InputUtil.Type.KEYSYM, InputUtil.GLFW_KEY_K, category));
 
         emoteKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.pvputils.emote", InputUtil.Type.KEYSYM, InputUtil.GLFW_KEY_B, category));
+        zoomKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.pvputils.zoom", InputUtil.Type.KEYSYM, InputUtil.GLFW_KEY_C, category));
+        hitKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.pvputils.hitbox", InputUtil.Type.KEYSYM, InputUtil.UNKNOWN_KEY.getCode(), category));
+        duraKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.pvputils.dura", InputUtil.Type.KEYSYM, InputUtil.UNKNOWN_KEY.getCode(), category));
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             dev.pvputils.emote.Emotes.tick(client);
@@ -57,6 +61,8 @@ public final class PvpUtilsClient implements ClientModInitializer {
             dev.pvputils.warn.ArmorWarning.tick(client);
             dev.pvputils.round.RoundReset.tick(client);
             while (resetKey.wasPressed()) dev.pvputils.round.RoundReset.reset("Taste");
+            while (hitKey.wasPressed()) if (client.currentScreen == null) dev.pvputils.play.Hitbox.toggle(client);
+            while (duraKey.wasPressed()) if (client.currentScreen == null) dev.pvputils.play.DuraGuard.toggle(client);
             while (lockKey.wasPressed()) {
                 if (client.player != null && client.currentScreen == null) {
                     ItemStack s = client.player.getMainHandStack();
@@ -86,6 +92,8 @@ public final class PvpUtilsClient implements ClientModInitializer {
                 return false;
             });
         });
+        net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents.AFTER_ENTITIES.register(dev.pvputils.play.Sky::render);
+        net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents.AFTER_ENTITIES.register(dev.pvputils.play.Hitbox::render);
         net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents.AFTER_ENTITIES.register(dev.pvputils.fx.NeonRings::render);
         net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents.AFTER_ENTITIES.register(dev.pvputils.fx.PopEffects::render);
         net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents.AFTER_ENTITIES.register(dev.pvputils.fx.PearlTrails::render);

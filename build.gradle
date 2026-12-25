@@ -5,7 +5,7 @@ version = project.mod_version
 group = 'dev.pvputils'
 // gradlew build -PohneUpdate baut die Fassung ohne Auto-Update (eigener Name, damit die andere Fassung sie nicht als alte Version löscht)
 def ohneUpdate = project.hasProperty('ohneUpdate')
-base { archivesName = ohneUpdate ? 'PvPUtils-ohne-Update' : 'pvp-utils' }
+base { archivesName = ohneUpdate ? 'BankPvP-Mod-ohne-Update' : 'pvp-utils' }
 repositories { maven { url = 'https://repo1.maven.org/maven2/' } }
 dependencies {
     minecraft "com.mojang:minecraft:${project.minecraft_version}"

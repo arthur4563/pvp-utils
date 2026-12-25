@@ -60,7 +60,7 @@ public class CosmeticsScreen extends Screen {
 
     // ------------------------------------------------------------ Leiste mit Einstellungen
 
-    private enum Ctl { SIZE, MODE, HUE, PLACE, RESET, FLY, LAND, SEARCH, FIRST, ELYTRA, TOTEM_GUI, WEAPON_FOR, FRIEND, ADD, FOLDER }
+    private enum Ctl { SIZE, MODE, HUE, PLACE, RESET, FLY, LAND, SEARCH, FIRST, ELYTRA, TOTEM_GUI, WEAPON_FOR, FRIEND, ADD, FOLDER, CAPES }
     private record Item(Ctl id, int x, int y, int w, String arg) {}
     private final List<Item> bar = new ArrayList<>();
     private static boolean usesFriends(Cat k) { return CosLibrary.of(k).stream().anyMatch(Def::friend); }
@@ -73,6 +73,7 @@ public class CosmeticsScreen extends Screen {
         measure(); bar.clear(); fx = gx; fy = wy + HEAD + 2;
         if (!place() && CosLibrary.of(cat).stream().anyMatch(CosLibrary::land)) put(Ctl.LAND, tw(landText()) + 36, null);
         if (lands()) { put(Ctl.SEARCH, 116, null); gridY = fy + 22; return; }
+        if (cat == Cat.CAPE && !place()) put(Ctl.CAPES, tw("Cape-Manager") + 16, null);
         if (cat != Cat.SKIN) put(Ctl.SIZE, 118, null);
         if (cat != Cat.SKIN && cat != Cat.TRAIL && Cosmetics.pick(cat) != null) put(Ctl.PLACE, tw(placeText()) + 14, null);
         if (place()) { put(Ctl.RESET, tw("Zurücksetzen") + 14, null); if (!Cosmetics.placed(cat)) bar.removeLast(); /* Platz bleibt frei, sonst rutschen die Regler unter der Maus weg */ gridY = fy + 22; return; }
@@ -154,7 +155,7 @@ public class CosmeticsScreen extends Screen {
         if (lands()) countries(ctx, mx, my); else if (place()) sliders(ctx, mx, my); else grid(ctx, mx, my);
         preview(ctx);
         boolean h = System.currentTimeMillis() < hintUntil;
-        String f = h ? hint : !c().cosOn ? "Cosmetics sind ausgeschaltet (Schalter oben)." : CosLibrary.count() + (c().syncShare && dev.pvputils.sync.Sync.connected() ? " Cosmetics. Andere mit PvP Utils sehen dein Outfit auch." : c().syncShare ? " Cosmetics. Gerade siehst nur du dein Outfit (nicht verbunden)." : " Cosmetics. Nur du siehst dein Outfit (Teilen ist aus).");
+        String f = h ? hint : !c().cosOn ? "Cosmetics sind ausgeschaltet (Schalter oben)." : CosLibrary.count() + (c().syncShare && dev.pvputils.sync.Sync.connected() ? " Cosmetics. Andere mit der Mod sehen dein Outfit auch." : c().syncShare ? " Cosmetics. Gerade siehst nur du dein Outfit (nicht verbunden)." : " Cosmetics. Nur du siehst dein Outfit (Teilen ist aus).");
         ctx.drawText(textRenderer, Setting.fit(f, ww - 24), wx + 12, wy + wh - 13, h ? Ui.accent() : Ui.MUTED, false);
     }
 
@@ -193,6 +194,7 @@ public class CosmeticsScreen extends Screen {
                 String s = typing ? input + ((System.currentTimeMillis() / 500) % 2 == 0 ? "_" : "") : "+ Name vom Kumpel";
                 ctx.drawText(textRenderer, Setting.fit(s, it.w - 12), it.x + 7, ty, typing ? Ui.TEXT : Ui.MUTED, false);
             }
+            case CAPES -> { chip(ctx, it, true, mx, my); ctx.drawText(textRenderer, "Cape-Manager", it.x + 8, ty, Ui.textOn(Ui.accent()), false); }
             case FOLDER -> { chip(ctx, it, false, mx, my); ctx.drawText(textRenderer, "Skin-Ordner", it.x + 7, ty, Ui.TEXT, false); }
         }
     }
@@ -356,6 +358,7 @@ public class CosmeticsScreen extends Screen {
         List<Def> l = CosLibrary.of(cat);
         for (int i = 0; i <= l.size(); i++) if (Ui.in(mx, my, gx + i % cols * (cw + GAP), gridY + i / cols * (ch + GAP) - (int) scroll, cw, ch)) {
             Def d = i == 0 ? null : l.get(i - 1);
+            if (d != null && d.key().equals(dev.pvputils.cos.Capes.KEY) && dev.pvputils.cos.Capes.own(c().capeOwn) == null) { ModConfig.save(); client.setScreen(new CapeScreen(this)); return; }
             Cosmetics.pick(cat, d == null || d.key().equals(Cosmetics.pick(cat)) ? null : d.key());
             if (d != null && d.friend() && Cosmetics.friends().isEmpty()) hint("Noch kein Kumpel eingetragen: Bis dahin wird dein eigener Skin benutzt.");
             ModConfig.save(); return;
@@ -380,11 +383,15 @@ public class CosmeticsScreen extends Screen {
                 if (removable(it.arg) && mx > it.x + it.w - 14) { c().cosFriends.remove(it.arg); c().cosFriendOf.values().removeIf(it.arg::equals); }
                 else { Cosmetics.friendOf(cat, it.arg); if (CosSkins.state(it.arg) == CosSkins.State.MISSING) hint("Skin von " + it.arg + " nicht gefunden. Stimmt der Name?"); }
             }
+            case CAPES -> { ModConfig.save(); client.setScreen(new CapeScreen(this)); return; }
             case ADD -> { typing = true; return; }
             case FOLDER -> { try { java.nio.file.Files.createDirectories(CosSkins.FOLDER); net.minecraft.util.Util.getOperatingSystem().open(CosSkins.FOLDER); CosSkins.reload(); hint("Skin-Bild (64x64 PNG) in den Ordner legen, dann erscheint es hier."); } catch (Exception e) { hint("Ordner: config/pvputils-skins"); } return; }
         }
         ModConfig.save(); layout();
     }
+
+    /** Bild hineingezogen = neuer Umhang. */
+    @Override public void onFilesDropped(List<java.nio.file.Path> files) { CapeScreen s = new CapeScreen(this); client.setScreen(s); s.onFilesDropped(files); }
 
     private void addFriend() {
         typing = false; String n = input.trim(); input = "";

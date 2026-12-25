@@ -6,6 +6,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import dev.pvputils.config.ModConfig;
+import dev.pvputils.cos.Capes;
 import dev.pvputils.cos.CosLibrary;
 import dev.pvputils.cos.CosLibrary.Cat;
 import dev.pvputils.cos.CosSkins;
@@ -39,7 +40,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Tauscht Cosmetics und Kill-Effekt mit anderen aus, die auch PvP Utils haben (Dienst: Ordner server/ im Repository).
+ * Tauscht Cosmetics und Kill-Effekt mit anderen aus, die auch BankPvP Mod haben (Dienst: Ordner server/ im Repository).
  * Verschickt werden nur die eigene Spieler-UUID und das Outfit, und nur, wenn "Mein Outfit teilen" an ist.
  * Geladen wird immer die ganze Liste: Der Dienst erfährt nicht, wer auf welchem Server ist.
  */
@@ -66,6 +67,18 @@ public final class Sync {
     public static Look look(UUID id) { Peer p = PEERS.get(id); return p == null ? null : p.look; }
     /** Kill-Effekt eines anderen Spielers oder null. */
     public static PopEffects.Style kill(UUID id) { Peer p = id == null ? null : PEERS.get(id); return p == null ? null : p.kill; }
+    private static final java.util.concurrent.ExecutorService LOADER = java.util.concurrent.Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(r, "BankPvP-Capes"); t.setDaemon(true); return t; });
+    /** Umhang-Bild von jemand anderem laden (im Hintergrund). */
+    public static void cape(String hash, java.util.function.Consumer<byte[]> done) {
+        String u = url; HttpClient h = http; if (u == null || h == null || !hash.matches("[0-9a-f]{32}")) return;
+        LOADER.execute(() -> { try { var r = h.send(HttpRequest.newBuilder(URI.create(u + "/v1/cape/" + hash)).header("User-Agent", "pvp-utils").timeout(Duration.ofSeconds(15)).GET().build(), HttpResponse.BodyHandlers.ofInputStream()); try (InputStream in = r.body()) { byte[] d = in.readNBytes(40_000); if (r.statusCode() == 200) done.accept(d); } } catch (Exception ignored) {} });
+    }
+    private static String capeUp; private static long capeAt;
+    /** Eigenes Umhang-Bild hochladen, bevor das Outfit darauf verweist. true = kann losgehen */
+    private static boolean capeReady(UUID id, String m, long now) {
+        if (m == null || !m.contains("\"h\":\"")) { capeUp = null; return true; } String h = JsonParser.parseString(m).getAsJsonObject().get("h").getAsString(); if (h.equals(capeUp)) return true; byte[] d = Capes.data(h); if (d == null || now - capeAt < 1500) return d == null; capeAt = now;
+        try { var r = http.send(HttpRequest.newBuilder(URI.create(url + "/v1/cape")).header("User-Agent", "pvp-utils").header("Content-Type", "application/json").timeout(Duration.ofSeconds(15)).POST(HttpRequest.BodyPublishers.ofString("{\"id\":\"" + id + "\",\"key\":\"" + key + "\",\"img\":\"" + java.util.Base64.getEncoder().encodeToString(d) + "\"}")).build(), HttpResponse.BodyHandlers.discarding()); if (r.statusCode() == 429) { capeAt = now + 10_000; return false; } capeUp = h; return true; } catch (Exception e) { return true; }
+    }
     /** Läuft der Austausch gerade? */
     public static boolean connected() { return status.startsWith("Verbunden"); }
     public static int count() { return PEERS.size(); }
@@ -101,6 +114,7 @@ public final class Sync {
             String fr = d.friend() ? Cosmetics.friendOf(k) : null; if (fr != null && c.cosFriends.contains(fr)) f.addProperty(n, fr);
         }
         if (c.cosWeaponFor != 0) x.addProperty("w", c.cosWeaponFor); if (c.cosElytra != 1) x.addProperty("e", c.cosElytra);
+        if (Capes.KEY.equals(p.has("cape") ? p.get("cape").getAsString() : "")) { String h = Capes.hash(); if (h != null) o.addProperty("h", h); }
         o.add("p", p); o.add("s", s); o.add("m", m); o.add("c", col); o.add("f", f); o.add("t", t0); if (la.size() > 0) o.add("l", la); o.add("o", x);
         if (PopEffects.on(true)) {
             PopEffects.Style t = PopEffects.own(true); JsonObject k = new JsonObject(); JsonArray fav = new JsonArray(); if (t.key().equals(PopEffects.RANDOM)) t.fav().stream().limit(40).forEach(fav::add);
@@ -140,7 +154,7 @@ public final class Sync {
         }
         if (now - pingAt > 40_000) { pingAt = now; ws.sendText("ping", true); }
         // höchstens 4x pro Sekunde und erst, wenn das Letzte angekommen ist: so ist immer der neueste Stand unterwegs
-        if (id != null && !refused && now - sendAt > 250 && (!waiting || now - sendAt > 8000)) { loadKey(); if (sentAt == 0 ? m != null || stored : m == null ? stored : !m.equals(sent)) { keepKey(); sendAt = sentAt = now; waiting = true; sent = m; ws.sendText(body(id, m), true); } }
+        if (id != null && !refused && now - sendAt > 250 && (!waiting || now - sendAt > 8000)) { loadKey(); if ((sentAt == 0 ? m != null || stored : m == null ? stored : !m.equals(sent)) && capeReady(id, m, now)) { keepKey(); sendAt = sentAt = now; waiting = true; sent = m; ws.sendText(body(id, m), true); } }
         String em = emoteOut; if (em != null) { emoteOut = null; if (id != null && key != null && !refused && stored) ws.sendText("{\"id\":\"" + id + "\",\"key\":\"" + key + "\",\"emote\":\"" + em + "\"}", true); }
         fails = 0; return true;
     }
@@ -229,6 +243,7 @@ public final class Sync {
             if (t.has(n) && t.get(n).isJsonArray() && t.getAsJsonArray(n).size() == 6) { int[] v = new int[6]; for (int i = 0; i < 6; i++) { int max = i < 3 ? Cosmetics.MOVE : Cosmetics.TURN; v[i] = Math.max(-max, Math.min(max, t.getAsJsonArray(n).get(i).getAsInt())); } place.put(n, v); }
         }
         Look look = pick.isEmpty() ? null : new Look(pick, size, mode, color, friend, place, land, num(x, "w", 0, 0, 2), num(x, "e", 1, 0, 2));
+        if (look != null && o.has("h") && o.get("h").isJsonPrimitive() && o.get("h").getAsString().matches("[0-9a-f]{32}")) look.cape = o.get("h").getAsString();
         PopEffects.Style kill = null; JsonObject k = sub(o, "k");
         if (k.has("style")) {
             String st = k.get("style").getAsString(); List<String> fav = new ArrayList<>();

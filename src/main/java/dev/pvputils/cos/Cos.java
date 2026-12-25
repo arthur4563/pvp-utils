@@ -95,6 +95,17 @@ public final class Cos {
         if (glow) out.add(new Q(glows, Kind.SHINE, o, u, v, n, u0, v0, u1, v1, c));
     }
 
+    /** Linie von a nach b, für Vorschauen, bei denen man entlang der Tiefe schaut; w = halbe Dicke. */
+    public Cos line(double x1, double y1, double z1, double x2, double y2, double z2, double w, int argb) {
+        Vector3f a = m.transformPosition(new Vector3f((float) x1, (float) y1, (float) z1)), b = m.transformPosition(new Vector3f((float) x2, (float) y2, (float) z2)), d = new Vector3f(b).sub(a), s = new Vector3f(d.y, -d.x, 0); float l = s.length(); if (l < 1e-3f) return this; s.mul((float) w / l); Vector3f e = new Vector3f(d).normalize((float) w * .9f); a.sub(e); d.add(e).add(e);
+        float u = (Sp.SOLID.x + Sp.SOLID.w / 2f) / 1024f, v = (Sp.SOLID.y + Sp.SOLID.h / 2f) / 2176f; out.add(new Q(FX, Kind.GLOW, new Vector3f(a).sub(s), s.mul(2), d, new Vector3f(0, 0, 1), u, v, u, v, argb)); return this;
+    }
+    /** Farbige Fläche aus vier Ecken (Parallelogramm). */
+    public Cos face(double[] p, int argb) {
+        Vector3f a = m.transformPosition(new Vector3f((float) p[0], (float) p[1], (float) p[2])), b = m.transformPosition(new Vector3f((float) p[3], (float) p[4], (float) p[5])), c = m.transformPosition(new Vector3f((float) p[9], (float) p[10], (float) p[11]));
+        float u = (Sp.SOLID.x + Sp.SOLID.w / 2f) / 1024f, v = (Sp.SOLID.y + Sp.SOLID.h / 2f) / 2176f; out.add(new Q(FX, Kind.GLOW, a, b.sub(a), c.sub(a), new Vector3f(0, 0, 1), u, v, u, v, argb)); return this;
+    }
+
     /** Leucht-Bild aus dem Effekt-Atlas, dreht sich zum Betrachter. */
     public Cos bill(Sp s, double x, double y, double z, double r, double rot, int rgb, double a) {
         Vector3f c = m.transformPosition(new Vector3f((float) x, (float) y, (float) z)); float k = m.getScale(new Vector3f()).y * (float) r, co = cos(rot), si = sin(rot);

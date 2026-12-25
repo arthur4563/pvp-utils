@@ -41,7 +41,7 @@ public final class CosModel {
                 }
                 ALL.put(e.getKey(), l.toArray(new Bone[0]));
             }
-        } catch (Exception ex) { System.err.println("[PvP Utils] Cosmetic-Modelle nicht lesbar: " + ex); }
+        } catch (Exception ex) { System.err.println("[BankPvP] Cosmetic-Modelle nicht lesbar: " + ex); }
     }
     private static float rad(float d) { return (float) Math.toRadians(d); }
     public static boolean has(String name) { return ALL.containsKey(name); }
