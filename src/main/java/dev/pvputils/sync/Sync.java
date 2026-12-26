@@ -63,6 +63,8 @@ public final class Sync {
     private static volatile String emoteOut;
     /** Emote an andere schicken ("" = beendet). Wird nirgends gespeichert. */
     public static void emote(String k) { if (ModConfig.get().syncShare) emoteOut = k; }
+    /** Hat dieser Spieler die Mod und teilt sein Outfit? */
+    public static boolean known(UUID id) { return id != null && PEERS.containsKey(id); }
     /** Outfit eines anderen Spielers oder null. */
     public static Look look(UUID id) { Peer p = PEERS.get(id); return p == null ? null : p.look; }
     /** Kill-Effekt eines anderen Spielers oder null. */
@@ -92,7 +94,7 @@ public final class Sync {
         online = mc.world != null && mc.player != null && (mc.getCurrentServerEntry() != null || test);
         ModConfig c = ModConfig.get();
         // alles aus: nur noch dabei, wenn das eigene Outfit beim Dienst gelöscht werden muss
-        if (!c.syncShare && !c.syncShow && !c.syncKills && !Files.exists(KEY)) online = false;
+        if (!c.syncShare && !c.syncShow && !c.syncKills && c.syncBank == Badge.OFF && !Files.exists(KEY)) online = false;
         if (!online) return;
         UUID id = mc.player.getUuid(); self = id.version() == 4 || test ? id : null; // ohne echtes Konto keine feste UUID
         String now = c.syncShare ? own(c) : null;
@@ -179,7 +181,7 @@ public final class Sync {
         if (live(id, m, now)) return;
         // Hochladen: 3 Sekunden nach der letzten Änderung, sonst einmal am Tag als Lebenszeichen
         if (id != null && !refused && now - mineAt > 3000) { loadKey(); if (m == null ? stored : !m.equals(sent) || now - sentAt > 86_400_000L) upload(id, m, now); }
-        if ((c.syncShow || c.syncKills) && now - polledAt > POLL) { polledAt = now; download(id); }
+        if ((c.syncShow || c.syncKills || c.syncBank != Badge.OFF) && now - polledAt > POLL) { polledAt = now; download(id); }
         fails = 0;
     }
 

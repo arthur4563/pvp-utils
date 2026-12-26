@@ -1,0 +1,13 @@
+{
+ "providers": [
+  {
+   "type": "bitmap",
+   "file": "pvputils:font/bank5.png",
+   "height": 9,
+   "ascent": 8,
+   "chars": [
+    "\ue9f2"
+   ]
+  }
+ ]
+}

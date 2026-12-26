@@ -24,6 +24,7 @@ Fabric-Mod für Minecraft 1.21.11 (nur Client).
 - **Auto-Update** über die Releases dieses Repositories
 
 ## Cosmetics von anderen sehen
+Wer die Mod hat und sein Outfit teilt, bekommt bei anderen mit der Mod ein kleines Bank-Symbol am Namen (Symbol: Noto Color Emoji, SIL Open Font License).
 Wer die Mod hat, sieht die Cosmetics und den Kill-Effekt von anderen, die sie auch haben. Dafür schickt die Mod die
 eigene Spieler-ID (UUID) und das Outfit an einen kleinen Dienst (Ordner [`server`](server)). Namen von Freunden gehen nur
 mit, wenn das Outfit ihren Skin zeigt. Trägst du einen eigenen Umhang aus dem

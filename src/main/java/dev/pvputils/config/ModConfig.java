@@ -125,6 +125,9 @@ public final class ModConfig {
     public Map<String, int[]> capeSet = new java.util.LinkedHashMap<>();
     /** Eigene Umhänge von anderen zeigen */
     public boolean syncCapes = true;
+    /** Bank-Symbol bei allen mit der Mod: 0 links vom Namen, 1 rechts, 2 darüber, 3 aus */
+    public int syncBank = 0;
+    public boolean syncBankTab = true;
 
     // ---------- Durability Guard ----------
     public boolean duraEnabled = false;
@@ -602,7 +605,7 @@ public final class ModConfig {
         playSkyLight = lim(playSkyLight, 20, 150); playSkyTurn = lim(playSkyTurn, 0, 359); playStars = lim(playStars, 0, 200); playSunSize = lim(playSunSize, 30, 300); playAuroraPower = lim(playAuroraPower, 20, 200); playAuroraSpeed = lim(playAuroraSpeed, 10, 300);
         playClouds = lim(playClouds, 0, 2); playCloudHeight = lim(playCloudHeight, 60, 400); playCloudAlpha = lim(playCloudAlpha, 5, 100); playParticles = lim(playParticles, 0, 100); playCrits = lim(playCrits, 1, 6); playFire = lim(playFire, 0, 100); playFireAlpha = lim(playFireAlpha, 0, 100);
         playSat = lim(playSat, 0, 250); playLum = lim(playLum, 50, 160); playWarm = lim(playWarm, -50, 50); playSwingTicks = lim(playSwingTicks, 2, 30);
-        hitWidth = lim(hitWidth, 5, 100); hitAlpha = lim(hitAlpha, 5, 100); hitFill = lim(hitFill, 0, 80); hitRange = lim(hitRange, 5, 128); hitStyle = lim(hitStyle, 0, 2); hitLookLen = lim(hitLookLen, 5, 60);
+        syncBank = lim(syncBank, 0, 3); hitWidth = lim(hitWidth, 5, 100); hitAlpha = lim(hitAlpha, 5, 100); hitFill = lim(hitFill, 0, 80); hitRange = lim(hitRange, 5, 128); hitStyle = lim(hitStyle, 0, 2); hitLookLen = lim(hitLookLen, 5, 60);
         duraType = lim(duraType, 0, 2); duraPercent = lim(duraPercent, 1, 90); duraPoints = lim(duraPoints, 1, 500);
         totemAnimSize = lim(totemAnimSize, 10, 250); totemAnimTime = lim(totemAnimTime, 3, 80); totemAnimHeight = lim(totemAnimHeight, -50, 50); totemAnimSpin = lim(totemAnimSpin, 0, 300); totemAnimParticles = lim(totemAnimParticles, 0, 60);
         while (invseeItems.size() > 42) invseeItems.remove(invseeItems.size() - 1);

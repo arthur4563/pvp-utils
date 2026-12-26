@@ -286,7 +286,9 @@ public class MainMenuScreen extends Screen {
         fx.add(new Setting.Slider("Lautstärke", "Lautstärke vom Effekt-Ton", 0, 100, () -> c().popFxVolume, v -> c().popFxVolume = v, v -> v + " %"));
 
         fx.add(new Setting.Header("Andere Spieler"));
-        fx.add(new Setting.Toggle("Mein Outfit teilen", "Andere mit der Mod sehen deine Cosmetics und deinen Kill-Effekt", () -> c().syncShare, v -> c().syncShare = v));
+        fx.add(new Setting.Toggle("Mein Outfit teilen", "Andere mit der Mod sehen Cosmetics, Kill-Effekt und Bank-Symbol", () -> c().syncShare, v -> c().syncShare = v));
+        fx.add(new Setting.Cycle("Bank-Symbol am Namen", "Zeigt bei allen mit der Mod eine kleine Bank", new String[]{"Links", "Rechts", "Darüber", "Aus"}, () -> c().syncBank, v -> c().syncBank = v));
+        fx.add(new Setting.Toggle("Bank-Symbol bei Tab", "Auch in der Spielerliste", () -> c().syncBankTab, v -> c().syncBankTab = v));
         fx.add(new Setting.Toggle("Cosmetics von anderen", "Zeigt, was andere mit der Mod tragen", () -> c().syncShow, v -> c().syncShow = v));
         fx.add(new Setting.Toggle("Begleiter & Auren", "Auch bei anderen zeigen. Aus = mehr FPS und Übersicht", () -> c().syncExtras, v -> c().syncExtras = v));
         fx.add(new Setting.Toggle("Eigene Umhänge von anderen", "Zeigt Bilder, die andere im Cape-Manager hochgeladen haben", () -> c().syncCapes, v -> c().syncCapes = v));

@@ -29,6 +29,12 @@ public abstract class PlayerEntityRendererMixin {
         ms.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(-pvputils$near(f.roll) * w)); ms.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(pvputils$near(f.yaw) * w)); ms.multiply(RotationAxis.POSITIVE_X.rotationDegrees(pvputils$near(f.pitch) * w));
         ms.translate(0, -h, 0); ms.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(180));
     }
+    /** Bank-Symbol als eigene Zeile über dem Namen */
+    @Inject(method = "renderLabelIfPresent(Lnet/minecraft/client/render/entity/state/PlayerEntityRenderState;Lnet/minecraft/client/util/math/MatrixStack;Lnet/minecraft/client/render/command/OrderedRenderCommandQueue;Lnet/minecraft/client/render/state/CameraRenderState;)V", at = @At("RETURN"), require = 0)
+    private void pvputils$bank(PlayerEntityRenderState s, MatrixStack ms, net.minecraft.client.render.command.OrderedRenderCommandQueue q, net.minecraft.client.render.state.CameraRenderState cam, CallbackInfo ci) {
+        if (s.displayName == null || s.nameLabelPos == null || !dev.pvputils.sync.Badge.above(s.id)) return;
+        q.submitLabel(ms, s.nameLabelPos.add(0, s.playerName == null ? .27 : .53, 0), s.extraEars ? -10 : 0, dev.pvputils.sync.Badge.world(), !s.sneaking, s.light, s.squaredDistanceToCamera, cam);
+    }
     /** Volle Umdrehungen zählen nicht, damit am Ende nichts zurückdreht. */
     private static float pvputils$near(float d) { d %= 360; return d > 180 ? d - 360 : d < -180 ? d + 360 : d; }
 }
