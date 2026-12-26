@@ -9,7 +9,6 @@ import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
-import net.minecraft.registry.Registries;
 import net.minecraft.sound.SoundEvents;
 import net.minecraft.text.Text;
 
@@ -43,24 +42,17 @@ public final class TotemPopTracker {
 
     private TotemPopTracker() {}
 
-    /**
-     * Ist dieses Item ein Totem? Echtes Totem, jedes Item mit Totem-Effekt und das (automatisch erkannte
-     * oder eingetragene) Server-Totem zählen alle.
-     */
-    public static boolean isTotem(ItemStack stack) {
-        if (stack == null || stack.isEmpty()) return false;
-        if (stack.isOf(Items.TOTEM_OF_UNDYING) || stack.contains(DataComponentTypes.DEATH_PROTECTION)) return true;
-        String id = ModConfig.get().totemItemId;
-        return id != null && !id.isBlank() && Registries.ITEM.getId(stack.getItem()).toString().equals(id.trim());
-    }
-
-    /** Darf man diesem Item ansehen, dass es ein Totem ist? Ohne Team-Modus nur beim normalen Totem. */
-    public static boolean shown(ItemStack stack) { return dev.pvputils.sync.Team.on() ? isTotem(stack) : stack != null && stack.isOf(Items.TOTEM_OF_UNDYING); }
+    private static final net.minecraft.util.Identifier MODEL = net.minecraft.util.Identifier.ofVanilla("totem_of_undying");
+    /** Totem oder Item mit dem Totem-Model */
+    public static boolean looks(ItemStack stack) { return stack != null && !stack.isEmpty() && (stack.isOf(Items.TOTEM_OF_UNDYING) || MODEL.equals(stack.get(DataComponentTypes.ITEM_MODEL))); }
+    /** Ist dieses Item ein Totem? Echtes Totem, Totem-Model oder ein Item mit Totem-Effekt. */
+    public static boolean isTotem(ItemStack stack) { return looks(stack) || stack != null && !stack.isEmpty() && stack.contains(DataComponentTypes.DEATH_PROTECTION); }
+    /** Darf man diesem Item ansehen, dass es ein Totem ist? Ohne Team-Modus nur, wenn es auch so aussieht. */
+    public static boolean shown(ItemStack stack) { return looks(stack) || dev.pvputils.sync.Team.on() && isTotem(stack); }
 
     /** Status 35 vom Server. */
     public static void onTotemSignal(Entity entity) {
         if (!(entity instanceof PlayerEntity player)) return;
-        TotemAutoDetect.onPop(player);
         Long last = LAST_SIGNAL.get(entity.getId());
         if (last != null && tick - last < 5) return;
         LAST_SIGNAL.put(entity.getId(), tick);

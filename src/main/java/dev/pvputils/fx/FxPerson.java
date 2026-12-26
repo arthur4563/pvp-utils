@@ -34,6 +34,11 @@ public final class FxPerson {
     boolean lit, sink, grey;
     /** Körperteil weglassen / nur dieses zeichnen (-1 = egal) */
     int skip = -1, only = -1;
+    /** Verpixelt: so viele Skin-Pixel werden zu einem Farbblock (0 = normal); Kantenlänge der Würfel, in die er zerfällt */
+    int cell = 0, vox = 4;
+    /** Eigene Farbe je Block bzw. Würfel */
+    interface Paint { int at(int id, Vector3f c); }
+    Paint paint; private int cube = -1, count;
 
     private FxPerson(FxCanvas g) { this.g = g; yaw = g.who.yaw; }
 
@@ -73,6 +78,15 @@ public final class FxPerson {
         int c = Math.round(255 * cl(a * g.alpha)) << 24 | (outer ? tint : mix(0, tint, .6f));
         if ((c >>> 24) < 26) return;
         Vector3f n = m.transformDirection(new Vector3f(nx, ny, nz)); if (n.lengthSquared() < 1e-12f) return;
+        if (cell > 1 || paint != null) { // in Farbblöcke teilen, jeder zeigt nur einen Pixel vom Skin
+            n.normalize(); int k = Math.max(cell, paint != null && cube < 0 ? g.ortho ? 4 : 2 : 1); if (cell <= 1 && cube >= 0) k = 64;
+            for (int i = 0; i < tw; i += k) for (int j = 0; j < th; j += k) {
+                int w = Math.min(k, tw - i), h = Math.min(k, th - j), id = cube >= 0 ? cube : count++; float a = i / (float) tw, b = j / (float) th; Vector3f o = m.transformPosition(new Vector3f(x + ux * a + vx * b, y + uy * a + vy * b, z + uz * a + vz * b)), u = m.transformDirection(new Vector3f(ux, uy, uz)).mul(w / (float) tw), v = m.transformDirection(new Vector3f(vx, vy, vz)).mul(h / (float) th);
+                int col = paint == null ? c : c & 0xFF000000 | paint.at(id, new Vector3f(o).add(u.x / 2 + v.x / 2, u.y / 2 + v.y / 2, u.z / 2 + v.z / 2)); if (paint != null && !outer) col = c & 0xFF000000 | mix(0, col, .7f);
+                boolean one = cell > 1; g.emitSkin(o, u, v, n, one ? tu + i + w / 2 : tu + i, one ? tv + j + h / 2 : tv + j, one ? 1 : w, one ? 1 : h, col, white, lit);
+            }
+            return;
+        }
         g.emitSkin(m.transformPosition(new Vector3f(x, y, z)), m.transformDirection(new Vector3f(ux, uy, uz)), m.transformDirection(new Vector3f(vx, vy, vz)), n.normalize(), tu, tv, tw, th, c, white, lit);
     }
 
@@ -81,7 +95,7 @@ public final class FxPerson {
     /** Nur ein waagerechter Bereich (Pixel 0..32 von unten, in der Grundhaltung), z.B. für Schnitte. */
     void rows(int r0, int r1) {
         if (a <= .02f || sx <= .01f || sy <= .001f || !g.skins()) return;
-        g.skinBegin(sink, grey);
+        g.skinBegin(sink, grey); count = 0; cube = -1;
         for (int i = 0; i < 6; i++) {
             int[] p = PARTS[i]; int b0 = Math.max(0, r0 - p[1]), b1 = Math.min(p[4], r1 - p[1]);
             if (b1 <= b0 || i == skip || only >= 0 && i != only) continue;
@@ -100,15 +114,18 @@ public final class FxPerson {
         int id = 0;
         for (int i = 0; i < 6; i++) {
             int[] p = PARTS[i]; Matrix4f m = part(i); Quaternionf r = m.getUnnormalizedRotation(new Quaternionf());
-            for (int cx = 0; cx < p[3]; cx += 4) for (int cy = 0; cy < p[4]; cy += 4) for (int cz = 0; cz < p[5]; cz += 4) {
-                Vector3f lc = new Vector3f(p[0] + cx + 2, p[1] + cy + 2, p[2] + cz + 2), c = m.transformPosition(new Vector3f(lc)), d = new Vector3f();
-                Quaternionf spin = new Quaternionf(); float s = move.at(id++, c, d, spin);
+            int v = g.ortho ? 4 : vox, hv = v / 2;
+            for (int cx = 0; cx < p[3]; cx += v) for (int cy = 0; cy < p[4]; cy += v) for (int cz = 0; cz < p[5]; cz += v) {
+                if (v < 4 && cx > 0 && cx + v < p[3] && cy > 0 && cy + v < p[4] && cz > 0 && cz + v < p[5]) continue; // innen sieht man nichts
+                Vector3f lc = new Vector3f(p[0] + cx + hv, p[1] + cy + hv, p[2] + cz + hv), c = m.transformPosition(new Vector3f(lc)), d = new Vector3f();
+                Quaternionf spin = new Quaternionf(); float s = move.at(id++, c, d, spin); cube = id;
                 if (s <= .02f) continue;
                 Matrix4f q = new Matrix4f().translate(c.x + d.x, c.y + d.y, c.z + d.z).rotate(spin).rotate(r).scale(PX * g.personScale * s).translate(-lc.x, -lc.y, -lc.z);
-                box(q, i, cx, cx + 4, cy, cy + 4, cz, cz + 4, false);
-                if (!g.ortho) box(q, i, cx, cx + 4, cy, cy + 4, cz, cz + 4, true);
+                box(q, i, cx, cx + v, cy, cy + v, cz, cz + v, false);
+                if (!g.ortho) box(q, i, cx, cx + v, cy, cy + v, cz, cz + v, true);
             }
         }
+        cube = -1;
         g.skinEnd(sink);
     }
 
@@ -140,10 +157,10 @@ public final class FxPerson {
     // ------------------------------------------------------------ Was passiert mit der Figur?
 
     /** In der Menü-Vorschau erst nach dem Effekt zeichnen (steht davor). */
-    static boolean after(String key) { return switch (key) { case "sensenmann", "zeitstopp", "totenkopf", "vampir", "hologramm", "matrix", "ketten", "blasen", "kroenung", "energie", "galaxie", "lotus", "rosen" -> true; default -> false; }; }
+    static boolean after(String key) { return switch (key) { case "sensenmann", "zeitstopp", "totenkopf", "vampir", "hologramm", "matrix", "ketten", "blasen", "kroenung", "energie", "galaxie", "lotus", "rosen", "disco", "prisma" -> true; default -> false; }; }
 
     /** Vorschau: Effekt liegt teils hinter, teils vor der Figur. */
-    static boolean split(String key) { return switch (key) { case "hai", "kraken", "guillotine", "kanone", "schatten", "medusa", "hoellentor", "totemfail", "treibsand", "zug", "ballon", "schachmatt" -> true; default -> false; }; }
+    static boolean split(String key) { return switch (key) { case "hai", "kraken", "guillotine", "kanone", "schatten", "medusa", "hoellentor", "totemfail", "treibsand", "zug", "ballon", "schachmatt", "pixelportal", "synthwave" -> true; default -> false; }; }
 
     static void draw(FxCanvas g, String key) {
         FxPerson p = new FxPerson(g); float t = g.t, shake = sin(t * 55) * .018f;
@@ -296,6 +313,57 @@ public final class FxPerson {
             case "phoenix" -> { p.armS = .1f + 1.4f * g.seg(0, .5f); p.headP = -.5f * g.seg(0, .5f); p.x += shake; p.tint = mix(mix(0xFFFFFF, 0xFF8030, g.seg(0, .4f)), 0x1E1613, g.seg(.4f, 1)); p.crumble(t - 1.05f, 1.5f); }
             case "energie" -> { // unter Strom in der Kugel, platzt
                 float q = out(g.seg(0, .6f)); boolean fl = (int) (t * 18) % 3 == 0; p.at(g.near(.05f)); p.y = .28f * q; p.armS = .1f + 1.1f * q + sin(t * 40) * .1f; p.legS = .35f * q; p.headP = -.4f * q; p.x += shake * 2; p.white = fl ? 1 : .15f; p.lit = p.grey = true; p.tint = fl ? 0xFFFFFF : mix(0xFFFFFF, g.c1, .6f); p.explode(t - 1.7f, 2.6f, 3, .85f); }
+            // ---- Pixel-Effekte
+            case "verpixeln" -> { // erst grobe Farbblöcke, dann nur noch bunt, dann platzt er in lauter Würfel
+                float q = g.seg(.3f, 1), b = 1.2f; int fr = (int) (t * 9); p.cell = t < .22f ? 0 : g.ortho || t > .55f ? 4 : 2; p.x += t < b ? shake * (1 + q * 2) : 0; p.armS = .06f + .7f * q; p.headR = q * .3f * sin(t * 30); p.lit = p.grey = q > .75f; p.white = t < b ? .5f * cl(1 - Math.abs(t - .22f) * 12) : cl(1 - (t - b) * 6);
+                if (q > 0) p.paint = (i, c) -> mix(0xFFFFFF, FxPixel.neon((int) (g.r(i, 70) * 8) + (t < b ? fr : 0)), g.r(i, 71) < q * 1.3f ? Math.min(1, q * 1.4f) : 0);
+                if (t < b) p.draw(); else { p.cell = p.vox = 2; if (g.ortho) p.cell = 4; p.explode(t - b, 1.9f, 5.4f, 1.8f); }
+            }
+            case "voxelwelle" -> { // eine Farbwelle steigt hoch, darunter löst er sich in Würfel auf
+                float q = g.seg(.35f, 2.4f), y = q * 2.1f; p.armS = .06f + .5f * g.seg(0, .5f); p.headP = -.4f * g.seg(0, .6f); p.lit = true; p.cell = g.ortho ? 4 : 2; p.vox = 2;
+                p.paint = (i, c) -> { float k = cl((y - c.y + .35f) * 3.5f); return mix(0xFFFFFF, FxPixel.rainbow(c.y * .42f + t * .35f), k); }; if (q <= 0) { p.draw(); break; }
+                // zwei Durchgänge: der Rest mit seinem Skin, was sich löst in reinen Farben
+                p.bits((i, c, d, r) -> y - c.y - g.r(i, 72) * .3f <= 0 ? 1 : 0); p.grey = true;
+                p.bits((i, c, d, r) -> { float k = cl((y - c.y - g.r(i, 72) * .3f) * 1.1f); if (k <= 0) return 0; float w = k * 4, e = 1 + k * 2.2f, x = c.x * e, z = c.z * e; d.set(x * cos(w) - z * sin(w) - c.x, k * k * 1.7f, x * sin(w) + z * cos(w) - c.z); r.rotateXYZ(k * 5, k * 4, 0); return 1 - k * k; });
+            }
+            case "gameover" -> { // springt wie in alten Spielen hoch und fällt aus dem Bild, ruckelig wie mit 15 Bildern
+                float T = (int) (t * 15) / 15f, j = T - .72f; p.cell = g.ortho ? 4 : 2; p.sink = true; p.yaw = g.yawToCam(); if (T < .72f) { p.x += T > .2f ? ((int) (T * 15) % 2 == 0 ? .05f : -.05f) : 0; p.white = (int) (T * 15) % 3 == 0 && T > .2f ? .7f : 0; p.draw(); break; }
+                p.y = 4.6f * j - 6.4f * j * j; p.armS = 2.7f; p.legS = .35f; p.headP = -.2f; if (p.y > -2.6f) p.draw();
+            }
+            case "blockmauer" -> { // wird eingemauert, die vollen Reihen verschwinden mit ihm
+                p.x += shake * g.seg(.2f, .5f) * (t < 1.9f ? 1 : 0); p.armS = .06f + .25f * g.seg(.2f, .6f); p.headP = -.35f * g.seg(0, .3f) * (1 - g.seg(1.2f, 1.6f)); float gone = (t - 2) / .11f * 5.6f; p.cell = t > 1.7f ? g.ortho ? 4 : 2 : 0; p.slices(4, (i, q) -> { if (i * 4 < gone) return false; q.white = cl((gone + 4 - i * 4) / 4) * .9f; return true; });
+            }
+            case "disco" -> { // tanzt im Takt, jeder Block blinkt in einer anderen Farbe
+                float bt = t * 4.6f, w = bt * PI; int fr = (int) bt; float q = g.seg(.2f, .7f); p.yaw = g.yawToCam() + sin(w * .5f) * .5f * q; p.y = Math.abs(sin(w)) * .16f * q; p.armS = .1f + q * (.9f + .8f * sin(w * .5f)); p.armSwing = q * .8f * sin(w); p.legSwing = q * .45f * sin(w * .5f); p.legS = .12f * q; p.headR = .2f * q * sin(w * .5f); p.lit = q > .4f; p.cell = g.ortho ? 4 : q > .3f ? 4 : 2; p.vox = 2;
+                p.paint = (i, c) -> mix(0xFFFFFF, FxPixel.neon((int) (g.r(i + (t < 2.35f ? fr * 13 : 0), 73) * 8)), .85f * q); p.grey = q > .8f; if (t < 2.35f) p.draw(); else { p.y = 0; p.explode(t - 2.35f, 1.6f, 4.6f, 1.1f); }
+            }
+            case "farbbombe" -> { // jeder Treffer färbt einen Teil, dann platzt er in allen Farben
+                float b = 1.15f; float n = (t - .28f) / .1f; p.x += t < b ? shake : 0; p.armS = .06f + .3f * g.seg(.2f, b); p.roll = t < b ? sin(t * 31) * .05f * g.seg(.2f, .4f) : 0; p.lit = t > .5f; p.vox = 2; p.cell = t > b ? 2 : 0; p.white = cl(1 - Math.abs(t - b) * 9) * .8f;
+                p.paint = (i, c) -> { int k = (int) (g.r((int) (c.y * 3.2f) + (t < b ? (int) Math.floor((c.x + c.z) * 3) * 7 : i), 74) * 9); return k < n ? mix(FxPixel.neon(k * 3), 0xFFFFFF, .08f) : 0xFFFFFF; }; if (t < b) p.draw(); else { p.grey = true; p.explode(t - b, 2.4f, 5, 1.7f); }
+            }
+            case "pixelportal" -> { // Würfel für Würfel ins Portal gesaugt
+                Vector3f c0 = FxPixel.gate(g); float q = g.seg(.6f, 2.4f); p.at(g.near(.35f)); p.x += shake * g.seg(.2f, .6f); p.pitch = -.18f * g.seg(.3f, .8f); p.armS = .1f + .9f * g.seg(.3f, .8f); p.armF = -.5f * g.seg(.3f, .8f); p.vox = 2; p.cell = g.ortho ? 4 : 2; p.lit = true;
+                p.paint = (i, c) -> { float d = (float) Math.sqrt((c.x - c0.x) * (c.x - c0.x) + (c.z - c0.z) * (c.z - c0.z)); return mix(0xFFFFFF, mix(g.c1, g.c2, g.r(i, 75)), g.seg(.2f, .7f) * .35f + .65f * cl(1.25f - d)); }; p.grey = q > .12f; p.suck(q, c0.x, 1.1f, c0.z, 3.5f);
+            }
+            case "geloescht" -> { // von oben nach unten gelöscht, jeder Würfel fliegt als Datenstrom hoch
+                float q = g.seg(.45f, 2.35f), y = 1.95f * (1 - q); int fr = (int) (t * 14); p.armS = .05f; p.vox = 2; p.cell = g.ortho ? 4 : 2; p.lit = q > 0; int col = mix(g.c1, g.c2, q);
+                p.paint = (i, c) -> mix(0xFFFFFF, col, c.y > y - .3f ? .85f : g.r(i + fr * 7, 76) > .93f ? .8f : .12f * cl(q * 6)); if (q <= 0) { p.draw(); break; }
+                p.bits((i, c, d, r) -> c.y <= y ? 1 : 0); p.grey = true; p.paint = (i, c) -> mix(col, 0xFFFFFF, g.r(i, 76) * .35f);
+                p.bits((i, c, d, r) -> { float k = (c.y - y) * 1.5f; if (k <= 0) return 0; if (k >= 1) return 0; d.set(-c.x * k * .4f, k * k * 2.6f, -c.z * k * .4f); return 1 - k * .75f; });
+            }
+            case "zauberwuerfel" -> { p.x += shake * g.seg(.1f, .4f); p.headP = -.4f * g.seg(0, .3f); p.sy = 1 - .1f * g.seg(.3f, .6f); p.armS = .05f; if (t < .75f) p.draw(); }
+            case "pixelfresser" -> { // wird von links nach rechts weggefressen
+                Vector3f r = FxLibrary.rh(g); float x = FxPixel.bite(t) + .35f; p.vox = 2; p.cell = g.ortho ? 4 : 2; p.yaw = g.yawToCam(); float fear = g.seg(.2f, .7f); p.armS = .1f + 1.3f * fear; p.x += shake * 2 * fear; p.headR = .25f * fear * sin(t * 20);
+                p.bits((i, c, d, s) -> { float k = c.x * r.x + c.z * r.z - x + g.rs(i, 77) * .08f; if (k < 0) return 0; if (k < .3f) { d.set(-r.x * (.3f - k), 0, -r.z * (.3f - k)); return .4f + k * 2; } return 1; });
+            }
+            case "prisma" -> { // zerfällt in seine sieben Farben
+                Vector3f r = FxLibrary.rh(g); float s = out(g.seg(.35f, 1.3f)), di = g.seg(1.5f, 2.8f); if (s <= 0) { p.white = g.seg(.1f, .3f) * .8f; p.x += shake; p.draw(); break; }
+                for (int i = 0; i < 7; i++) { FxPerson k = new FxPerson(g); float x = (i - 3) * .5f * s; k.x = r.x * x; k.z = r.z * x; k.tint = FxPixel.rainbow(i / 7.6f); k.lit = k.grey = true; k.armS = .1f + .8f * s; k.legS = .1f * s; k.y = .12f * s + .05f * sin(t * 3 + i); k.yaw = g.yawToCam(); k.a = 1 - .25f * s; k.white = .5f * (1 - s); if (di > 0) { k.cell = 4; k.dissolve(cl(di * 1.4f - (3 - Math.abs(i - 3)) * .12f), true); } else k.draw(); }
+            }
+            case "synthwave" -> { // Pink-Türkis-Verlauf, geht wie die Sonne in Streifen unter
+                float q = g.seg(.2f, .8f), e = g.seg(1.2f, 2.8f); int fr = (int) (t * 12); Vector3f r = g.right; p.lit = true; p.grey = q > .6f; p.yaw = g.yawToCam(); p.armS = .06f + .25f * q; p.y = .1f * out(q); p.cell = g.ortho ? 4 : e > 0 ? 2 : 0; p.paint = (i, c) -> mix(0xFFFFFF, mix(g.c2, 0x4A22D8, cl(c.y / 1.5f)), q * .9f);
+                p.slices(2, (i, s) -> { float h = i / 16f; if (e > 0 && (h < e * 1.1f - .1f || h < e * 1.5f && i % 3 == 0 || h < e * 1.25f && i % 2 == 0)) return false; if (e > 0 && g.r(i + fr * 5, 78) > .86f) { float j = g.rs(i + fr, 79) * .18f; s.x += r.x * j; s.z += r.z * j; } return true; });
+            }
             // ---- kleine Effekte
             default -> { float q = g.seg(0, .35f); p.armS = .06f + .4f * q; p.headP = -.25f * q; p.y = .15f * out(g.p); p.tint = mix(0xFFFFFF, g.c1, .45f * q); p.dissolve(cl((g.p - .25f) / .7f), false); }
         }

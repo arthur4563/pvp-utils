@@ -35,7 +35,7 @@ public final class CosItems {
         Look look = pop ? Cosmetics.on() ? Cosmetics.me() : null : held != null && held.getEntity() instanceof PlayerEntity p ? Cosmetics.of(p) : null;
         if (look == null) return;
         Def d = null;
-        if (look.pick(Cat.TOTEM) != null && (look.self ? TotemPopTracker.shown(stack) : stack.isOf(Items.TOTEM_OF_UNDYING)) && (ctx != ItemDisplayContext.GUI || ModConfig.get().cosTotemGui)) d = look.def(Cat.TOTEM);
+        if (look.pick(Cat.TOTEM) != null && (look.self ? TotemPopTracker.shown(stack) : TotemPopTracker.looks(stack)) && (ctx != ItemDisplayContext.GUI || ModConfig.get().cosTotemGui)) d = look.def(Cat.TOTEM);
         else if (!pop && look.pick(Cat.WEAPON) != null && ctx != ItemDisplayContext.GUI && Cosmetics.weapon(look, stack)) d = look.def(Cat.WEAPON);
         if (d == null) return;
         var layers = ((ItemRenderStateAccessor) state).pvputils$getLayers();

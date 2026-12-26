@@ -146,7 +146,7 @@ public final class CosSkins {
 
     // ------------------------------------------------------------ Umhang
 
-    private static final java.util.Set<String> LIVING = java.util.Set.of("drachen", "oni", "torii", "schaedel", "diamant", "kristall", "gewitter", "platine", "wolf", "nebula", "aurora", "magma", "void", "frost", "carbon");
+    private static final java.util.Set<String> LIVING = java.util.Set.of("drachen", "oni", "torii", "schaedel", "diamant", "kristall", "gewitter", "platine", "wolf", "nebula", "aurora", "magma", "void", "frost", "carbon", "neonstadt", "prisma", "kintsugi");
     /** Umhang-Bild (Minecraft-Vorlage, 8-fach): leuchtende Stellen pulsieren, dazu Farbe oder Regenbogen nach der Einstellung. */
     public static Identifier cape(String key) { return cape(key, Cosmetics.me()); }
     static Identifier cape(String key, Look l) {
@@ -171,7 +171,7 @@ public final class CosSkins {
         return id == null ? base : id;
     }
     /** Umhänge mit laufendem Bild: wie oft Ebene 1 und 2 pro Runde durchlaufen (+ = nach unten) */
-    private static final Map<String, int[]> RUNNING = Map.of("sterne", new int[]{1, 2}, "lava", new int[]{1, 2}, "matrix", new int[]{1, 2}, "schnee", new int[]{1, 2}, "tiefsee", new int[]{-1, -2});
+    private static final Map<String, int[]> RUNNING = Map.of("pixelregen", new int[]{1, 2}, "synth", new int[]{4, 1}, "sterne", new int[]{1, 2}, "lava", new int[]{1, 2}, "matrix", new int[]{1, 2}, "schnee", new int[]{1, 2}, "tiefsee", new int[]{-1, -2});
     private static final Map<String, NativeImage> PARTS = new java.util.HashMap<>();
     private static Identifier running(String key, Look l) {
         int n = 64, mode = l.mode(Cat.CAPE), color = mode == 1 ? l.color(Cat.CAPE) : 0xFFFFFF, fr = (int) (System.currentTimeMillis() / (key.equals("lava") ? 130 : 62) % n);

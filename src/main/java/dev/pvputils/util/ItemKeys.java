@@ -91,6 +91,7 @@ public final class ItemKeys {
     public static boolean matches(String entry, ItemStack s) {
         if (s == null || s.isEmpty() || entry == null) return false;
         int i = entry.indexOf('#');
+        if (entry.equals("minecraft:totem_of_undying")) return dev.pvputils.totem.TotemPopTracker.looks(s);
         if (i < 0) return base(s).equals(entry);
         if (entry.startsWith("#ench=", i) && s.isOf(Items.ENCHANTED_BOOK)) {
             String[] parts = entry.substring(i + 6).split("@");

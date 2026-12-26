@@ -15,7 +15,6 @@ import net.minecraft.text.Text;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.function.DoubleConsumer;
 import java.util.function.DoubleSupplier;
 
@@ -36,14 +35,14 @@ public class WaypointScreen extends Screen {
 
     // ------------------------------------------------------------ Einstellungen vom gewählten Wegpunkt
 
-    /** Zahlenfeld für eine Koordinate; Mausrad = ±0,1 (mit Shift ±1) */
+    /** Zahlenfeld für eine Block-Koordinate; Mausrad = ±1 (mit Shift ±10) */
     private static final class Num extends Setting.TextInput {
         private final String[] buf; final DoubleSupplier get; final DoubleConsumer set;
         private Num(String l, String d, String[] buf, DoubleSupplier get, DoubleConsumer set) {
-            super(l, d, "0", () -> buf[0] != null ? buf[0] : text(get.getAsDouble()), s -> { s = s.replace(',', '.'); if (!s.matches("-?\\d{0,8}(\\.\\d{0,2})?")) return; buf[0] = s; try { set.accept(Double.parseDouble(s)); } catch (NumberFormatException ignored) {} }); this.buf = buf; this.get = get; this.set = set;
+            super(l, d, "0", () -> buf[0] != null ? buf[0] : text(get.getAsDouble()), s -> { if (!s.matches("-?\\d{0,8}")) return; buf[0] = s; try { set.accept(Integer.parseInt(s) + .5); } catch (NumberFormatException ignored) {} }); this.buf = buf; this.get = get; this.set = set;
         }
-        static String text(double v) { return String.format(Locale.ROOT, "%.2f", v).replaceAll("\\.?0+$", ""); }
-        void step(double v) { buf[0] = null; set.accept(Math.round((get.getAsDouble() + v) * 100) / 100.); }
+        static String text(double v) { return String.valueOf((long) Math.floor(v)); }
+        void step(double v) { buf[0] = null; set.accept(Math.floor(get.getAsDouble() + v) + .5); }
         @Override protected int fw(int w) { return Math.min(80, w * 2 / 5); } @Override protected int max() { return 12; }
         @Override public void unfocus() { super.unfocus(); buf[0] = null; }
         @Override public boolean key(int key, boolean ctrl) { boolean r = super.key(key, ctrl); if (r && (key == 257 || key == 335)) buf[0] = null; return r; }
@@ -51,6 +50,7 @@ public class WaypointScreen extends Screen {
     private void build() {
         rows.clear(); active = null; sure = false; scroll = 0; Point p = sel; if (p == null) return;
         rows.add(new Setting.TextInput("Name", "Steht über dem Wegpunkt", "Name", () -> p.name, v -> p.name = v) { @Override protected int max() { return 32; } });
+        rows.add(new Setting.Toggle("Durch Blöcke sichtbar", "Aus = nur zu sehen, wenn kein Block davor ist", () -> p.walls, v -> p.walls = v));
         rows.add(new Setting.Cycle("Form", "Wie der Wegpunkt aussieht", Waypoints.FORMS, () -> p.form, v -> p.form = v));
         rows.add(new Setting.Wheel("Farbe", "Alle Farben im Farbkreis", () -> p.color, (x, y) -> { int h = ColorWheel.H, py = y + Setting.H + h <= wy + wh - 4 ? y + Setting.H - 2 : Math.max(wy + 4, Math.min(y - h, wy + wh - h - 4)); wheel = new ColorWheel(Math.max(wx + 4, x - ColorWheel.W), py, () -> p.color, v -> p.color = v & 0xFFFFFF); }));
         rows.add(new Setting.Slider("Größe", "Ab 1 Pixel, kaum zu sehen", 1, 64, () -> p.size, v -> p.size = v, v -> v + " px"));
@@ -61,12 +61,11 @@ public class WaypointScreen extends Screen {
         rows.add(new Setting.Toggle("Entfernung zeigen", "Wie weit er weg ist", () -> p.dist, v -> p.dist = v));
         rows.add(new Setting.Slider("Textgröße", "Größe von Name und Entfernung", 50, 200, () -> p.text, v -> p.text = v / 5 * 5, v -> v + " %"));
         rows.add(new Setting.Toggle("Text-Hintergrund", "Dunkles Feld hinter dem Text", () -> p.back, v -> p.back = v));
-        rows.add(new Setting.Toggle("Durch Wände", "Aus = nur wenn kein Block davor ist", () -> p.walls, v -> p.walls = v));
         rows.add(new Setting.Toggle("In der Ferne kleiner", "Sonst immer gleich groß", () -> p.shrink, v -> p.shrink = v));
         rows.add(new Setting.Toggle("Lichtstrahl", "Strahl nach oben wie beim Leuchtfeuer", () -> p.beam, v -> p.beam = v));
         rows.add(new Setting.Slider("Sichtweite", "Nur bis zu dieser Entfernung zeigen", 0, 100, () -> p.range / 10, v -> p.range = v * 10, v -> v == 0 ? "immer" : v * 10 + " m"));
         rows.add(new Setting.Slider("Nah ausblenden", "Weg, wenn du näher dran bist", 0, 50, () -> p.near, v -> p.near = v, v -> v == 0 ? "nie" : v + " m"));
-        rows.add(new Num("X", "Mausrad = ±0,1, mit Shift ±1", new String[1], () -> p.x, v -> p.x = v)); rows.add(new Num("Y (Höhe)", "Mausrad = ±0,1, mit Shift ±1", new String[1], () -> p.y, v -> p.y = v)); rows.add(new Num("Z", "Mausrad = ±0,1, mit Shift ±1", new String[1], () -> p.z, v -> p.z = v));
+        rows.add(new Num("X", "Block, Mausrad = ±1, mit Shift ±10", new String[1], () -> p.x, v -> p.x = v)); rows.add(new Num("Y (Höhe)", "Block, Mausrad = ±1, mit Shift ±10", new String[1], () -> p.y, v -> p.y = v)); rows.add(new Num("Z", "Block, Mausrad = ±1, mit Shift ±10", new String[1], () -> p.z, v -> p.z = v));
         rows.add(new Setting.Button("Für neue Wegpunkte", "Neue sehen dann auch so aus", "Merken", false, () -> { Waypoints.fresh().look(p); say("Neue Wegpunkte sehen jetzt so aus"); }));
         rows.add(new Setting.Button("Für alle", "Dieses Aussehen bei allen übernehmen", "Übernehmen", false, () -> { for (Point q : Waypoints.all()) q.look(p); say("Alle Wegpunkte sehen jetzt so aus"); }));
         rows.getLast().noLine = true;
@@ -100,7 +99,7 @@ public class WaypointScreen extends Screen {
     }
     private void list(DrawContext ctx, int mx, int my) {
         int x = wx + 10; List<Point> l = list(); listScroll = Math.max(0, Math.min(Math.max(0, l.size() * ROW - (bottom - top)), listScroll));
-        if (l.isEmpty()) { int y = top + 4; for (var part : textRenderer.wrapLines(Text.literal("Noch keine Wegpunkte. „+ Hier“ setzt einen, wo du stehst. „+ Blickpunkt“ setzt ihn genau auf die Stelle, die du anschaust."), lw - 8)) { ctx.drawText(textRenderer, part, x + 2, y, Ui.MUTED, false); y += 11; } return; }
+        if (l.isEmpty()) { int y = top + 4; for (var part : textRenderer.wrapLines(Text.literal("Noch keine Wegpunkte. „+ Hier“ setzt einen, wo du stehst. „+ Blickpunkt“ setzt ihn auf den Block, den du anschaust. Er sitzt immer in der Mitte vom Block."), lw - 8)) { ctx.drawText(textRenderer, part, x + 2, y, Ui.MUTED, false); y += 11; } return; }
         ctx.enableScissor(x - 1, top, x + lw + 1, bottom); float g = Ui.guiScale();
         for (int i = 0; i < l.size(); i++) {
             Point p = l.get(i); int y = top + i * ROW - (int) listScroll; if (y + ROW <= top || y >= bottom) continue; boolean here = Waypoints.here(p), hov = my >= top && my < bottom && Ui.in(mx, my, x, y, lw, ROW - 3);
@@ -143,7 +142,7 @@ public class WaypointScreen extends Screen {
     @Override public boolean mouseReleased(Click k) { if (wheel != null) wheel.release(); if (active != null) active.release(); active = null; Waypoints.save(); return true; }
     @Override public boolean mouseScrolled(double mx, double my, double h, double v) {
         if (wheel != null) return true; if (mx < ex) { listScroll -= v * 20; return true; }
-        int i = (int) ((my - rowsTop() + (int) scroll) / Setting.H); if (sel != null && mx > ex + ew - 100 && my >= rowsTop() && my < rowsBottom() && i >= 0 && i < rows.size() && rows.get(i) instanceof Num n) { n.step(Math.signum(v) * (client.isShiftPressed() ? 1 : .1)); return true; }
+        int i = (int) ((my - rowsTop() + (int) scroll) / Setting.H); if (sel != null && mx > ex + ew - 100 && my >= rowsTop() && my < rowsBottom() && i >= 0 && i < rows.size() && rows.get(i) instanceof Num n) { n.step(Math.signum(v) * (client.isShiftPressed() ? 10 : 1)); return true; }
         scroll -= v * 20; return true;
     }
     @Override public boolean keyPressed(KeyInput in) {

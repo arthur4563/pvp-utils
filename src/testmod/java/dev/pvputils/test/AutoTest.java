@@ -34,6 +34,8 @@ import net.minecraft.world.rule.GameRules;
 import java.io.File;
 
 public class AutoTest implements ClientModInitializer {
+    /** Item mit Totem-Model */
+    private static ItemStack totemLike(net.minecraft.item.Item i, int n) { ItemStack s = new ItemStack(i, n); s.set(net.minecraft.component.DataComponentTypes.ITEM_MODEL, net.minecraft.util.Identifier.ofVanilla("totem_of_undying")); return s; }
     private int step = 0, wait = 0, worldTicks = 0, fxIdx = envInt("PVPU_FX_FROM", 0);
     private static int envInt(String k, int d) { String v = System.getenv(k); return v == null ? d : Integer.parseInt(v); }
     /** Momente, in denen jeder Effekt fotografiert wird (0..1) */
@@ -398,11 +400,10 @@ public class AutoTest implements ClientModInitializer {
             case 52 -> { mc.getNetworkHandler().onEntityStatus(new EntityStatusS2CPacket(fake, (byte) 35)); wait = 10; }
             case 53 -> { wait = 5; }
             case 54 -> {
-                ModConfig.get().totemItemId = "minecraft:heart_of_the_sea";
                 ModConfig.get().invseeItems = new java.util.ArrayList<>(java.util.List.of("minecraft:totem_of_undying", "minecraft:end_crystal",
                         "minecraft:heart_of_the_sea", "minecraft:enchanted_golden_apple"));
                 openInvsee(mc);
-                ((net.minecraft.client.gui.screen.ingame.HandledScreen<?>) mc.currentScreen).getScreenHandler().getSlot(25).setStack(new ItemStack(Items.HEART_OF_THE_SEA, 5));
+                ((net.minecraft.client.gui.screen.ingame.HandledScreen<?>) mc.currentScreen).getScreenHandler().getSlot(25).setStack(totemLike(Items.HEART_OF_THE_SEA, 5));
                 wait = 20;
             }
             case 55 -> {
@@ -425,10 +426,8 @@ public class AutoTest implements ClientModInitializer {
             case 57 -> { shot(mc, "23_invsee_reihenfolge"); wait = 5; }
             case 58 -> {
                 mc.setScreen(null);
-                ModConfig.get().totemItemId = "";
-                ModConfig.get().totemAuto = true;
                 cmd(mc, "clear @s");
-                cmd(mc, "item replace entity @s weapon.offhand with minecraft:heart_of_the_sea");
+                cmd(mc, "item replace entity @s weapon.offhand with minecraft:heart_of_the_sea[minecraft:item_model='minecraft:totem_of_undying']");
                 wait = 15;
             }
             case 59 -> {
@@ -437,8 +436,8 @@ public class AutoTest implements ClientModInitializer {
                 wait = 10;
             }
             case 60 -> {
-                log("Eigener Pop mit Herz des Meeres -> erkannt: " + ModConfig.get().totemItemId + " (erwartet minecraft:heart_of_the_sea)");
-                fake.equipStack(net.minecraft.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.PRISMARINE_SHARD));
+                check("Herz des Meeres ohne Totem-Model zählt nicht", !dev.pvputils.totem.TotemPopTracker.isTotem(new ItemStack(Items.HEART_OF_THE_SEA)));
+                fake.equipStack(net.minecraft.entity.EquipmentSlot.OFFHAND, totemLike(Items.PRISMARINE_SHARD, 1));
                 fake.equipStack(net.minecraft.entity.EquipmentSlot.MAINHAND, new ItemStack(Items.DIAMOND_SWORD));
                 wait = 5;
             }
@@ -448,12 +447,12 @@ public class AutoTest implements ClientModInitializer {
             }
             case 62 -> { fake.equipStack(net.minecraft.entity.EquipmentSlot.OFFHAND, ItemStack.EMPTY); wait = 5; }
             case 63 -> {
-                log("Gegner poppt mit Prismarin-Scherbe -> erkannt: " + ModConfig.get().totemItemId + " (erwartet minecraft:prismarine_shard)");
+                check("Beliebiges Item mit Totem-Model ist ein Totem", dev.pvputils.totem.TotemPopTracker.isTotem(totemLike(Items.PRISMARINE_SHARD, 1)) && dev.pvputils.totem.TotemPopTracker.shown(totemLike(Items.PRISMARINE_SHARD, 1))); check("Schloss auf Totem gilt auch dafür", dev.pvputils.util.ItemKeys.matches("minecraft:totem_of_undying", totemLike(Items.PRISMARINE_SHARD, 1)) && !dev.pvputils.util.ItemKeys.matches("minecraft:totem_of_undying", new ItemStack(Items.PRISMARINE_SHARD)));
                 cmd(mc, "give @s minecraft:stick[minecraft:death_protection={}]");
                 wait = 30;
             }
             case 64 -> {
-                log("Stock mit Totem-Effekt im Inventar -> erkannt: " + ModConfig.get().totemItemId + " (erwartet minecraft:stick)");
+                check("Stock mit Totem-Effekt zählt", mc.player.getInventory().contains(x -> x.isOf(Items.STICK) && dev.pvputils.totem.TotemPopTracker.isTotem(x)));
                 log("Echtes Totem zählt trotzdem? " + dev.pvputils.totem.TotemPopTracker.isTotem(new ItemStack(Items.TOTEM_OF_UNDYING)) + " (erwartet true)");
                 shot(mc, "24_totem_automatisch");
                 wait = 5;
@@ -571,7 +570,6 @@ public class AutoTest implements ClientModInitializer {
             case 81 -> { shot(mc, "30_hud_groesse_ingame"); mc.options.getGuiScale().setValue(0); mc.onResolutionChanged(); wait = 5; }
             case 82 -> {
                 mc.setScreen(null);
-                ModConfig.get().totemItemId = "";
                 ModConfig.get().warnEnabled = false;
                 ModConfig.get().armorWarnEnabled = false;
                 mc.options.getGuiScale().setValue(2);

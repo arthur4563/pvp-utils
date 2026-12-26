@@ -143,11 +143,6 @@ public final class ModConfig {
 
     // ---------- Totem Pop Counter ----------
     public boolean totemEnabled = true;
-    /** Leer = jedes Item, das einen Totem-Effekt hat. Sonst z.B. "minecraft:totem_of_undying". */
-    public String totemItemId = "";
-    /** Server-Totem bei jedem Pop automatisch erkennen (für Server, die das Item ständig wechseln). */
-    public boolean totemAuto = true;
-    public boolean totemAutoMessage = true;
     /** Fallback: Pop erkennen, wenn das Totem-Item aus der Hand eines Spielers verschwindet. */
     public boolean totemItemFallback = true;
     public boolean totemChat = true;
@@ -477,11 +472,11 @@ public final class ModConfig {
     /** Alle Einstellungen; hide = ohne die, die nur das Team etwas angehen. */
     private static com.google.gson.JsonObject tree(boolean hide) {
         com.google.gson.JsonObject o = GSON.toJsonTree(instance).getAsJsonObject();
-        if (hide) for (String k : new String[]{"teamKey", "totemItemId", "totemAuto", "totemAutoMessage", "totemItemFallback"}) o.remove(k);
+        if (hide) for (String k : new String[]{"teamKey", "totemItemFallback"}) o.remove(k);
         return o;
     }
     /** Was nur diesen Computer betrifft, in eine neue Konfig mitnehmen. */
-    private static void keep(ModConfig c) { c.teamKey = instance.teamKey; c.totemItemId = instance.totemItemId; c.totemAuto = instance.totemAuto; c.totemAutoMessage = instance.totemAutoMessage; c.totemItemFallback = instance.totemItemFallback; c.syncShare = instance.syncShare; c.syncHinted = instance.syncHinted; }
+    private static void keep(ModConfig c) { c.teamKey = instance.teamKey; c.totemItemFallback = instance.totemItemFallback; c.syncShare = instance.syncShare; c.syncHinted = instance.syncHinted; }
 
     /** Einstellungen aus geteiltem JSON übernehmen. false = ungültig, nichts geändert. */
     public static boolean importJson(String json) {
@@ -580,7 +575,6 @@ public final class ModConfig {
         ringGap = Math.max(0, Math.min(20, ringGap));
         ringRise = Math.max(0, Math.min(30, ringRise));
         if (invseeSeparatePos == null) invseeSeparatePos = new HashMap<>();
-        if (totemItemId == null) totemItemId = "";
         if (warnText == null) warnText = "KEIN TOTEM!";
         if (armorWarnText == null) armorWarnText = "RÜSTUNG FAST KAPUTT!";
         armorWarnSize = Math.max(100, Math.min(400, armorWarnSize));

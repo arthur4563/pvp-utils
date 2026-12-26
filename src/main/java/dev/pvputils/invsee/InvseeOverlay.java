@@ -84,30 +84,16 @@ public final class InvseeOverlay {
 
     // ------------------------------------------------------------ Zählen
 
-    /**
-     * Ist dieser Eintrag "Totem"? Das echte Totem und das Server-Totem (z.B. Herz des Meeres) aus dem
-     * Pop-Counter gelten als dasselbe und werden zusammengezählt.
-     */
-    public static boolean isTotemEntry(String id) {
-        if (id.equals("minecraft:totem_of_undying")) return true;
-        String t = ModConfig.get().totemItemId;
-        return t != null && !t.isBlank() && id.equals(t.trim());
-    }
-
-    /** Echtes Totem, jedes Item mit Totem-Effekt oder das eingestellte Server-Totem. */
-    public static boolean isAnyTotem(ItemStack stack) {
-        if (stack.isEmpty()) return false;
-        if (stack.isOf(Items.TOTEM_OF_UNDYING) || stack.contains(net.minecraft.component.DataComponentTypes.DEATH_PROTECTION)) return true;
-        String t = ModConfig.get().totemItemId;
-        return t != null && !t.isBlank() && Registries.ITEM.getId(stack.getItem()).toString().equals(t.trim());
-    }
+    /** Ist dieser Eintrag "Totem"? Alles, was ein Totem ist, wird darunter zusammengezählt. */
+    public static boolean isTotemEntry(String id) { return id.equals("minecraft:totem_of_undying"); }
+    public static boolean isAnyTotem(ItemStack stack) { return dev.pvputils.totem.TotemPopTracker.isTotem(stack); }
 
     /** Raketen-Eintrag (egal welche Flugdauer)? */
     private static boolean isRocketEntry(String id) { return id.startsWith("minecraft:firework_rocket"); }
 
     public static boolean matches(String id, ItemStack stack) {
         if (stack.isEmpty()) return false;
-        if (isTotemEntry(id)) return isAnyTotem(stack);
+        if (isTotemEntry(id) || isAnyTotem(stack)) return isTotemEntry(id) && isAnyTotem(stack);
         // alle Raketen zusammen, egal welche Flugdauer
         if (ModConfig.get().invseeMergeRockets && isRocketEntry(id)) return stack.isOf(Items.FIREWORK_ROCKET);
         return dev.pvputils.util.ItemKeys.matches(id, stack);

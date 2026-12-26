@@ -47,5 +47,26 @@ def tiefsee(p):
     def ray_(d): pts = [(160, 150), (196, 160), (262, 196), (300, 236), (236, 226), (190, 232), (172, 246), (160, 250)]; d.polygon(P(curve(pts, 10)), fill=255); d.polygon(P(curve([(320 - x, y) for x, y in pts], 10)), fill=255); d.line(P(curve([(160, 246), (156, 300), (170, 350), (160, 392)], 10)), fill=255, width=7)
     m = layer(ray_); a = over(a, blur(m, 6) * .5, 0x021024); a = over(a, m, 0x16385E); a = over(a, layer(lambda d: [d.ellipse(P([(160 + s * u - 5, v - 5), (160 + s * u + 5, v + 5)]), fill=255) for s in (1, -1) for u, v in ((40, 190), (74, 206), (22, 214), (104, 220))]), 0x7CD8F0); a = over(a, layer(lambda d: [d.line(P(curve([(x, 520), (x + 14 * s, 470), (x - 10 * s, 430), (x + 8 * s, 520 - h)], 10)), fill=255, width=16, joint='curve') for x, h, s in ((24, 150, 1), (54, 100, -1), (294, 170, -1), (262, 96, 1), (84, 60, 1))]), 0x0C5A4A)
     ring = lambda n, lo, hi, s: wrapd(lambda d, o: [(d.ellipse(P([(x - q, y + o - q), (x + q, y + o + q)]), outline=255, width=max(3, int(q * .7))), d.ellipse(P([(x - q * .5, y + o - q * .6), (x - q * .1, y + o - q * .2)]), fill=255)) for x, y, q in [(k.uniform(8, W - 8), k.uniform(0, H), k.uniform(lo, hi)) for k in [np.random.RandomState(s + i) for i in range(n)]]]); out(p, a, rgba(ring(26, 2.6, 5, 40) * .7, 0xC8F6FF), rgba(ring(13, 7, 13, 90) * .95, 0xE8FCFF), E0)
-LIVE = dict(sterne=sterne, lava=lava, matrix=matrix, schnee=schnee, tiefsee=tiefsee)
+N8 = (0xFF2D6F, 0xFF8A1F, 0xFFE14D, 0x4BFF7A, 0x35E0FF, 0x5B7BFF, 0xB45CFF, 0xFF7AD9)
+def pixelregen(p):
+    """Bunte Pixel fallen, jeder zieht eine verblassende Spur."""
+    q = 20; bg = grad(0x0C0A1C, 0x141030, 0x0A0818); bg[(xx % q < 1.5) | (yy % q < 1.5)] *= .8
+    def rain(n, dim, seed, step):
+        r = np.random.RandomState(seed); a, c = np.zeros((H // q + 1, W // q)), np.zeros((H // q + 1, W // q, 3)); R = 512 // q
+        for k in range(n):
+            x, y, L, col = r.randint(W // q), r.randint(R), r.randint(3, 7), rgb(N8[r.randint(8)])
+            for j in range(L): v = dim * (1 - j / L) ** 1.3; Y = (y - j) % R; (v > a[Y, x]) and (a.__setitem__((Y, x), v), c.__setitem__((Y, x), col * (.75 + .25 * (j == 0)) + 60 * (j == 0)))
+        iy, ix = np.minimum((yy / 512 * R).astype(int), R - 1), (xx // q).astype(int); fy = (yy / 512 * R) % 1; e = (xx % q > 1.5) & (fy > .08); sh = 1 + .22 * (fy < .25) - .18 * (fy > .82); return np.dstack([np.clip(c[iy, ix] * sh[..., None], 0, 255), a[iy, ix] * e * 255])
+    out(p, bg, rain(44, .5, 5, 1), rain(34, 1, 9, 2), E0)
+def synth(p):
+    """Pixel-Sonne über einem Neon-Gitter, das auf einen zuläuft."""
+    ho = 300; bg = grad(0x12062A, 0x1E0A3C, 0x2A0E4E); fl = grad(0x1A0838, 0x100424)
+    ln = np.zeros((H, W)); [ln.__setitem__((slice(k * 64, k * 64 + 7), slice(None)), 1) for k in range(8)]; l1 = np.dstack([np.full((H, W, 3), 1.) * rgb(0xFF3CB4), np.clip(ln + blur(ln, 5) * .8, 0, 1) * 235])
+    sky = grad(0x14082E, 0x3A1060, 0xA0287C, 0xFF6A7A); sky = np.take(sky, np.clip((np.arange(H) * H / ho).astype(int), 0, H - 1), 0); cx, cy, R = 160, 214, 104; d = np.hypot(xx - cx, yy - cy); band = (yy - cy + 10) % 24; gap = (yy > cy + 4) & (band < 4 + (yy - cy) * .09); sun = (d < R) & ~gap; col = np.array([np.interp(yy, [cy - R, cy + R], [a_, b_]) for a_, b_ in zip(rgb(0xFFE65A), rgb(0xFF2D95))]).transpose(1, 2, 0)
+    top = over(sky, blur(np.clip((R + 14 - d) / 14, 0, 1), 16) * .5, 0xFF7AB8); top = np.where(sun[..., None], col, top); st = np.random.RandomState(6); [top.__setitem__((slice(y, y + 3), slice(x, x + 3)), 255) for x, y in zip(st.randint(4, 314, 34), st.randint(4, 150, 34))]
+    m1 = ho - 46 * np.abs(np.sin(xx / 37 + 1)) * (np.abs(xx - 160) / 160) ** .6 - 6; top = np.where((yy > m1)[..., None], np.where((yy < m1 + 4)[..., None], rgb(0x35E0FF), rgb(0x1A0A34)), top); al = (yy < ho) * 255.
+    fan = np.zeros((H, W)); t = np.clip((yy - ho) / (H - ho), 0, 1)
+    for k in range(-9, 10): X = 160 + k * (14 + 62 * t); fan = np.maximum(fan, np.exp(-((xx - X) / (1.6 + 1.6 * t)) ** 2))
+    al = np.maximum(al, (yy >= ho) * np.clip(fan, 0, 1) * 220); c = np.where((yy < ho)[..., None], top, rgb(0x35E0FF)); hz = np.abs(yy - ho) < 4; c = np.where(hz[..., None], rgb(0xFFE0F4), c); al = np.where(hz, 255, al); out(p, fl, l1, E0, np.dstack([c, al]))
+LIVE = dict(pixelregen=pixelregen, synth=synth, sterne=sterne, lava=lava, matrix=matrix, schnee=schnee, tiefsee=tiefsee)
 def make(outd): [f(f'{outd}/{k}_l.png') for k, f in LIVE.items()]

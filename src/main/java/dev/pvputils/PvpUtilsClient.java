@@ -53,7 +53,6 @@ public final class PvpUtilsClient implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             dev.pvputils.emote.Emotes.tick(client);
             while (emoteKey.wasPressed()) if (client.currentScreen == null && client.player != null) client.setScreen(new dev.pvputils.screen.EmoteWheel());
-            dev.pvputils.totem.TotemAutoDetect.tick(client);
             TotemPopTracker.tick(client);
             dev.pvputils.fx.PopEffects.tick(client);
             dev.pvputils.fx.PopEvents.tick(client);

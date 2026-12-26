@@ -8,11 +8,11 @@ Fabric-Mod für Minecraft 1.21.11 (nur Client).
 - **Warnungen**: kein Totem in der Offhand, Rüstung fast kaputt
 - **InvSee-Übersicht**: zählt die Items im Fenster, wenn der Server `/invsee` anbietet
 - **Item Lock**: gesperrte Items können nicht gedroppt werden (Taste K)
-- **Pop- und Kill-Effekte**: 70 eigene Effekte mit Live-Galerie, Favoriten und Zufall
-- **Cosmetics**: 218 eigene 3D-Modelle und Umhänge, Flaggen von über 230 Ländern mit Bewegung (Kopf, Gesicht, Flügel, Schulter, Rüstung, Schwanz, Schuhe, Fußspur, Begleiter, Waffen, Totem), auch mit dem Skin von Freunden
+- **Pop- und Kill-Effekte**: 82 eigene Effekte mit Live-Galerie (auch Pixel-Effekte, bei denen der Gegner in bunte Würfel zerfällt), Favoriten und Zufall
+- **Cosmetics**: 260 eigene 3D-Modelle und Umhänge, Flaggen von über 230 Ländern mit Bewegung (Kopf, Gesicht, Flügel, Schulter, Rüstung, Schwanz, Schuhe, Fußspur, Begleiter, Waffen, Totem), auch mit dem Skin von Freunden
 - **Gameplay**: Fullbright, kein Nebel, klares Wasser, Zoom (C halten), eigene Zeit und eigenes Wetter, realistischer Himmel oder eigene Himmel-Bilder, Nordlichter, Wolken, Partikel, niedriges Feuer, Farbfilter, Schlag-Animation. Alles nur Optik bei dir
 - **Hitboxen**: Form, Farben, Dicke, Füllung, Augen- und Blicklinie mit Vorschau; wie F3+B nie durch Wände und nie bei Unsichtbaren
-- **Wegpunkte**: eigene Markierungen in der Welt (Taste N, beim Schleichen da, wo du hinschaust). Form, Farbe, Größe ab 1 Pixel, Text, Lichtstrahl und Sichtweite einstellbar, nur für dich sichtbar
+- **Wegpunkte**: eigene Markierungen in der Welt (Taste N, beim Schleichen auf den Block, den du anschaust), immer in der Block-Mitte. Durch Blöcke sichtbar oder nicht, Form, Farbe, Größe ab 1 Pixel, Text, Lichtstrahl und Sichtweite einstellbar, nur für dich sichtbar
 - **Durability Guard**: stoppt Werkzeuge kurz vor dem Kaputtgehen (Prozent oder Haltbarkeit, Ausnahmen, Taste)
 - **Pop-Animation**: Größe, Dauer, Höhe und Drehung vom Totem im Bild
 - **Cape-Manager**: eigene Bilder als Umhang, andere mit der Mod sehen sie

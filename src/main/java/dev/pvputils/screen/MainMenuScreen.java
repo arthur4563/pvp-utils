@@ -18,7 +18,6 @@ import net.minecraft.enchantment.Enchantments;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.Items;
-import net.minecraft.registry.Registries;
 import net.minecraft.registry.RegistryKey;
 import net.minecraft.registry.RegistryKeys;
 import net.minecraft.registry.entry.RegistryEntry;
@@ -126,15 +125,6 @@ public class MainMenuScreen extends Screen {
         totem.add(new Setting.Header("Pops"));
         totem.add(new Setting.Toggle("Modul aktiv", "Totem-Pops zählen", () -> c().totemEnabled, v -> c().totemEnabled = v));
         if (dev.pvputils.sync.Team.on()) { // nur für das Team sichtbar
-        totem.add(new Setting.Toggle("Totem automatisch", "Erkennt das Server-Totem bei jedem Pop selbst", () -> c().totemAuto, v -> c().totemAuto = v));
-        totem.add(new Setting.Toggle("Meldung bei neuem Totem", "Chat-Hinweis, wenn ein neues Item erkannt wurde", () -> c().totemAutoMessage, v -> c().totemAutoMessage = v));
-        totem.add(new Setting.TextInput("Totem-Item", "Wird automatisch ausgefüllt", "echtes Totem", () -> c().totemItemId, v -> c().totemItemId = v));
-        totem.add(new Setting.Button("Aus Hand übernehmen", "Server-Totem in die Hand nehmen", "Übernehmen", true, () -> {
-            MinecraftClient mc = MinecraftClient.getInstance();
-            if (mc.player == null) return;
-            ItemStack s = mc.player.getMainHandStack();
-            c().totemItemId = s.isEmpty() ? "" : Registries.ITEM.getId(s.getItem()).toString();
-        }));
         totem.add(new Setting.Toggle("Hand-Erkennung", "Zählt auch, wenn das Totem aus der Hand verschwindet", () -> c().totemItemFallback, v -> c().totemItemFallback = v));
         }
         totem.add(new Setting.Toggle("Totem über der Hotbar", "Zwischen Herzen und Essen, grüne Zahl = deine Totems", () -> c().totemCounter, v -> c().totemCounter = v));
@@ -461,7 +451,8 @@ public class MainMenuScreen extends Screen {
         List<Setting> way = new ArrayList<>();
         way.add(new Setting.Button("Wegpunkte bearbeiten", "Liste, Form, Farbe, Größe, Text und mehr", "Öffnen", true, () -> client.setScreen(new WaypointScreen(this, null))));
         way.add(new Setting.Button("Hier setzen", "Neuer Wegpunkt da, wo du stehst", "Setzen", false, () -> { var p = dev.pvputils.play.Waypoints.addHere(); if (p != null) client.setScreen(new WaypointScreen(this, p)); }));
-        way.add(new Setting.Button("Blickpunkt setzen", "Genau auf die Stelle, die du anschaust", "Setzen", false, () -> { var p = dev.pvputils.play.Waypoints.addLook(); if (p != null) client.setScreen(new WaypointScreen(this, p)); }));
+        way.add(new Setting.Button("Blickpunkt setzen", "Mitten auf den Block, den du anschaust", "Setzen", false, () -> { var p = dev.pvputils.play.Waypoints.addLook(); if (p != null) client.setScreen(new WaypointScreen(this, p)); }));
+        way.add(new Setting.Toggle("Durch Blöcke sichtbar", "Gilt für alle Wegpunkte, einzeln unter Bearbeiten", dev.pvputils.play.Waypoints::walls, v -> dev.pvputils.play.Waypoints.walls(v)));
         way.add(new Setting.Toggle("Text nur beim Hinschauen", "Name und Entfernung nur in der Bildmitte", () -> c().wayLook, v -> c().wayLook = v));
         way.add(new Setting.Button("Tasten ändern", "Setzen (Schleichen = Blickpunkt) und an/aus", "Steuerung…", false, () -> client.setScreen(new net.minecraft.client.gui.screen.option.KeybindsScreen(this, client.options))));
         tabs.add(way);

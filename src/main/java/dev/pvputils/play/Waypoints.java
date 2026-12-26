@@ -54,9 +54,11 @@ public final class Waypoints {
         void fix() {
             if (name == null) name = ""; if (world == null) world = ""; if (dim == null) dim = ""; if (name.length() > 32) name = name.substring(0, 32);
             color &= 0xFFFFFF; form = Math.floorMod(form, FORMS.length); alpha = lim(alpha, 5, 100); text = lim(text, 50, 200); size = lim(size, 1, 64); range = lim(range, 0, 1000); near = lim(near, 0, 50);
-            if (!Double.isFinite(x)) x = 0; if (!Double.isFinite(y)) y = 0; if (!Double.isFinite(z)) z = 0;
+            x = middle(x); y = middle(y); z = middle(z);
         }
     }
+    /** Wegpunkte sitzen immer genau in der Mitte von einem Block. */
+    private static double middle(double v) { return Double.isFinite(v) ? Math.floor(Math.max(-3e7, Math.min(3e7, v))) + .5 : .5; }
     private static int lim(int v, int a, int b) { return Math.max(a, Math.min(b, v)); }
 
     // ------------------------------------------------------------ Speichern
@@ -102,17 +104,16 @@ public final class Waypoints {
     // ------------------------------------------------------------ Setzen
 
     public static Point add(Vec3d at) {
-        if (all().size() >= MAX) return null; Point p = new Point(); p.look(fresh()); p.world = world(); p.dim = dim(); p.x = round(at.x); p.y = round(at.y); p.z = round(at.z);
+        if (all().size() >= MAX) return null; Point p = new Point(); p.look(fresh()); p.world = world(); p.dim = dim(); p.x = middle(at.x); p.y = middle(at.y); p.z = middle(at.z);
         int n = 1; while (taken("Punkt " + n)) n++; p.name = "Punkt " + n; all().add(p); save(); return p;
     }
     private static boolean taken(String n) { for (Point p : all()) if (p.name.equals(n) && here(p)) return true; return false; }
-    private static double round(double v) { return Math.round(v * 100) / 100.; }
-    /** Da, wo du stehst */
-    public static Point addHere() { var e = MinecraftClient.getInstance().player; return e == null ? null : add(e.getEntityPos().add(0, .1, 0)); }
-    /** Genau die Stelle am Block, die du anschaust; null = kein Block in Sicht */
+    /** Der Block, in dem deine Füße sind */
+    public static Point addHere() { var e = MinecraftClient.getInstance().player; return e == null ? null : add(e.getEntityPos().add(0, .01, 0)); }
+    /** Der Block, den du anschaust; null = kein Block in Sicht */
     public static Point addLook() {
         var e = MinecraftClient.getInstance().player; if (e == null) return null; HitResult h = e.raycast(256, 1, false); if (h.getType() != HitResult.Type.BLOCK) return null;
-        var s = ((BlockHitResult) h).getSide(); return add(h.getPos().add(s.getOffsetX() * .02, s.getOffsetY() * .02, s.getOffsetZ() * .02));
+        return add(((BlockHitResult) h).getBlockPos().toCenterPos());
     }
     /** Taste: normal = hier, beim Schleichen = Blickpunkt */
     public static void key(MinecraftClient mc) {
@@ -122,11 +123,17 @@ public final class Waypoints {
     public static void toggle(MinecraftClient mc) { ModConfig c = ModConfig.get(); c.wayEnabled = !c.wayEnabled; ModConfig.save(); say(mc, "Wegpunkte " + (c.wayEnabled ? "an" : "aus")); }
     private static void say(MinecraftClient mc, String t) { if (mc.player != null) mc.player.sendMessage(Text.literal(t), true); }
 
+    /** Sind alle durch Blöcke zu sehen? */
+    public static boolean walls() { if (all().isEmpty()) return fresh().walls; for (Point p : all()) if (!p.walls) return false; return true; }
+    public static void walls(boolean on) { fresh().walls = on; for (Point p : all()) p.walls = on; save(); }
+
+    /** Für Tests: gerade von einem Block verdeckt? */
+    public static boolean hidden(Point p) { return p.blocked; }
     private static int ticks;
     /** Für „nicht durch Wände“: ab und zu schauen, ob ein Block davor ist. */
     public static void tick(MinecraftClient mc) {
         if (!ModConfig.get().wayEnabled || mc.world == null || mc.player == null || ticks++ % 3 != 0 || all().isEmpty()) return; Vec3d cam = mc.gameRenderer.getCamera().getCameraPos();
-        for (Point p : all()) { if (p.walls || !p.on || !here(p)) { p.blocked = false; continue; } Vec3d at = new Vec3d(p.x, p.y, p.z); BlockHitResult h = mc.world.raycast(new RaycastContext(cam, at, RaycastContext.ShapeType.VISUAL, RaycastContext.FluidHandling.NONE, mc.player)); p.blocked = h.getType() == HitResult.Type.BLOCK && h.getPos().squaredDistanceTo(at) > .06; }
+        for (Point p : all()) { if (p.walls || !p.on || !here(p)) { p.blocked = false; continue; } Vec3d at = new Vec3d(p.x, p.y, p.z); BlockHitResult h = mc.world.raycast(new RaycastContext(cam, at, RaycastContext.ShapeType.VISUAL, RaycastContext.FluidHandling.NONE, mc.player)); p.blocked = h.getType() == HitResult.Type.BLOCK && !h.getBlockPos().equals(net.minecraft.util.math.BlockPos.ofFloored(at)); /* der eigene Block zählt nicht als Wand */ }
     }
 
     // ------------------------------------------------------------ Zeichnen

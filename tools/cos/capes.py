@@ -296,7 +296,31 @@ def klingen():
     sword(0); sword(1); r = np.random.RandomState(3)
     for _ in range(26): x, y, q, t = r.uniform(12, 308), r.uniform(20, 500), r.uniform(4, 8), r.rand() * 6; a = poly_(a, [(x + math.cos(t) * q, y + math.sin(t) * q), (x + math.cos(t + 1.6) * q * .5, y + math.sin(t + 1.6) * q * .5), (x - math.cos(t) * q * .8, y - math.sin(t) * q * .8), (x + math.cos(t - 1.6) * q * .5, y + math.sin(t - 1.6) * q * .5)], 0xFFC0D4)
     return frame(a, 0xD8A038, 5, 5), None
-ALL = dict(drachen=drachen, oni=oni, klingen=klingen, torii=torii, schaedel=schaedel, **ALL)
+def kintsugi():
+    """Schwarzer Lack mit goldenen Rissen und goldenem Mond."""
+    a = grad(0x191822, 0x101018) * (.94 + .1 * fbm(4, 31)[..., None]); d, i = voronoi(15, 77); d = d + (fbm(4, 12) - .5) * 14; mo = layer(lambda q: q.ellipse(P([(92, 70), (228, 206)]), fill=255)); a = over(a, blur(mo, 20) * .35, 0xE8B44A); a = over(a, mo, 0xE2AE4C); a = a * (1 - (mo * (fbm(4, 9) > .52) * .16)[..., None])
+    c = np.clip(1 - np.abs(d) / 3.2, 0, 1) ** .7; h = blur(np.clip(1 - np.abs(d) / 7, 0, 1), 5); a = over(a, h * .35, 0xB87A20); a = over(a, c, 0xF2C25A); g = np.dstack([np.full((H, W, 3), 1.) * rgb(0xFFE6A0), np.clip(c * 200, 0, 255)]); return frame(a, 0xC8923A, 5, 4), g
+def prisma():
+    """Schillernde Folie in Regenbogenfarben mit Knick-Flächen."""
+    d, i = voronoi(26, 5); r = np.random.RandomState(3); an = r.rand(26) * 6.28; q = (xx * np.cos(an[i % 26]) + yy * np.sin(an[i % 26])) / 230 + r.rand(26)[i % 26]; k = q % 1; a = np.stack([.62 + .38 * np.cos(6.283 * (k + o)) for o in (0, .33, .67)], -1) * 255; a = a * .78 + 48; a = over(a, np.clip(1 - np.abs(d) / 2.2, 0, 1) * .8, 0xFFFFFF); a = a * (.86 + .2 * r.rand(26)[i % 26])[..., None]
+    return a, np.dstack([np.full((H, W, 3), 255.), np.clip(np.clip(1 - np.abs(d) / 6, 0, 1) * 150 + 70 * (k < .12), 0, 255)])
+def neonstadt():
+    """Hochhäuser bei Nacht mit Neon-Fenstern und Spiegelung."""
+    a = grad(0x0A0720, 0x2A0F4A, 0x7A1F6A, 0xE0487A, 0x140A24, 0x0C0818); r = np.random.RandomState(12); g = np.zeros((H, W, 4)); g[..., :3] = 255
+    mo = layer(lambda q: q.ellipse(P([(104, 96), (236, 228)]), fill=255)); a = over(a, blur(mo, 22) * .6, 0xFF5AA8); a = over(a, mo * np.clip(1.25 - (yy - 96) / 180, 0, 1), 0xFFB48A)
+    for lay, (c, n, lo, hi) in enumerate(((0x3A1A5C, 9, 170, 260), (0x1E0E38, 8, 120, 215), (0x0C0718, 6, 70, 170))):
+        x = -10
+        for _ in range(n + 3):
+            w = r.randint(30, 58); h = r.randint(lo, hi); y0 = 372 - h; m = np.zeros((H, W), bool); m[y0:372, max(0, x):max(0, x + w)] = 1; a = np.where(m[..., None], rgb(c), a)
+            if lay: 
+                col = [0x35E0FF, 0xFF3CA0, 0xFFE14D, 0xB45CFF][r.randint(4)]
+                for yy_ in range(y0 + 8, 364, 11):
+                    for xx_ in range(x + 6, x + w - 7, 9):
+                        if r.rand() < .45 and 0 <= xx_ < W - 5: a[yy_:yy_ + 6, xx_:xx_ + 4] = rgb(col); g[yy_:yy_ + 6, xx_:xx_ + 4] = [*rgb(col), 210 * (r.rand() > .5)]
+                if lay == 2 and w > 40 and 0 < x < W - 50: a[y0 - 26:y0, x + w // 2 - 1:x + w // 2 + 2] = rgb(c); a[y0 - 30:y0 - 25, x + w // 2 - 2:x + w // 2 + 3] = rgb(0xFF3A3A); g[y0 - 30:y0 - 25, x + w // 2 - 2:x + w // 2 + 3] = [255, 90, 90, 255]
+            x += w + r.randint(-6, 8)
+    ref = a[372 - 140:372][::-1]; k = np.linspace(.55, .1, 140)[:, None, None]; sh = np.stack([np.roll(ref[j], int(5 * np.sin(j / 3.4) * j / 60), 0) for j in range(140)]); a[372:512] = sh * k + rgb(0x0C0818) * (1 - k); a[370:374] = rgb(0x35E0FF); g[370:374] = [150, 240, 255, 230]; return a, g
+ALL = dict(kintsugi=kintsugi, prisma=prisma, neonstadt=neonstadt, drachen=drachen, oni=oni, klingen=klingen, torii=torii, schaedel=schaedel, **ALL)
 def template(a):
     """Bild (H x W x 3 oder 4) in die Umhang- und Elytra-Vorlage legen."""
     q = 8; n = a.shape[2]; im = Image.fromarray(a.clip(0, 255).astype('uint8'), 'RGB' if n == 3 else 'RGBA').convert('RGBA'); t = Image.new('RGBA', (64 * q, 32 * q), (0, 0, 0, 0)); f = im.resize((10 * q, 16 * q), Image.LANCZOS); t.paste(f, (q, q)); t.paste(f, (12 * q, q)); e = f.crop((0, 0, 2, 16 * q)).resize((q, 16 * q)); t.paste(e, (0, q)); t.paste(e, (11 * q, q)); t.paste(f.crop((0, 0, 10 * q, 2)).resize((10 * q, q)), (q, 0)); t.paste(f.crop((0, 16 * q - 2, 10 * q, 16 * q)).resize((10 * q, q)), (11 * q, 0))

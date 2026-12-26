@@ -315,6 +315,7 @@ public final class CosRender {
         if (b == null) b = fit(d, new View(0, 0).add(d.cat(), f).out);
         float yaw = switch (d.cat()) { case HEAD -> 28; case FACE -> 20; case BACK -> d.wings() ? 180 : 206; case CAPE -> 200; case WEAPON -> 0; case TAIL -> 142; case TRAIL -> 200; case SHOES -> 36; default -> 30; } + turn, pitch = d.wings() ? 6 : d.cat() == Cat.WEAPON ? 0 : d.cat() == Cat.AURA ? 18 : d.cat() == Cat.TRAIL ? 34 : 12;
         float r = d.cat() == Cat.AURA ? 17 : d.cat() == Cat.TRAIL ? 13 : d.cat() == Cat.PET && d.key().equals("drache") ? 10.5f : b[0], lo = d.cat() == Cat.AURA ? -3 : d.cat() == Cat.TRAIL ? -1 : b[1], hi = d.cat() == Cat.TRAIL ? 7 : b[2], q = Cos.sin(Math.toRadians(pitch)), tall = (hi - lo) * Cos.cos(Math.toRadians(pitch)) + 2 * r * q * .8f;
+        if (d.cat() == Cat.PET && d.key().equals("slime")) { r = 6; lo = -1; hi = 8.5f; tall = 11; } // hüpft, braucht Platz
         float s = Math.min(w * .92f / (2 * r), h * .9f / tall);
         // ruhende Karten 25x pro Sekunde rechnen, nicht alle im selben Bild; die unter der Maus jedes Mal
         Card c = CARDS.computeIfAbsent(d, z -> new Card()); long n = System.nanoTime(); if (!reuse || hover || Math.abs(turn - c.turn) > .5f || n - c.at > 40_000_000L + (d.key().hashCode() & 7) * 1_500_000L) { c.at = n; c.turn = turn; c.out = new View(yaw, pitch).add(d.cat(), f).out; }

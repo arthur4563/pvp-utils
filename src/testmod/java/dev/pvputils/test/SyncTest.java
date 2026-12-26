@@ -31,6 +31,7 @@ final class SyncTest {
     private static final HttpClient HTTP = HttpClient.newHttpClient();
     private static final UUID MATE = UUID.randomUUID(), NOMOD = UUID.randomUUID();
     private static OtherClientPlayerEntity mate, nomod;
+    private static ItemStack protect() { ItemStack h = new ItemStack(Items.HEART_OF_THE_SEA); h.set(net.minecraft.component.DataComponentTypes.DEATH_PROTECTION, new ItemStack(Items.TOTEM_OF_UNDYING).get(net.minecraft.component.DataComponentTypes.DEATH_PROTECTION)); return h; }
     private static void ck(String n, boolean ok) { System.out.println("[AUTOTEST] " + n + ": " + (ok ? "OK" : "FEHLER")); }
     private static String http(String path, String body) { try { var b = HttpRequest.newBuilder(URI.create(System.getenv("PVPU_SYNC") + path)); return HTTP.send(body == null ? b.build() : b.POST(HttpRequest.BodyPublishers.ofString(body)).build(), HttpResponse.BodyHandlers.ofString()).body(); } catch (Exception e) { return "FEHLER " + e; } }
     private static OtherClientPlayerEntity player(MinecraftClient mc, UUID id, String name, int eid, double x) {
@@ -103,17 +104,17 @@ final class SyncTest {
         String code = "TESTCODE2345";
         l.add(new CosTest.Shot("team_ohne", 25, () -> {
             try { System.setProperty("pvputils.teamHash", java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(("pvputils-team:" + code).getBytes()))); } catch (Exception e) { ck("Hash", false); }
-            ModConfig c = ModConfig.get(); dev.pvputils.totem.TotemAutoDetect.learn("minecraft:heart_of_the_sea"); ModConfig.save(); ItemStack h = new ItemStack(Items.HEART_OF_THE_SEA), t = new ItemStack(Items.TOTEM_OF_UNDYING);
-            ck("Ohne Team: zählt still mit, zeigt es aber nicht", TotemPopTracker.isTotem(h) && !TotemPopTracker.shown(h) && TotemPopTracker.shown(t));
-            try { String j = Files.readString(file); ck("Ohne Team: nichts davon in der Datei", !j.contains("totemItemId") && !j.contains("totemAuto") && !j.contains("heart_of") && j.contains("\"totemEnabled\"")); } catch (Exception e) { ck("Datei", false); }
+            ModConfig c = ModConfig.get(); ModConfig.save(); ItemStack h = new ItemStack(Items.HEART_OF_THE_SEA), t = new ItemStack(Items.TOTEM_OF_UNDYING);
+            h.set(net.minecraft.component.DataComponentTypes.DEATH_PROTECTION, t.get(net.minecraft.component.DataComponentTypes.DEATH_PROTECTION)); ck("Ohne Team: zählt still mit, zeigt es aber nicht", TotemPopTracker.isTotem(h) && !TotemPopTracker.shown(h) && TotemPopTracker.shown(t));
+            try { String j = Files.readString(file); ck("Ohne Team: nichts davon in der Datei", !j.contains("totemItem") && !j.contains("heart_of") && j.contains("\"totemEnabled\"")); } catch (Exception e) { ck("Datei", false); }
             MainMenuScreen m = new MainMenuScreen(null); mc.setScreen(m); m.testSelectTab(1); m.testSelectSub(0);
         }));
         l.add(new CosTest.Shot("team_suche_ohne", 12, () -> ((MainMenuScreen) mc.currentScreen).testSearch("server")));
         l.add(new CosTest.Shot("team_mit", 25, () -> {
             ck("Falscher Code", !Team.enter("AAAA-BBBB-CCCC") && !Team.on()); ck("Code mit Strichen und klein", Team.enter("test-code-2345") && Team.on());
-            ck("Mit Team: sichtbar", TotemPopTracker.shown(new ItemStack(Items.HEART_OF_THE_SEA)));
-            try { String j = Files.readString(file); ck("Mit Team: bleibt gespeichert", j.contains("heart_of_the_sea") && j.contains("teamKey")); } catch (Exception e) { ck("Datei", false); }
-            String x = ModConfig.exportJson(); ck("Code und Totem nie im Teilen-Code", !x.contains("teamKey") && !x.contains("totemItemId") && !x.contains(code)); ModConfig.importJson(x); ck("Nach Einfügen noch Team", Team.on() && "minecraft:heart_of_the_sea".equals(ModConfig.get().totemItemId)); ModConfig.reset(); ck("Nach Zurücksetzen noch Team", Team.on()); ModConfig.load(); ck("Nach Neustart noch Team", Team.on());
+            ck("Mit Team: sichtbar", TotemPopTracker.shown(protect()));
+            try { String j = Files.readString(file); ck("Mit Team: bleibt gespeichert", j.contains("teamKey")); } catch (Exception e) { ck("Datei", false); }
+            String x = ModConfig.exportJson(); ck("Code und Totem nie im Teilen-Code", !x.contains("teamKey") && !x.contains("totemItem") && !x.contains(code)); ModConfig.importJson(x); ck("Nach Einfügen noch Team", Team.on()); ModConfig.reset(); ck("Nach Zurücksetzen noch Team", Team.on()); ModConfig.load(); ck("Nach Neustart noch Team", Team.on());
             MainMenuScreen m = new MainMenuScreen(null); mc.setScreen(m); m.testSelectTab(1); m.testSelectSub(0);
         }));
         l.add(new CosTest.Shot(null, 2, () -> { Team.off(); ck("Team aus", !Team.on()); mc.world.removeEntity(990001, Entity.RemovalReason.DISCARDED); mc.world.removeEntity(990002, Entity.RemovalReason.DISCARDED); }));

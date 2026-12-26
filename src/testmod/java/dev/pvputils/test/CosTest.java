@@ -151,6 +151,8 @@ final class CosTest {
         }));
         if (only.contains("scharf")) SharpTest.add(mc, l);
         if (only.contains("way")) WayTest.add(mc, l);
+        if (only.contains("pixel")) PixelFxTest.add(mc, l);
+        if (only.contains("bunt")) CosNeuTest.add(mc, l);
         if (only.contains("mess")) PerfTest.add(mc, l);
         if (only.contains("cape")) CapeTest.add(mc, l);
         if (only.contains("sky")) PlayTest.sky(mc, l);
