@@ -24,7 +24,7 @@ import java.util.Map;
 public final class EgapColor {
     private EgapColor() {}
     private record Key(Sprite sprite, int color) {}
-    private static final class Made { Identifier tex; final Map<BakedQuad, BakedQuad> quads = new IdentityHashMap<>(); }
+    private static final class Made { Identifier tex; String key; final Map<BakedQuad, BakedQuad> quads = new IdentityHashMap<>(); }
     private static final Map<Key, Made> MADE = new LinkedHashMap<>(16, .75f, true);
     private static int next;
 
@@ -35,14 +35,14 @@ public final class EgapColor {
     }
 
     public static void apply(ItemRenderState state, ItemStack stack) {
-        int rgb = color(stack); if (rgb < 0) return; boolean any = false;
+        int rgb = color(stack); if (rgb < 0) return; String any = null; Made last = null; Sprite of = null;
         for (ItemRenderState.LayerRenderState l : ((ItemRenderStateAccessor) state).pvputils$getLayers()) {
             List<BakedQuad> q = l.getQuads(); if (q.isEmpty()) continue;
-            Made m = made(q.getFirst().sprite(), rgb); if (m.tex == null) continue;
+            Sprite sp = q.getFirst().sprite(); Made m = sp == of ? last : made(sp, rgb); of = sp; last = m; if (m.tex == null) continue;
             List<BakedQuad> out = new ArrayList<>(q.size()); for (BakedQuad b : q) out.add(m.quads.computeIfAbsent(b, EgapColor::onOwn));
-            q.clear(); q.addAll(out); l.setRenderLayer(RenderLayers.itemEntityTranslucentCull(m.tex)); any = true;
+            q.clear(); q.addAll(out); l.setRenderLayer(RenderLayers.itemEntityTranslucentCull(m.tex)); any = m.key;
         }
-        if (any) state.addModelKey("pvputils:egap_" + Integer.toHexString(rgb));
+        if (any != null) state.addModelKey(any);
     }
 
     /** Gleiche Fläche, aber mit den Bild-Koordinaten vom eigenen kleinen Bild statt vom großen Atlas. */
@@ -58,7 +58,7 @@ public final class EgapColor {
 
     private static Made made(Sprite sprite, int rgb) {
         Key k = new Key(sprite, rgb); Made m = MADE.get(k); if (m != null) return m;
-        m = new Made(); MADE.put(k, m); Identifier id = sprite.getContents().getId(); MinecraftClient mc = MinecraftClient.getInstance();
+        m = new Made(); m.key = "pvputils:egap_" + Integer.toHexString(rgb); MADE.put(k, m); Identifier id = sprite.getContents().getId(); MinecraftClient mc = MinecraftClient.getInstance();
         try (var in = mc.getResourceManager().open(Identifier.of(id.getNamespace(), "textures/" + id.getPath() + ".png")); NativeImage a = NativeImage.read(in)) {
             int w = a.getWidth(), h = Math.min(w, a.getHeight()); NativeImage o = new NativeImage(w, h, false); // bewegte Bilder: erstes Bild
             for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) o.setColorArgb(x, y, recolor(a.getColorArgb(x, y), rgb));

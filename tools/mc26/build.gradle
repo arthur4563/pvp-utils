@@ -11,6 +11,6 @@ processResources { inputs.property "version", project.version; filesMatching("fa
 java { sourceCompatibility = JavaVersion.VERSION_25; targetCompatibility = JavaVersion.VERSION_25 }
 tasks.withType(JavaCompile).configureEach { it.options.release = 25; it.options.encoding = 'UTF-8'; it.options.compilerArgs += ['-Xmaxerrs', '3000'] }
 sourceSets { testmod { compileClasspath += main.compileClasspath + main.output; runtimeClasspath += main.runtimeClasspath + main.output } }
-loom { runs { testClient { client(); name = "Test Client"; source sourceSets.testmod; programArgs "--width", "1280", "--height", "720"; vmArgs "-Dpvputils.autotest=true", "-Drenderpearl.vulkan.allowcpudevice=1"; runDir "run" } } }
+loom { accessWidenerPath = file("src/main/resources/pvputils.accesswidener"); runs { testClient { client(); name = "Test Client"; source sourceSets.testmod; programArgs "--width", "1280", "--height", "720"; vmArgs "-Dpvputils.autotest=true", "-Drenderpearl.vulkan.allowcpudevice=1"; runDir "run" } } }
 tasks.register("testJar", Jar) { from sourceSets.testmod.output; archiveBaseName = 'test'; destinationDirectory = layout.buildDirectory.dir("test") }
 tasks.register("prodClient", net.fabricmc.loom.task.prod.ClientProductionRunTask) { mods.from(tasks.named("jar")); mods.from(tasks.named("testJar")); jvmArgs.add("-Dpvputils.autotest=true"); jvmArgs.add("-Drenderpearl.vulkan.allowcpudevice=1"); programArgs.addAll("--width", "1280", "--height", "720") }

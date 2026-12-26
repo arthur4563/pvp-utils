@@ -13,6 +13,17 @@ import static dev.pvputils.cos.Cos.*;
 final class CosWings {
     private CosWings() {}
     private static final Identifier TEX = Identifier.of("pvputils", "textures/cos/wings.png"), GLOW = Identifier.of("pvputils", "textures/cos/wings_g.png");
+    /** Wo das Leucht-Bild überhaupt leuchtet, in Feldern von 8x8 Pixeln: der Rest braucht keine zweite Schicht. */
+    private static boolean[] shine;
+    private static boolean shines(float u0, float v0, float u1, float v1) {
+        if (shine == null) {
+            shine = new boolean[128 * 128];
+            try (var in = CosWings.class.getResourceAsStream("/assets/pvputils/textures/cos/wings_g.png"); var img = net.minecraft.client.texture.NativeImage.read(in)) { for (int y = 0; y < Math.min(1024, img.getHeight()); y++) for (int x = 0; x < Math.min(1024, img.getWidth()); x++) { int c = img.getColorArgb(x, y); if (c >>> 24 > 8 && (c & 0xFFFFFF) != 0) shine[(y >> 3) * 128 + (x >> 3)] = true; } }
+            catch (Exception e) { java.util.Arrays.fill(shine, true); }
+        }
+        int x0 = (int) (Math.min(u0, u1) * 1024) >> 3, x1 = Math.min(127, (int) (Math.max(u0, u1) * 1024 - .01f) >> 3), y0 = (int) (Math.min(v0, v1) * 1024) >> 3, y1 = Math.min(127, (int) (Math.max(v0, v1) * 1024 - .01f) >> 3);
+        for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++) if (shine[y * 128 + x]) return true; return false;
+    }
     /** Gliedmaßen eines Flügels in der Ebene: Schulter, Ellbogen, Handgelenk, Spitze; Winkel in Grad */
     private static final class Arm { final Vector3f[] p = new Vector3f[4]; final double[] a = new double[3]; }
     private static double mix(double air, double ground, float f) { return ground + (air - ground) * f; }
@@ -31,13 +42,13 @@ final class CosWings {
 
     /** Eine Feder: Ansatz o, Richtung in der Flügel-Ebene, Länge, Breite; bend = Biegung in der Ebene, curl = Spitze nach hinten, tilt = Schräge wie Dachziegel. */
     private static void feather(Cos g, Identifier tex, Identifier glow, int cell, Vector3f o, double deg, float len, float w, double bend, float curl, float tilt, int n, boolean lit) {
-        if (g.far || g.card) n = n > 3 ? g.card ? 3 : 2 : 1;
+        if (g.far || g.card) n = n > 3 ? g.card ? 3 : 2 : 1; else if (g.mid) n = n > 3 ? 3 : 1;
         float X = cell % 21 * 48f / 1024, Y = cell / 21 * 192f / 1024, du = 48f / 1024, dv = 192f / 1024; Vector3f c = new Vector3f(o), a0 = null, b0 = null, face = g.m.transformDirection(new Vector3f(0, .25f, curl == 0 ? 1 : -Math.signum(tilt)));
         for (int i = 0; i <= n; i++) {
             float v = i / (float) n; double q = Math.toRadians(deg + bend * v); float dx = cos(q), dy = sin(q);
             Vector3f z = new Vector3f(0, 0, -curl * v * v), a = new Vector3f(c).add(z).add(dy * w / 2, -dx * w / 2, tilt * w / 2), b = new Vector3f(c).add(z).add(-dy * w / 2, dx * w / 2, -tilt * w / 2);
             g.m.transformPosition(a); g.m.transformPosition(b);
-            if (i > 0) { float v0 = Y + dv * (i - 1) / n, v1 = Y + dv * i / n; g.quad(tex, Kind.LIT, b0, a0, b, a, X, v0, X + du, v1, face); if (lit) g.quad(glow, Kind.SHINE, b0, a0, b, a, X, v0, X + du, v1, face); }
+            if (i > 0) { float v0 = Y + dv * (i - 1) / n, v1 = Y + dv * i / n; g.quad(tex, Kind.LIT, b0, a0, b, a, X, v0, X + du, v1, face); if (lit && shines(X, v0, X + du, v1)) g.quad(glow, Kind.SHINE, b0, a0, b, a, X, v0, X + du, v1, face); }
             a0 = a; b0 = b; c.add(dx * len / n, dy * len / n, 0);
         }
     }
@@ -80,7 +91,7 @@ final class CosWings {
     private static void skin(Cos g, Identifier tex, Identifier glow, int kind, int nt, int nr, boolean flip, Skin f) {
         Vector3f[][] p = new Vector3f[nt + 1][nr + 1]; for (int i = 0; i <= nt; i++) for (int j = 0; j <= nr; j++) p[i][j] = g.m.transformPosition(f.at(i / (float) nt, .02f + .98f * j / nr));
         float X = kind * .25f, Y = .375f, e = 1 / 1024f; Vector3f out = g.m.transformDirection(new Vector3f(0, .2f, -1));
-        for (int i = 0; i < nt; i++) for (int j = 0; j < nr; j++) { float a = flip ? 1 - i / (float) nt : i / (float) nt, b = flip ? 1 - (i + 1) / (float) nt : (i + 1) / (float) nt, u0 = X + e + a * (.25f - 2 * e), u1 = X + e + b * (.25f - 2 * e), v0 = Y + e + (.25f - 2 * e) * j / nr, v1 = Y + e + (.25f - 2 * e) * (j + 1) / nr; g.quad(tex, Kind.LIT, p[i][j], p[i + 1][j], p[i][j + 1], p[i + 1][j + 1], u0, v0, u1, v1, out); g.quad(glow, Kind.SHINE, p[i][j], p[i + 1][j], p[i][j + 1], p[i + 1][j + 1], u0, v0, u1, v1, out); }
+        for (int i = 0; i < nt; i++) for (int j = 0; j < nr; j++) { float a = flip ? 1 - i / (float) nt : i / (float) nt, b = flip ? 1 - (i + 1) / (float) nt : (i + 1) / (float) nt, u0 = X + e + a * (.25f - 2 * e), u1 = X + e + b * (.25f - 2 * e), v0 = Y + e + (.25f - 2 * e) * j / nr, v1 = Y + e + (.25f - 2 * e) * (j + 1) / nr; g.quad(tex, Kind.LIT, p[i][j], p[i + 1][j], p[i][j + 1], p[i + 1][j + 1], u0, v0, u1, v1, out); if (shines(u0, v0, u1, v1)) g.quad(glow, Kind.SHINE, p[i][j], p[i + 1][j], p[i][j + 1], p[i + 1][j + 1], u0, v0, u1, v1, out); }
     }
     /** Drachenflügel: kind = Sorte (0 rot, 1 Dämon, 2 Leere, 3 Jade) */
     static void dragon(Cos g, int kind, float size) {

@@ -1,3 +1,5 @@
+# Messungen laufen nur in 1.21.11, der Code ist derselbe
+wr(T+'PerfTest.java','package dev.pvputils.test;\nfinal class PerfTest { static void add(net.minecraft.client.Minecraft mc, java.util.List<CosTest.Shot> l) {} }\n')
 wr(T+'FxProbe.java','package dev.pvputils.test;\nfinal class FxProbe { static void run(net.minecraft.client.Minecraft mc, java.util.function.Consumer<String> log) {} }\n')
 wr(T+'H.java','''package dev.pvputils.test;
 import net.minecraft.client.Minecraft;

@@ -40,7 +40,9 @@ public final class ItemKeys {
         return item == Items.POTION || item == Items.SPLASH_POTION || item == Items.LINGERING_POTION || item == Items.TIPPED_ARROW;
     }
 
-    public static String base(ItemStack s) { return Registries.ITEM.getId(s.getItem()).toString(); }
+    private static final java.util.Map<Item, String> NAMES = new java.util.concurrent.ConcurrentHashMap<>();
+    /** Name vom Item, einmal gebaut und dann gemerkt */
+    public static String base(ItemStack s) { Item i = s.getItem(); String n = NAMES.get(i); if (n == null) NAMES.put(i, n = Registries.ITEM.getId(i).toString()); return n; }
 
     private static Optional<RegistryEntry<Potion>> potion(ItemStack s) {
         PotionContentsComponent pc = s.get(DataComponentTypes.POTION_CONTENTS);

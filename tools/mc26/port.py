@@ -483,3 +483,9 @@ ed('mixin/PlayCloudMixin.java',('getCloudsType','getCloudStatus'))
 if os.environ.get('STRENG'): # Test: jeder Eingriff muss greifen
     for f in os.listdir(X):
         if f.startswith('Play'): wr(X+f,rd(X+f).replace(', require = 0',''))
+# ---- 4.0.1: schneller zeichnen
+w=N+'/src/main/resources/pvputils.accesswidener'; g='net/minecraft/client/gui/GuiGraphicsExtractor'
+wr(w,'accessWidener v2 official\naccessible class '+g+'$ScissorStack\naccessible field '+g+' scissorStack L'+g+'$ScissorStack;\naccessible field '+g+' guiRenderState Lnet/minecraft/client/renderer/state/gui/GuiRenderState;\n')
+s=rd(B+'ui/Rounds.java')
+s=s.replace('net.minecraft.client.gui.render.state.GuiElementRenderState','net.minecraft.client.renderer.state.gui.GuiElementRenderState').replace('import com.mojang.blaze3d.pipeline.RenderPipeline;\n','').replace('RenderPipeline pipeline()','GuiPipeline pipeline()').replace('t.getTextureView(), t.getSampler()','t.textureView(), t.sampler()').replace('.submitGuiElement(r)','.addGuiElement(r)')
+s=re.sub(r'        Minecraft\.getInstance\(\)\.getTextureManager\(\)\.register\(id, new [^\n]*\n','        dev.pvputils.util.Tex.put(id, img);\n',s); wr(B+'ui/Rounds.java',s)

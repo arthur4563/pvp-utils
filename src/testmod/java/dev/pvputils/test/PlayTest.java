@@ -31,7 +31,7 @@ final class PlayTest {
         l.add(new CosTest.Shot("sky_schnee", 14, () -> { c().playWeather = 3; }));
         l.add(new CosTest.Shot("sky_aurora", 14, () -> { c().playWeather = 1; c().playTimeOfDay = 180; c().playAurora = true; look(mc, 180, -26); }));
         long[] best = {Long.MAX_VALUE, Long.MAX_VALUE}; for (int i = 0; i < 30; i++) l.add(new CosTest.Shot(null, 1, () -> { long t = dev.pvputils.play.Sky.took, b = dev.pvputils.play.Sky.tookBake; best[0] = Math.min(best[0], b); best[1] = Math.min(best[1], t); }));
-        l.add(new CosTest.Shot(null, 4, () -> ck("Himmel mit Nordlicht und Sternen: berechnen " + best[0] / 1000 + " µs (höchstens 30x pro Sekunde), zeichnen " + best[1] / 1000 + " µs", best[0] < 8_000_000 && best[1] < 3_000_000)));
+        l.add(new CosTest.Shot(null, 4, () -> ck("Himmel mit Nordlicht und Sternen: berechnen " + best[0] / 1000 + " µs (höchstens 30x pro Sekunde), zeichnen " + best[1] / 1000 + " µs, Teile: " + dev.pvputils.play.Sky.testParts(), best[0] < 8_000_000 && best[1] < 3_000_000)));
         l.add(new CosTest.Shot("sky_aurora2", 14, () -> { c().playSky = 0; c().playAuroraColor = 0xFFFF4FA0; c().playAuroraColor2 = 0xFF3B9CFF; look(mc, 150, -48); }));
         l.add(new CosTest.Shot(null, 40, () -> { c().playAurora = false; c().playSky = 2; c().playSkyDay = "tag"; c().playSkyNight = "galaxie"; c().playTimeOfDay = 60; }));
         l.add(new CosTest.Shot("sky_bild_tag", 10, () -> look(mc, 20, -18)));

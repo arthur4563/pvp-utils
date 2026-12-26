@@ -36,7 +36,10 @@ public final class CosRender {
     private CosRender() {}
     /** Wird gerade die Welt gezeichnet (und nicht eine Figur im Inventar)? */
     public static boolean world;
-    public static void begin() { world = true; Cosmetics.sway(MinecraftClient.getInstance()); }
+    public static void begin() {
+        MinecraftClient mc = MinecraftClient.getInstance(); world = true; Cosmetics.sway(mc);
+        pixels = mc.getWindow().getFramebufferHeight() / 2f / (float) Math.tan(Math.toRadians(Math.max(20, mc.options.getFov().getValue()) / 2.)) * Math.max(1, dev.pvputils.play.Play.zoomNow());
+    }
     /** Gezeichnete Flächen (nur für Tests) */
     public static int drawn;
 
@@ -52,48 +55,79 @@ public final class CosRender {
     // ------------------------------------------------------------ Berechnetes wiederverwenden
 
     /** Ein fertig berechnetes Teil: Flächen nach Zeichenart sortiert. */
-    static final class Baked { Def def; long at; int n; Map<RenderLayer, List<Q>> parts; }
+    static final class Baked { Def def; long at; int n; Part[] parts; }
     /** So oft pro Sekunde wird neu berechnet: bei dir 120x, bei anderen je nach Entfernung 70x bis 16x. Gezeichnet wird trotzdem in jedem Bild an der richtigen Stelle. */
     static long every(Look l, double dist2) { return l.self ? 8_300_000L : dist2 < 100 ? 14_000_000L : dist2 < 576 ? 30_000_000L : 60_000_000L; }
     static Baked bake(Look l, int slot, Def d, long every, java.util.function.Supplier<Cos> f) {
         Baked b = l.baked[slot]; long n = System.nanoTime(); if (reuse && b != null && b.def == d && n - b.at < every) return b;
-        b = new Baked(); b.def = d; b.at = n; List<Q> out = f.get().out; b.n = out.size(); b.parts = split(out); return l.baked[slot] = b;
+        b = new Baked(); b.def = d; b.at = n; List<Q> out = f.get().out; b.n = out.size(); b.parts = parts(out); return l.baked[slot] = b;
     }
     /** Nur für Tests: aus = jedes Bild alles neu rechnen */
     public static boolean reuse = true;
     /** Für Tests: ein Bild für dieses Outfit vorbereiten, ohne zu zeichnen. */
     public static void testFrame(Look l, double dist2) {
-        for (Cat k : Cat.values()) { Def d = l.def(k); if (d == null || k == Cat.CAPE || k == Cat.SKIN || k == Cat.TRAIL) continue; int sides = k == Cat.ARMOR || k == Cat.SHOES ? 2 : 1; for (int i = 0; i < sides; i++) { int part = 1 - i * 2; bake(l, k.ordinal() + i * 24, d, every(l, dist2), () -> { Cos g = Cosmetics.state(Cosmetics.canvas(l, k), l, .5f, false); g.part = part; g.far = !l.self && dist2 > 196; d.draw().draw(g); return g; }); } }
+        for (Cat k : Cat.values()) { Def d = l.def(k); if (d == null || k == Cat.CAPE || k == Cat.SKIN || k == Cat.TRAIL) continue; int sides = k == Cat.ARMOR || k == Cat.SHOES ? 2 : 1; for (int i = 0; i < sides; i++) { int part = 1 - i * 2; bake(l, k.ordinal() + i * 24, d, every(l, dist2), () -> { Cos g = Cosmetics.state(Cosmetics.canvas(l, k), l, .5f, false); g.part = part; g.far = !l.self && dist2 > 196; g.mid = !l.self && dist2 > 49; d.draw().draw(g); return g; }); } }
     }
-    static void submit(Baked b, MatrixStack ms, OrderedRenderCommandQueue queue, int light) {
-        drawn += b.n; b.parts.forEach((layer, part) -> queue.getBatchingQueue(part.getFirst().kind().ordinal()).submitCustom(ms, layer, (e, vc) -> { for (Q q : part) quad(vc, e, q, light); }));
-    }
-    static void draw(Baked b, MatrixStack ms, VertexConsumerProvider cons, int light) {
-        drawn += b.n; MatrixStack.Entry e = ms.peek(); b.parts.forEach((layer, part) -> { VertexConsumer vc = cons.getBuffer(layer); for (Q q : part) quad(vc, e, q, light); });
-    }
+    /** Für Tests: welche Teile wie viele Flächen haben */
+    public static String testCount(Look l) { StringBuilder s = new StringBuilder(); for (Baked b : l.baked) if (b != null) { s.append(b.def.cat()).append('/').append(b.def.key()).append(' '); for (Part p : b.parts) { int k = 0; for (boolean x : p.closed) if (x) k++; s.append(p.kind).append(' ').append(p.n).append('(').append(k).append(") "); } s.append("| "); } return s.toString(); }
+    /** Für Tests: alle fertigen Teile dieses Outfits zeichnen. */
+    public static void testDraw(Look l, double dist2, MatrixStack ms, VertexConsumerProvider cons) { for (Baked b : l.baked) if (b != null) draw(b, ms, cons, 0xF000F0); }
+    static void submit(Baked b, MatrixStack ms, OrderedRenderCommandQueue queue, int light) { drawn += b.n; submit(b.parts, ms, queue, light); }
+    static void draw(Baked b, MatrixStack ms, VertexConsumerProvider cons, int light) { drawn += b.n; for (Part p : b.parts) emit(p, ms.peek(), cons.getBuffer(p.layer), light, world); }
 
-    public static void submit(List<Q> l, MatrixStack ms, OrderedRenderCommandQueue queue, int light) {
-        drawn += l.size();
+    public static void submit(List<Q> l, MatrixStack ms, OrderedRenderCommandQueue queue, int light) { drawn += l.size(); submit(parts(l), ms, queue, light); }
+    private static void submit(Part[] parts, MatrixStack ms, OrderedRenderCommandQueue queue, int light) {
         // erst die Modelle, dann die leuchtende Schicht, dann der Schein
-        split(l).forEach((layer, part) -> queue.getBatchingQueue(part.getFirst().kind().ordinal()).submitCustom(ms, layer, (e, vc) -> { for (Q q : part) quad(vc, e, q, light); }));
+        boolean eye = world; for (Part p : parts) queue.getBatchingQueue(p.kind.ordinal()).submitCustom(ms, p.layer, (e, vc) -> emit(p, e, vc, light, eye));
     }
-    static void draw(List<Q> l, MatrixStack ms, VertexConsumerProvider cons, int light) {
-        drawn += l.size();
-        MatrixStack.Entry e = ms.peek();
-        split(l).forEach((layer, part) -> { VertexConsumer vc = cons.getBuffer(layer); for (Q q : part) quad(vc, e, q, light); });
+    static void draw(List<Q> l, MatrixStack ms, VertexConsumerProvider cons, int light) { drawn += l.size(); for (Part p : parts(l)) emit(p, ms.peek(), cons.getBuffer(p.layer), light, false); }
+
+    /** Flächen einer Zeichenart als flache Zahlenreihen: je Fläche 4 Ecken, Richtung nach außen, Bildpunkte (19 Zahlen). */
+    static final class Part { RenderLayer layer; Kind kind; int n; float[] f; int[] c; boolean[] closed; float[] thin; }
+    private static Part[] parts(List<Q> l) {
+        var m = split(l); Part[] r = new Part[m.size()]; int k = 0;
+        for (var en : m.entrySet()) {
+            List<Q> q = en.getValue(); Part p = r[k++] = new Part(); p.layer = en.getKey(); p.kind = q.getFirst().kind(); int n = p.n = q.size(); float[] f = p.f = new float[n * 19]; p.c = new int[n]; p.closed = new boolean[n]; p.thin = new float[n];
+            for (int i = 0, a = 0; i < n; i++, a += 19) {
+                Q x = q.get(i); Vector3f o = x.o(), u = x.u(), v = x.v(), b = x.bend(), d = x.n(); p.c[i] = x.argb(); p.closed[i] = x.closed() || p.kind == Kind.GLOW && b.lengthSquared() < 1e-9f; if (p.kind == Kind.GLOW) { d = new Vector3f(v).cross(u); if (d.lengthSquared() > 1e-14f) d.normalize(); else p.closed[i] = false; } p.thin[i] = Math.min(u.length(), v.length());
+                f[a] = o.x; f[a + 1] = o.y; f[a + 2] = o.z; f[a + 3] = o.x + v.x; f[a + 4] = o.y + v.y; f[a + 5] = o.z + v.z; f[a + 6] = o.x + u.x + v.x + b.x; f[a + 7] = o.y + u.y + v.y + b.y; f[a + 8] = o.z + u.z + v.z + b.z; f[a + 9] = o.x + u.x; f[a + 10] = o.y + u.y; f[a + 11] = o.z + u.z;
+                f[a + 12] = d.x; f[a + 13] = d.y; f[a + 14] = d.z; f[a + 15] = x.u0(); f[a + 16] = x.v0(); f[a + 17] = x.u1(); f[a + 18] = x.v1();
+            }
+        }
+        return r;
     }
-    private static final Vector3f P = new Vector3f(), N = new Vector3f();
-    private static void quad(VertexConsumer vc, MatrixStack.Entry e, Q q, int light) {
-        Vector3f o = q.o(), u = q.u(), v = q.v(), b = q.bend(); int li = q.kind() == Kind.LIT ? light : 0xF000F0, c = q.argb(); var m = e.getPositionMatrix();
-        if (q.kind() == Kind.LIT) e.transformNormal(q.n().x, q.n().y, q.n().z, N); else N.set(0, 1, 0);
-        float nx = N.x, ny = N.y, nz = N.z, u0 = q.u0(), v0 = q.v0(), u1 = q.u1(), v1 = q.v1(); int ov = OverlayTexture.DEFAULT_UV;
-        m.transformPosition(o.x, o.y, o.z, P); float ax = P.x, ay = P.y, az = P.z; m.transformPosition(o.x + v.x, o.y + v.y, o.z + v.z, P); float bx = P.x, by = P.y, bz = P.z;
-        m.transformPosition(o.x + u.x + v.x + b.x, o.y + u.y + v.y + b.y, o.z + u.z + v.z + b.z, P); float cx = P.x, cy = P.y, cz = P.z; m.transformPosition(o.x + u.x, o.y + u.y, o.z + u.z, P); float dx = P.x, dy = P.y, dz = P.z;
-        vc.vertex(ax, ay, az, c, u0, v0, ov, li, nx, ny, nz); vc.vertex(bx, by, bz, c, u0, v1, ov, li, nx, ny, nz); vc.vertex(cx, cy, cz, c, u1, v1, ov, li, nx, ny, nz); vc.vertex(dx, dy, dz, c, u1, v0, ov, li, nx, ny, nz);
-        if (q.kind() != Kind.GLOW) return;
-        // diese Zeichenart zeigt nur die Vorderseite: Rückseite dazu
-        vc.vertex(dx, dy, dz, c, u1, v0, ov, li, nx, ny, nz); vc.vertex(cx, cy, cz, c, u1, v1, ov, li, nx, ny, nz); vc.vertex(bx, by, bz, c, u0, v1, ov, li, nx, ny, nz); vc.vertex(ax, ay, az, c, u0, v0, ov, li, nx, ny, nz);
+    private static final Vector3f EYE = new Vector3f(), N = new Vector3f(); private static final org.joml.Matrix4f INV = new org.joml.Matrix4f();
+    /** eye = die Kamera steht im Nullpunkt (Welt): dann bleiben Rückseiten von geschlossenen Kästen weg und Kanten, die dünner als ein halber Bildpunkt wären. */
+    private static void emit(Part p, MatrixStack.Entry e, VertexConsumer vc, int light, boolean eye) {
+        var m = e.getPositionMatrix(); float[] f = p.f; boolean lit = p.kind == Kind.LIT, glow = p.kind == Kind.GLOW; int li = lit ? light : 0xF000F0, ov = OverlayTexture.DEFAULT_UV; float nx = 0, ny = 1, nz = 0;
+        float a0 = m.m00(), a1 = m.m01(), a2 = m.m02(), b0 = m.m10(), b1 = m.m11(), b2 = m.m12(), c0 = m.m20(), c1 = m.m21(), c2 = m.m22(), t0 = m.m30(), t1 = m.m31(), t2 = m.m32();
+        boolean cull = eye && cull(), back = m.determinant3x3() < 0; float ex = 0, ey = 0, ez = 0, slack = 0, min = 0;
+        if (cull) { m.invertAffine(INV).transformPosition(0, 0, 0, EYE); ex = EYE.x; ey = EYE.y; ez = EYE.z; slack = -.2f / (float) Math.sqrt(b0 * b0 + b1 * b1 + b2 * b2); min = (EYE.length() + slack * 6) * .5f / pixels; cull = Float.isFinite(ex + ey + ez + slack); }
+        for (int i = 0, k = 0; i < p.n; i++, k += 19) {
+            boolean front = true, rear = glow;
+            if (cull && p.closed[i]) {
+                float side = f[k + 12] * (ex - f[k]) + f[k + 13] * (ey - f[k + 1]) + f[k + 14] * (ez - f[k + 2]);
+                if (!glow) { if (p.thin[i] < min || side < slack) continue; } // leuchtende Flächen: nur die Seite zur Kamera
+                else if (side > -slack) { front = !back; rear = back; } else if (side < slack) { front = back; rear = !back; }
+            }
+            if (lit) { e.transformNormal(f[k + 12], f[k + 13], f[k + 14], N); nx = N.x; ny = N.y; nz = N.z; }
+            float x = f[k], y = f[k + 1], z = f[k + 2], ax = a0 * x + b0 * y + c0 * z + t0, ay = a1 * x + b1 * y + c1 * z + t1, az = a2 * x + b2 * y + c2 * z + t2; x = f[k + 3]; y = f[k + 4]; z = f[k + 5]; float bx = a0 * x + b0 * y + c0 * z + t0, by = a1 * x + b1 * y + c1 * z + t1, bz = a2 * x + b2 * y + c2 * z + t2;
+            x = f[k + 6]; y = f[k + 7]; z = f[k + 8]; float cx = a0 * x + b0 * y + c0 * z + t0, cy = a1 * x + b1 * y + c1 * z + t1, cz = a2 * x + b2 * y + c2 * z + t2; x = f[k + 9]; y = f[k + 10]; z = f[k + 11]; float dx = a0 * x + b0 * y + c0 * z + t0, dy = a1 * x + b1 * y + c1 * z + t1, dz = a2 * x + b2 * y + c2 * z + t2;
+            float u0 = f[k + 15], v0 = f[k + 16], u1 = f[k + 17], v1 = f[k + 18]; int c = p.c[i];
+            if (front) { vc.vertex(ax, ay, az, c, u0, v0, ov, li, nx, ny, nz); vc.vertex(bx, by, bz, c, u0, v1, ov, li, nx, ny, nz); vc.vertex(cx, cy, cz, c, u1, v1, ov, li, nx, ny, nz); vc.vertex(dx, dy, dz, c, u1, v0, ov, li, nx, ny, nz); }
+            if (!rear) continue;
+            // diese Zeichenart zeigt nur die Vorderseite: Rückseite dazu
+            vc.vertex(dx, dy, dz, c, u1, v0, ov, li, nx, ny, nz); vc.vertex(cx, cy, cz, c, u1, v1, ov, li, nx, ny, nz); vc.vertex(bx, by, bz, c, u0, v1, ov, li, nx, ny, nz); vc.vertex(ax, ay, az, c, u0, v0, ov, li, nx, ny, nz);
+        }
     }
+    /** So viele Bildpunkte ist ein Block in einem Block Abstand groß. */
+    private static float pixels = 800;
+    /** Nur für Tests: aus = alles zeichnen */
+    public static boolean cullFaces = true;
+    /** Shader-Mods zeichnen die Welt noch einmal aus Sicht der Sonne (Schatten), da müssen alle Seiten dabei sein. */
+    private static final java.lang.reflect.Method SHADOW; private static final Object IRIS; private static final boolean SHADERS = net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("iris");
+    static { java.lang.reflect.Method m = null; Object o = null; if (SHADERS) try { Class<?> k = Class.forName("net.irisshaders.iris.api.v0.IrisApi"); o = k.getMethod("getInstance").invoke(null); m = k.getMethod("isRenderingShadowPass"); } catch (Throwable t) { m = null; } SHADOW = m; IRIS = o; }
+    private static boolean cull() { if (!cullFaces) return false; if (!SHADERS) return true; try { return SHADOW != null && !(boolean) SHADOW.invoke(IRIS); } catch (Throwable t) { return false; } }
 
     /** Richtungen "rechts" und "oben" vom Bildschirm in den Koordinaten von ms, für Bilder, die sich mitdrehen. */
     static void face(Cos g, MatrixStack ms) { face(g, ms, false); }
@@ -163,7 +197,7 @@ public final class CosRender {
         /** Von Minecraft-Einheiten (Gelenk bei x, y) in Skin-Pixel umrechnen. */
         private static void pixels(MatrixStack ms, float x, float y) { ms.multiply(RotationAxis.POSITIVE_X.rotationDegrees(180)); ms.scale(1 / 16f, 1 / 16f, 1 / 16f); ms.translate(-x, -y, 0); }
         private static void piece(MatrixStack ms, OrderedRenderCommandQueue queue, int light, PlayerEntityRenderState s, Look l, Def d, int slot, long every, int part) {
-            submit(bake(l, slot, d, every, () -> { Cos g = Cosmetics.state(Cosmetics.canvas(l, d.cat()), l, Math.min(1, s.limbSwingAmplitude), s.isGliding); g.part = part; g.far = !l.self && s.squaredDistanceToCamera > 14 * 14; face(g, ms); d.draw().draw(g); return g; }), ms, queue, light);
+            submit(bake(l, slot, d, every, () -> { Cos g = Cosmetics.state(Cosmetics.canvas(l, d.cat()), l, Math.min(1, s.limbSwingAmplitude), s.isGliding); g.part = part; g.far = !l.self && s.squaredDistanceToCamera > 14 * 14; g.mid = !l.self && s.squaredDistanceToCamera > 49; face(g, ms); d.draw().draw(g); return g; }), ms, queue, light);
         }
     }
 

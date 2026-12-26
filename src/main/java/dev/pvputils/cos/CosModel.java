@@ -20,7 +20,7 @@ public final class CosModel {
     public interface Anim { void pose(String bone, Matrix4f m); }
     public static final Anim REST = (b, m) -> {};
     /** Fläche: Ecke, Achsen u und v, Richtung nach außen (12 Zahlen), Platz im Atlas, leuchtet? */
-    private record Face(float[] p, float u0, float v0, float u1, float v1, boolean glow) {}
+    private record Face(float[] p, float u0, float v0, float u1, float v1, boolean glow, boolean closed) {}
     private record Bone(String name, int parent, Vector3f pivot, float rx, float ry, float rz, Face[] faces) {}
     private static final Map<String, Bone[]> ALL = new HashMap<>();
 
@@ -52,11 +52,13 @@ public final class CosModel {
         float x = p[0], y = p[1], z = p[2], w = s[0], h = s[1], d = s[2], X = x + w, Y = y + h, Z = z + d;
         // vorne, hinten, links, rechts, oben, unten (wie im Werkzeug)
         float[][] q = {{x, Y, Z, w, 0, 0, 0, -h, 0}, {X, Y, z, -w, 0, 0, 0, -h, 0}, {x, Y, z, 0, 0, d, 0, -h, 0}, {X, Y, Z, 0, 0, -d, 0, -h, 0}, {x, Y, z, w, 0, 0, 0, 0, d}, {x, y, Z, w, 0, 0, 0, 0, -d}};
+        // Kasten mit sechs undurchsichtigen Seiten: seine Rückseiten sieht man nie (steht so im Werkzeug-Ergebnis)
+        boolean closed = c.has("z");
         for (int i = 0; i < 6; i++) {
             if (uv.get(i).isJsonNull()) continue;
             float[] a = f(uv.get(i).getAsJsonArray()), g = q[i]; Vector3f e = m.transformPosition(new Vector3f(g[0], g[1], g[2])), u = m.transformDirection(new Vector3f(g[3], g[4], g[5])), v = m.transformDirection(new Vector3f(g[6], g[7], g[8]));
             Vector3f n = new Vector3f(v).cross(u); if (n.lengthSquared() < 1e-12f) continue; n.normalize();
-            out.add(new Face(new float[]{e.x, e.y, e.z, u.x, u.y, u.z, v.x, v.y, v.z, n.x, n.y, n.z}, a[0] / W, a[1] / H, (a[0] + a[2]) / W, (a[1] + a[3]) / H, a[4] > 0));
+            out.add(new Face(new float[]{e.x, e.y, e.z, u.x, u.y, u.z, v.x, v.y, v.z, n.x, n.y, n.z}, a[0] / W, a[1] / H, (a[0] + a[2]) / W, (a[1] + a[3]) / H, a[4] > 0, closed));
         }
     }
 
@@ -68,7 +70,7 @@ public final class CosModel {
             Bone b = l[i]; Matrix4f m = ms[i] = new Matrix4f(b.parent < 0 ? base : ms[b.parent]);
             m.translate(b.pivot).rotateZ(b.rz).rotateY(b.ry).rotateX(b.rx); anim.pose(b.name, m); m.translate(-b.pivot.x, -b.pivot.y, -b.pivot.z);
             boolean mirror = m.determinant3x3() < 0; float inv = 1 / (float) Math.sqrt(m.m00() * m.m00() + m.m01() * m.m01() + m.m02() * m.m02());
-            for (Face f : b.faces) g.model(m, inv, mirror, f.p, f.u0, f.v0, f.u1, f.v1, f.glow);
+            for (Face f : b.faces) g.model(m, inv, mirror, f.p, f.u0, f.v0, f.u1, f.v1, f.glow, f.closed);
         }
     }
 }

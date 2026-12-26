@@ -109,6 +109,8 @@ public final class TotemPopTracker {
         }
     }
 
+    /** Für Tests */
+    public static void testPop(String name, int pops) { UUID u = UUID.nameUUIDFromBytes(name.getBytes()); Entry e = new Entry(u, name); e.pops = pops; e.lastPopMs = System.currentTimeMillis(); ENTRIES.put(u, e); }
     public static void tick(MinecraftClient mc) {
         tick++;
         if (mc.world == null) { clear(); return; }

@@ -19,8 +19,9 @@ public final class Cos {
     /** LIT = normal beleuchtet, SHINE = leuchtende Schicht darüber, GLOW = Schein-Bild */
     public enum Kind { LIT, SHINE, GLOW }
     /** Fläche: Ecke o, Achsen u (nach rechts) und v (nach unten), n = Richtung nach außen, bend = Verschiebung der vierten Ecke (für Stoff) */
-    public record Q(Identifier tex, Kind kind, Vector3f o, Vector3f u, Vector3f v, Vector3f n, float u0, float v0, float u1, float v1, int argb, Vector3f bend) {
-        Q(Identifier tex, Kind kind, Vector3f o, Vector3f u, Vector3f v, Vector3f n, float u0, float v0, float u1, float v1, int argb) { this(tex, kind, o, u, v, n, u0, v0, u1, v1, argb, NONE); }
+    public record Q(Identifier tex, Kind kind, Vector3f o, Vector3f u, Vector3f v, Vector3f n, float u0, float v0, float u1, float v1, int argb, Vector3f bend, boolean closed) {
+        Q(Identifier tex, Kind kind, Vector3f o, Vector3f u, Vector3f v, Vector3f n, float u0, float v0, float u1, float v1, int argb) { this(tex, kind, o, u, v, n, u0, v0, u1, v1, argb, NONE, false); }
+        Q(Identifier tex, Kind kind, Vector3f o, Vector3f u, Vector3f v, Vector3f n, float u0, float v0, float u1, float v1, int argb, Vector3f bend) { this(tex, kind, o, u, v, n, u0, v0, u1, v1, argb, bend, false); }
         private static final Vector3f NONE = new Vector3f();
     }
     /** Skin für Kumpel-Figuren */
@@ -86,13 +87,13 @@ public final class Cos {
     }
 
     /** Eine Seite aus einem Modell, leuchtende Pixel kommen als zweite Schicht dazu. m = Lage vom Gelenk, inv = 1 / Größe. */
-    void model(Matrix4f m, float inv, boolean mirror, float[] p, float u0, float v0, float u1, float v1, boolean glow) {
+    void model(Matrix4f m, float inv, boolean mirror, float[] p, float u0, float v0, float u1, float v1, boolean glow, boolean closed) {
         if (atlas == null) { int c = mode == 1 ? own : mode == 2 ? rainbow(t) : -1; atlas = c < 0 ? ATLAS : CosSkins.tinted(ATLAS, c); glows = c < 0 ? GLOWS : CosSkins.tinted(GLOWS, c); }
         int c = argb(0xFFFFFF); if (c >>> 24 < 4) return;
         Vector3f o = m.transformPosition(p[0], p[1], p[2], new Vector3f()), u = m.transformDirection(p[3], p[4], p[5], new Vector3f()), v = m.transformDirection(p[6], p[7], p[8], new Vector3f()), n = m.transformDirection(p[9], p[10], p[11], new Vector3f()).mul(inv);
         if (mirror) { o.add(u); u.negate(); float s = u0; u0 = u1; u1 = s; }
-        out.add(new Q(atlas, Kind.LIT, o, u, v, n, u0, v0, u1, v1, c));
-        if (glow) out.add(new Q(glows, Kind.SHINE, o, u, v, n, u0, v0, u1, v1, c));
+        boolean shut = closed && c >>> 24 == 255; out.add(new Q(atlas, Kind.LIT, o, u, v, n, u0, v0, u1, v1, c, Q.NONE, shut));
+        if (glow) out.add(new Q(glows, Kind.SHINE, o, u, v, n, u0, v0, u1, v1, c, Q.NONE, shut));
     }
 
     /** Linie von a nach b, für Vorschauen, bei denen man entlang der Tiefe schaut; w = halbe Dicke. */
@@ -152,6 +153,8 @@ public final class Cos {
     Identifier dyed(Identifier id) { return mode == 0 ? id : CosSkins.tinted(id, mode == 1 ? own : rainbow(t)); }
     /** Weit weg: weniger Einzelheiten zeichnen */
     public boolean far;
+    /** Mittlerer Abstand (ab 7 Blöcken): gebogene Teile etwas gröber */
+    public boolean mid;
     /** Kleine Karte im Menü: man sieht nur die Rückseite, Feinheiten fallen nicht auf */
     public boolean card;
     /** Paarige Teile: 1 = linke Körperseite, -1 = rechte (wird gespiegelt gezeichnet) */

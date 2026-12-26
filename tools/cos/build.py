@@ -13,3 +13,4 @@ json.dump(dict(w=1024, h=h, models=d), open(R + '/cos_models.json', 'w'), separa
 capes_live.make(T + '/cape'); ims = capes.make(T + '/cape'); print('Atlas', h, 'Zeilen', at.y + at.row, 'Quader', sum(len(b['c']) for m in d.values() for b in m), {k: sum(len(b['c']) for b in m) for k, m in d.items()})
 if len(sys.argv) > 1:
     o = Image.new('RGB', (6 * 210, 2 * 330)); [o.paste(a.resize((200, 320)), (i % 6 * 210, i // 6 * 330)) for i, a in enumerate(ims)]; o.save(sys.argv[1] + '/capes.png')
+import subprocess, sys, os; subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'closed.py'), R], check=True)

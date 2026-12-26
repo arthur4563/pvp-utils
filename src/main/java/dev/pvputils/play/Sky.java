@@ -34,6 +34,8 @@ public final class Sky {
 
     /** Rechenzeit vom letzten Bild in Nanosekunden (nur für Tests) */
     public static long took, tookBake;
+    /** Für Tests: Zeichenbefehle und die Zeit bis zum ersten bzw. nach jedem Wechsel */
+    public static String testParts() { StringBuilder s = new StringBuilder(); for (Part p : baked) s.append(p.image ? "Bild" : "Farbe").append(p.n / 4).append(' '); return s.toString(); }
     public static void render(WorldRenderContext ctx) { long t = System.nanoTime(); paint(ctx); took = System.nanoTime() - t; }
     private static void paint(WorldRenderContext ctx) {
         ModConfig c = ModConfig.get(); MinecraftClient mc = MinecraftClient.getInstance(); fog = -1;
@@ -55,10 +57,15 @@ public final class Sky {
             baked = p.parts; tookBake = System.nanoTime() - t0;
         }
         if (c.playSky == 2) fog = imageFog;
+        // Nur Flächen, die im Bild liegen können: Kegel um die Blickrichtung bis in die Bildecken, mit Reserve für Sprint-Sicht und große Flächen
+        double half = Math.tan(Math.toRadians(Math.min(150, mc.options.getFov().getValue() * 1.3) / 2)), wide = half * Math.max(1, mc.getWindow().getFramebufferWidth() / (double) Math.max(1, mc.getWindow().getFramebufferHeight())); float edge = (float) Math.cos(Math.min(Math.PI, Math.atan(Math.hypot(half, wide)) + .21));
         for (Part p : baked) {
             if (p.n == 0) continue; VertexConsumer vc = ctx.consumers().getBuffer(p.layer); float[] f = p.f;
-            if (p.image) for (int i = 0, k = 0; i < p.n; i++, k += 5) vc.vertex(m, f[k] * R, f[k + 1] * R, f[k + 2] * R).texture(f[k + 3], f[k + 4]).color(p.c[i]);
-            else for (int i = 0, k = 0; i < p.n; i++, k += 5) vc.vertex(m, f[k] * R, f[k + 1] * R, f[k + 2] * R).color(p.c[i]);
+            for (int q = 0; q + 3 < p.n; q += 4) {
+                int g = q * 5; boolean seen = f[g] * f[g + 10] + f[g + 1] * f[g + 11] + f[g + 2] * f[g + 12] < .9f; /* sehr große Fläche */ for (int k = g; k < g + 20 && !seen; k += 5) { float x = f[k], y = f[k + 1], z = f[k + 2], d = x * look.x + y * look.y + z * look.z; seen = d >= edge * (float) Math.sqrt(x * x + y * y + z * z); }
+                if (!seen) continue;
+                for (int i = q, k = g; i < q + 4; i++, k += 5) if (p.image) vc.vertex(m, f[k] * R, f[k + 1] * R, f[k + 2] * R).texture(f[k + 3], f[k + 4]).color(p.c[i]); else vc.vertex(m, f[k] * R, f[k + 1] * R, f[k + 2] * R).color(p.c[i]);
+            }
         }
     }
 

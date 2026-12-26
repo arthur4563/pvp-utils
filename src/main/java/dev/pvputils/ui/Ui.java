@@ -82,51 +82,7 @@ public final class Ui {
         int X = Math.round(x * sf), Y = Math.round(y * sf), W = Math.round(x * sf + w * sf) - X, H = Math.round(y * sf + h * sf) - Y;
         if (W <= 0 || H <= 0 || (color >>> 24) == 0) return;
         int R = Math.max(0, Math.min(Math.round(r * sf), Math.min(W, H) / 2));
-        c.getMatrices().pushMatrix();
-        c.getMatrices().scale(1f / sf, 1f / sf);
-        if (R <= 0 || mask == 0) c.fill(X, Y, X + W, Y + H, color);
-        else {
-            // Ecken als fertige, geglättete Kreis-Textur (wenige Zeichenbefehle -> schnell)
-            net.minecraft.util.Identifier tex = circle(R);
-            corner(c, tex, X, Y, R, 0, 0, (mask & 1) != 0, color);
-            corner(c, tex, X + W - R, Y, R, R, 0, (mask & 2) != 0, color);
-            corner(c, tex, X, Y + H - R, R, 0, R, (mask & 4) != 0, color);
-            corner(c, tex, X + W - R, Y + H - R, R, R, R, (mask & 8) != 0, color);
-            if (W - 2 * R > 0) c.fill(X + R, Y, X + W - R, Y + H, color);
-            if (H - 2 * R > 0) {
-                c.fill(X, Y + R, X + R, Y + H - R, color);
-                c.fill(X + W - R, Y + R, X + W, Y + H - R, color);
-            }
-        }
-        c.getMatrices().popMatrix();
-    }
-
-    private static void corner(DrawContext c, net.minecraft.util.Identifier tex, int x, int y, int R, int u, int v, boolean rounded, int color) {
-        if (rounded) c.drawTexture(net.minecraft.client.gl.RenderPipelines.GUI_TEXTURED, tex, x, y, u, v, R, R, 2 * R, 2 * R, color);
-        else c.fill(x, y, x + R, y + R, color);
-    }
-
-    private static final java.util.Map<Integer, net.minecraft.util.Identifier> CIRCLES = new java.util.HashMap<>();
-
-    /** Weißer, kantengeglätteter Kreis mit Radius R (in Bildschirm-Pixeln), einmal erzeugt und dann wiederverwendet. */
-    private static net.minecraft.util.Identifier circle(int R) {
-        net.minecraft.util.Identifier id = CIRCLES.get(R);
-        if (id != null) return id;
-        int d = 2 * R;
-        net.minecraft.client.texture.NativeImage img = new net.minecraft.client.texture.NativeImage(d, d, false);
-        for (int py = 0; py < d; py++) for (int px = 0; px < d; px++) {
-            int cnt = 0;
-            for (int sy = 0; sy < 4; sy++) for (int sx = 0; sx < 4; sx++) {
-                double dx = px + (sx + 0.5) / 4 - R, dy = py + (sy + 0.5) / 4 - R;
-                if (dx * dx + dy * dy <= (double) R * R) cnt++;
-            }
-            img.setColorArgb(px, py, (Math.round(255 * cnt / 16f) << 24) | 0xFFFFFF);
-        }
-        id = net.minecraft.util.Identifier.of("pvputils", "dynamic/circle_" + R);
-        net.minecraft.client.texture.NativeImageBackedTexture t = new net.minecraft.client.texture.NativeImageBackedTexture(() -> "pvputils circle", img);
-        net.minecraft.client.MinecraftClient.getInstance().getTextureManager().registerTexture(id, t);
-        CIRCLES.put(R, id);
-        return id;
+        Rounds.add(c, X, Y, W, H, R, color, mask);
     }
 
     /** Rechteck mit abgerundeten Ecken. */
@@ -141,33 +97,36 @@ public final class Ui {
 
     /** Box mit 1px Rand und eigenem Eckenradius. */
     public static void box(DrawContext c, float x, float y, float w, float h, int bg, int border, float r) {
+        Rounds.begin();
         roundHi(c, x, y, w, h, r, border);
         roundHi(c, x + 1, y + 1, w - 2, h - 2, Math.max(0, r - 1), bg);
+        Rounds.end(c);
     }
 
     /** Weicher Schatten um ein abgerundetes Rechteck. */
     public static void shadow(DrawContext c, float x, float y, float w, float h, float r, int size, int alpha) {
-        int steps = 5;
+        int steps = 5; Rounds.begin();
         for (int k = steps; k >= 1; k--) {
             float i = size * k / (float) steps;
             int a = Math.round(alpha * (1f - k / (float) (steps + 1)) / steps * 1.6f);
             roundHi(c, x - i, y - i + 2, w + 2 * i, h + 2 * i, r + i, a << 24);
         }
+        Rounds.end(c);
     }
 
     public static void toggle(DrawContext c, int x, int y, boolean on) {
-        roundHi(c, x, y, 22, 12, 6, on ? accent() : OFF);
+        Rounds.begin(); roundHi(c, x, y, 22, 12, 6, on ? accent() : OFF);
         float kx = on ? x + 12 : x + 2;
-        roundHi(c, kx, y + 2, 8, 8, 4, 0xFFFFFFFF);
+        roundHi(c, kx, y + 2, 8, 8, 4, 0xFFFFFFFF); Rounds.end(c);
     }
 
     public static void slider(DrawContext c, int x, int y, int w, float frac) {
         frac = Math.max(0, Math.min(1, frac));
-        roundHi(c, x, y + 2.5f, w, 3, 1.5f, OFF);
+        Rounds.begin(); roundHi(c, x, y + 2.5f, w, 3, 1.5f, OFF);
         float fx = x + w * frac;
         roundHi(c, x, y + 2.5f, fx - x, 3, 1.5f, accent());
         roundHi(c, fx - 5, y - 1, 10, 10, 5, withAlpha(accent(), 0x55));
-        roundHi(c, fx - 4, y, 8, 8, 4, 0xFFFFFFFF);
+        roundHi(c, fx - 4, y, 8, 8, 4, 0xFFFFFFFF); Rounds.end(c);
     }
 
     public static void button(DrawContext c, TextRenderer tr, int x, int y, int w, int h, String label, boolean hover, boolean primary) {
