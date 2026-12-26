@@ -6,5 +6,7 @@
   "key.pvputils.emote": "Emote-Rad (halten)",
   "key.pvputils.zoom": "Zoom (halten)",
   "key.pvputils.hitbox": "Hitboxen an/aus",
-  "key.pvputils.dura": "Durability Guard an/aus"
+  "key.pvputils.dura": "Durability Guard an/aus",
+  "key.pvputils.way": "Wegpunkt setzen (Schleichen = Blickpunkt)",
+  "key.pvputils.wayshow": "Wegpunkte an/aus"
 }

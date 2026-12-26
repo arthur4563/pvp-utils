@@ -6,5 +6,7 @@
   "key.pvputils.emote": "Emote wheel (hold)",
   "key.pvputils.zoom": "Zoom (hold)",
   "key.pvputils.hitbox": "Toggle hitboxes",
-  "key.pvputils.dura": "Toggle Durability Guard"
+  "key.pvputils.dura": "Toggle Durability Guard",
+  "key.pvputils.way": "Set waypoint (sneak = where you look)",
+  "key.pvputils.wayshow": "Waypoints on/off"
 }

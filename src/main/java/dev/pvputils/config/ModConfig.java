@@ -114,6 +114,11 @@ public final class ModConfig {
     public boolean hitRainbow = false, hitHurt = true, hitEye = true, hitLook = true;
     public int hitHurtColor = 0xFFFF3B3B, hitEyeColor = 0xFFFF0000, hitLookColor = 0xFF3B6BFF, hitLookLen = 20;
 
+    // ---------- Wegpunkte (die Punkte selbst stehen in pvputils-waypoints.json) ----------
+    public boolean wayEnabled = true;
+    /** Name und Entfernung nur, wenn man ungefähr hinschaut */
+    public boolean wayLook = false;
+
     // ---------- Cape-Manager ----------
     /** Getragener eigener Umhang (Dateiname) und Zuschnitt pro Bild */
     public String capeOwn = "";

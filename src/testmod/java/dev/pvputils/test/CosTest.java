@@ -150,6 +150,7 @@ final class CosTest {
             dev.pvputils.cos.CosRender.reuse = true;
         }));
         if (only.contains("scharf")) SharpTest.add(mc, l);
+        if (only.contains("way")) WayTest.add(mc, l);
         if (only.contains("mess")) PerfTest.add(mc, l);
         if (only.contains("cape")) CapeTest.add(mc, l);
         if (only.contains("sky")) PlayTest.sky(mc, l);

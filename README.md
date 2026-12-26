@@ -12,6 +12,7 @@ Fabric-Mod für Minecraft 1.21.11 (nur Client).
 - **Cosmetics**: 218 eigene 3D-Modelle und Umhänge, Flaggen von über 230 Ländern mit Bewegung (Kopf, Gesicht, Flügel, Schulter, Rüstung, Schwanz, Schuhe, Fußspur, Begleiter, Waffen, Totem), auch mit dem Skin von Freunden
 - **Gameplay**: Fullbright, kein Nebel, klares Wasser, Zoom (C halten), eigene Zeit und eigenes Wetter, realistischer Himmel oder eigene Himmel-Bilder, Nordlichter, Wolken, Partikel, niedriges Feuer, Farbfilter, Schlag-Animation. Alles nur Optik bei dir
 - **Hitboxen**: Form, Farben, Dicke, Füllung, Augen- und Blicklinie mit Vorschau; wie F3+B nie durch Wände und nie bei Unsichtbaren
+- **Wegpunkte**: eigene Markierungen in der Welt (Taste N, beim Schleichen da, wo du hinschaust). Form, Farbe, Größe ab 1 Pixel, Text, Lichtstrahl und Sichtweite einstellbar, nur für dich sichtbar
 - **Durability Guard**: stoppt Werkzeuge kurz vor dem Kaputtgehen (Prozent oder Haltbarkeit, Ausnahmen, Taste)
 - **Pop-Animation**: Größe, Dauer, Höhe und Drehung vom Totem im Bild
 - **Cape-Manager**: eigene Bilder als Umhang, andere mit der Mod sehen sie

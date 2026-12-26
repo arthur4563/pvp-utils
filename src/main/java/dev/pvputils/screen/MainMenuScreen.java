@@ -31,22 +31,22 @@ import java.util.UUID;
 /** Hauptmenü "Seitenleiste": Module links, Einstellungen in der Mitte, Live-Vorschau rechts. */
 public class MainMenuScreen extends Screen {
     private static int lastTab = 0;
-    private static final String[] TABS = {"Blast", "Totem Pops", "Warnungen", "InvSee", "Item Lock", "Effekte", "HUD", "Allgemein", "Auto-Text", "Gameplay", "Hitboxen", "Durability"};
+    private static final String[] TABS = {"Blast", "Totem Pops", "Warnungen", "InvSee", "Item Lock", "Effekte", "HUD", "Allgemein", "Auto-Text", "Gameplay", "Hitboxen", "Durability", "Wegpunkte"};
     /** Reihenfolge in der Seitenleiste */
-    private static final int[] ORDER = {0, 1, 2, 3, 4, 5, 9, 10, 11, 6, 8, 7};
-    private static final String[] TITLES = {"Blast Checker", "Totem Pops", "Warnungen", "InvSee", "Item Lock", "Effekte", "HUD", "Allgemein", "Auto-Text", "Gameplay", "Hitboxen", "Durability Guard"};
+    private static final int[] ORDER = {0, 1, 2, 3, 4, 5, 9, 10, 11, 12, 6, 8, 7};
+    private static final String[] TITLES = {"Blast Checker", "Totem Pops", "Warnungen", "InvSee", "Item Lock", "Effekte", "HUD", "Allgemein", "Auto-Text", "Gameplay", "Hitboxen", "Durability Guard", "Wegpunkte"};
     private static final String[] DESCS = {
             "Färbt Explosionsschutz und Egaps ein", "Zählt, wer wie viele Totems poppt",
             "Kein Totem, Rüstung fast kaputt",
             "Zeigt bei /invsee, was der Gegner hat", "Gesperrte Items kann man nicht droppen",
             "Pop-Effekte und Item-Größen",
             "Listen und Anzeigen verschieben", dev.pvputils.update.Updater.ENABLED ? "Updates, Tasten und Konfig" : "Runden, Menü und Konfig",
-            "Taste drücken = Text oder Befehl senden", "Sicht, Zoom, Himmel, Wetter, Partikel, Farben", "Eigene Hitboxen, Farben und Linien", "Stoppt Werkzeuge, bevor sie kaputtgehen"};
+            "Taste drücken = Text oder Befehl senden", "Sicht, Zoom, Himmel, Wetter, Partikel, Farben", "Eigene Hitboxen, Farben und Linien", "Stoppt Werkzeuge, bevor sie kaputtgehen", "Eigene Markierungen in der Welt"};
     private static final Item[] ICONS = {Items.NETHERITE_CHESTPLATE, Items.TOTEM_OF_UNDYING, Items.BELL,
-            Items.ENDER_EYE, Items.TRIPWIRE_HOOK, Items.FIREWORK_ROCKET, Items.FILLED_MAP, Items.COMPARATOR, Items.WRITABLE_BOOK, Items.GRASS_BLOCK, Items.ARMOR_STAND, Items.DIAMOND_PICKAXE};
+            Items.ENDER_EYE, Items.TRIPWIRE_HOOK, Items.FIREWORK_ROCKET, Items.FILLED_MAP, Items.COMPARATOR, Items.WRITABLE_BOOK, Items.GRASS_BLOCK, Items.ARMOR_STAND, Items.DIAMOND_PICKAXE, Items.COMPASS};
     /** Welche Konfig-Felder "Zurücksetzen" pro Modul auf Standard setzt (Feldname beginnt mit …). */
     private static final String[][] RESET_PREFIX = {{"blast", "egap"}, {"totem"}, {"warn", "armorWarn"}, {"invsee"}, {"lock"}, {"popFx", "hand", "dropped", "ring", "pearl", "sync"},
-            {"hud", "totemHud", "hideOnTab"}, {"update", "accentColor", "round", "menu", "moduleColors", "smoothFont", "darkGlass"}, {"autoText"}, {"play"}, {"hit"}, {"dura"}};
+            {"hud", "totemHud", "hideOnTab"}, {"update", "accentColor", "round", "menu", "moduleColors", "smoothFont", "darkGlass"}, {"autoText"}, {"play"}, {"hit"}, {"dura"}, {"way"}};
     /** Höhe einer Zeile in der Seitenleiste (bei wenig Höhe etwas kleiner). */
     private int NAV_H = 18;
     /** Sichtbare Höhe der Liste links; passt nicht alles hin, kann man sie scrollen */
@@ -64,7 +64,7 @@ public class MainMenuScreen extends Screen {
     private boolean showPreview = true;
     /** Eigene Farbe pro Modul (einstellbar unter Allgemein → Farben). */
     /** Farb-Platz pro Tab (Effekte hat keinen eigenen und nimmt Lila). */
-    private static final int[] COLOR_SLOT = {0, 1, 2, 4, 5, -1, 6, 7, -1, -1, -1, -1};
+    private static final int[] COLOR_SLOT = {0, 1, 2, 4, 5, -1, 6, 7, -1, -1, -1, -1, -1};
     private int moduleColor(int i) { int k = COLOR_SLOT[i]; return k < 0 ? ModConfig.LILA : c().moduleColors.get(k) & 0xFFFFFF; }
     /** Breite der Seitenleiste: 118 normal, 30 kompakt (nur Icons) bei wenig Platz. */
     private int side = 118, navY = 58;
@@ -457,6 +457,14 @@ public class MainMenuScreen extends Screen {
         List<Setting> play = new ArrayList<>(), hit = new ArrayList<>(), dura = new ArrayList<>();
         PlayPages.gameplay(play, () -> peek = System.currentTimeMillis() + 5000, this::build); PlayPages.hitbox(hit, COLORS); PlayPages.dura(dura);
         tabs.add(play); tabs.add(hit); tabs.add(dura);
+        // ---------------- Wegpunkte
+        List<Setting> way = new ArrayList<>();
+        way.add(new Setting.Button("Wegpunkte bearbeiten", "Liste, Form, Farbe, Größe, Text und mehr", "Öffnen", true, () -> client.setScreen(new WaypointScreen(this, null))));
+        way.add(new Setting.Button("Hier setzen", "Neuer Wegpunkt da, wo du stehst", "Setzen", false, () -> { var p = dev.pvputils.play.Waypoints.addHere(); if (p != null) client.setScreen(new WaypointScreen(this, p)); }));
+        way.add(new Setting.Button("Blickpunkt setzen", "Genau auf die Stelle, die du anschaust", "Setzen", false, () -> { var p = dev.pvputils.play.Waypoints.addLook(); if (p != null) client.setScreen(new WaypointScreen(this, p)); }));
+        way.add(new Setting.Toggle("Text nur beim Hinschauen", "Name und Entfernung nur in der Bildmitte", () -> c().wayLook, v -> c().wayLook = v));
+        way.add(new Setting.Button("Tasten ändern", "Setzen (Schleichen = Blickpunkt) und an/aus", "Steuerung…", false, () -> client.setScreen(new net.minecraft.client.gui.screen.option.KeybindsScreen(this, client.options))));
+        tabs.add(way);
 
         // Hauptschalter im Kopf (statt einer Zeile "Modul aktiv")
         masterGet.clear(); masterSet.clear();
@@ -472,6 +480,7 @@ public class MainMenuScreen extends Screen {
         master(() -> c().playEnabled, v -> c().playEnabled = v);
         master(() -> c().hitEnabled, v -> c().hitEnabled = v);
         master(() -> c().duraEnabled, v -> c().duraEnabled = v);
+        master(() -> c().wayEnabled, v -> c().wayEnabled = v);
         for (List<Setting> l : tabs) l.removeIf(st -> st.label.equals("Modul aktiv"));
         tabs.get(4).removeIf(st -> st.label.equals("Übersicht"));
     }
@@ -999,6 +1008,13 @@ public class MainMenuScreen extends Screen {
                 if (h.isDamageable()) { boolean low = dev.pvputils.play.DuraGuard.low(h); int left = dev.pvputils.play.DuraGuard.left(h), pc = left * 100 / h.getMaxDamage(); ctx.drawItem(h, x + 8, y + 15); ctx.drawText(textRenderer, left + " / " + h.getMaxDamage(), x + 30, y + 13, Ui.TEXT, false); ctx.drawText(textRenderer, low ? "gestoppt" : pc + " % übrig", x + 30, y + 25, low ? Ui.RED : Ui.MUTED, false); }
                 else for (var part : textRenderer.wrapLines(Text.literal("Nimm ein Werkzeug in die Hand"), w - 16)) { ctx.drawText(textRenderer, part, x + 8, y + 12, Ui.MUTED, false); y += 11; }
                 y += 54; for (var part : textRenderer.wrapLines(Text.literal("An/aus auch per Taste (Steuerung → BankPvP Mod). Im Kreativmodus greift es nicht."), w)) { ctx.drawText(textRenderer, part, x, y, Ui.MUTED, false); y += 11; }
+            }
+            case "Wegpunkte" -> {
+                int bh = 70, n = 0; Ui.box(ctx, x, y, w, bh, 0xFF1C2330, Ui.fieldBorder(), 8); float g = Ui.guiScale() * ms; var pts = dev.pvputils.play.Waypoints.all(); var show = dev.pvputils.play.Waypoints.fresh();
+                for (var p : pts) if (dev.pvputils.play.Waypoints.here(p)) { n++; show = p; }
+                dev.pvputils.play.Waypoints.draw(ctx, show, (x + w / 2f) * Ui.guiScale(), (y + bh * .6f) * Ui.guiScale(), "34 m", 1, true, 1);
+                for (var part : textRenderer.wrapLines(Text.literal(n == 0 ? "Hier ist noch kein Wegpunkt." : n == 1 ? "1 Wegpunkt in dieser Welt." : n + " Wegpunkte in dieser Welt."), w)) { ctx.drawText(textRenderer, part, x, y + bh + 6, Ui.TEXT, false); y += 11; }
+                for (var part : textRenderer.wrapLines(Text.literal("Nur du siehst sie. Größe ab 1 Pixel, also auch ein ganz kleiner Punkt."), w)) { ctx.drawText(textRenderer, part, x, y + bh + 9, Ui.MUTED, false); y += 11; }
             }
             case "Auto-Text" -> {
                 int n = 0; for (ModConfig.KeyText t : cfg.autoTexts) if (!t.key.isEmpty() && !t.text.isBlank() && n < 6) {

@@ -28,7 +28,7 @@ public final class PvpUtilsClient implements ClientModInitializer {
     public static KeyBinding lockKey;
     public static KeyBinding resetKey;
     public static KeyBinding emoteKey;
-    public static KeyBinding zoomKey, hitKey, duraKey;
+    public static KeyBinding zoomKey, hitKey, duraKey, wayKey, wayShowKey;
 
     @Override
     public void onInitializeClient() {
@@ -47,6 +47,9 @@ public final class PvpUtilsClient implements ClientModInitializer {
         hitKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.pvputils.hitbox", InputUtil.Type.KEYSYM, InputUtil.UNKNOWN_KEY.getCode(), category));
         duraKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.pvputils.dura", InputUtil.Type.KEYSYM, InputUtil.UNKNOWN_KEY.getCode(), category));
 
+        wayKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.pvputils.way", InputUtil.Type.KEYSYM, InputUtil.GLFW_KEY_N, category));
+        wayShowKey = KeyBindingHelper.registerKeyBinding(new KeyBinding("key.pvputils.wayshow", InputUtil.Type.KEYSYM, InputUtil.UNKNOWN_KEY.getCode(), category));
+
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             dev.pvputils.emote.Emotes.tick(client);
             while (emoteKey.wasPressed()) if (client.currentScreen == null && client.player != null) client.setScreen(new dev.pvputils.screen.EmoteWheel());
@@ -63,6 +66,9 @@ public final class PvpUtilsClient implements ClientModInitializer {
             while (resetKey.wasPressed()) dev.pvputils.round.RoundReset.reset("Taste");
             while (hitKey.wasPressed()) if (client.currentScreen == null) dev.pvputils.play.Hitbox.toggle(client);
             while (duraKey.wasPressed()) if (client.currentScreen == null) dev.pvputils.play.DuraGuard.toggle(client);
+            while (wayKey.wasPressed()) if (client.currentScreen == null) dev.pvputils.play.Waypoints.key(client);
+            while (wayShowKey.wasPressed()) if (client.currentScreen == null) dev.pvputils.play.Waypoints.toggle(client);
+            dev.pvputils.play.Waypoints.tick(client);
             while (lockKey.wasPressed()) {
                 if (client.player != null && client.currentScreen == null) {
                     ItemStack s = client.player.getMainHandStack();
@@ -78,6 +84,7 @@ public final class PvpUtilsClient implements ClientModInitializer {
             TotemPopTracker.clear();
             dev.pvputils.hud.PvpHud.popStickyW = 0;
         });
+        HudElementRegistry.addFirst(Identifier.of(MOD_ID, "waypoints"), dev.pvputils.play.Waypoints::hud); // unter der übrigen Anzeige
         HudElementRegistry.addLast(Identifier.of(MOD_ID, "hud"), PvpHud::render);
         InvseeOverlay.register();
 
@@ -94,6 +101,7 @@ public final class PvpUtilsClient implements ClientModInitializer {
         });
         net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents.AFTER_ENTITIES.register(dev.pvputils.play.Sky::render);
         net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents.AFTER_ENTITIES.register(dev.pvputils.play.Hitbox::render);
+        net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents.AFTER_ENTITIES.register(dev.pvputils.play.Waypoints::beams);
         net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents.AFTER_ENTITIES.register(dev.pvputils.fx.NeonRings::render);
         net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents.AFTER_ENTITIES.register(dev.pvputils.fx.PopEffects::render);
         net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents.AFTER_ENTITIES.register(dev.pvputils.fx.PearlTrails::render);
