@@ -489,3 +489,6 @@ wr(w,'accessWidener v2 official\naccessible class '+g+'$ScissorStack\naccessible
 s=rd(B+'ui/Rounds.java')
 s=s.replace('net.minecraft.client.gui.render.state.GuiElementRenderState','net.minecraft.client.renderer.state.gui.GuiElementRenderState').replace('import com.mojang.blaze3d.pipeline.RenderPipeline;\n','').replace('RenderPipeline pipeline()','GuiPipeline pipeline()').replace('t.getTextureView(), t.getSampler()','t.textureView(), t.sampler()').replace('.submitGuiElement(r)','.addGuiElement(r)')
 s=re.sub(r'        Minecraft\.getInstance\(\)\.getTextureManager\(\)\.register\(id, new [^\n]*\n','        dev.pvputils.util.Tex.put(id, img);\n',s); wr(B+'ui/Rounds.java',s)
+# ---- 4.1.0: scharfe Schrift, Farbkreis
+ed('ui/SharpGlyph.java',('com.mojang.blaze3d.textures.GpuTexture','com.mojang.renderpearl.api.textures.GpuTexture'),('RenderSystem.getDevice().createCommandEncoder().writeToTexture(texture, img, 0, 0, x, y, w, h, 0, 0);','img.writeToGpuTexture(RenderSystem.getDevice().createCommandEncoder(), texture, 0, 0, x, y);'))
+if os.environ.get('STRENG'): wr(X+'TtfGlyphMixin.java',rd(X+'TtfGlyphMixin.java').replace(', require = 0',''))

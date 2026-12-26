@@ -35,9 +35,12 @@ final class Rounds implements SimpleGuiElementRenderState {
 
     private Rounds(DrawContext c, Identifier id, int big) {
         this.id = id; var t = MinecraftClient.getInstance().getTextureManager().getTexture(id); texture = TextureSetup.of(t.getGlTextureView(), t.getSampler());
-        pose = new Matrix3x2f(c.getMatrices()); float sf = 1 / Ui.guiScale(); pose.scale(sf, sf); scissor = c.scissorStack.peekLast();
+        pose = flat(c.getMatrices()) ? new Matrix3x2f() : new Matrix3x2f(c.getMatrices()); float sf = 1 / Ui.guiScale(); pose.scale(sf, sf); scissor = c.scissorStack.peekLast();
         iw = big > 0 ? 2f * big : W; ih = big > 0 ? 2f * big : H; wu = big > 0 ? .5f : 1.5f / W; wv = big > 0 ? .5f : 1.5f / H;
     }
+
+    /** Nur verschoben und vergrößert, nicht gedreht: dann wird direkt in Bildschirm-Pixeln gerechnet. */
+    static boolean flat(org.joml.Matrix3x2fc m) { return Math.abs(m.m01()) < 1e-5f && Math.abs(m.m10()) < 1e-5f && m.m00() > 0 && m.m11() > 0; }
 
     /** Alles bis zum passenden end() wird ein Element (Lage und Ausschnitt dürfen sich dazwischen nicht ändern). */
     static void begin() { depth++; }

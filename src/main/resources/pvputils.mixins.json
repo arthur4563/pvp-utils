@@ -11,6 +11,7 @@
     "ClientPlayNetworkHandlerMixin",
     "ClientPlayerEntityMixin",
     "CreativeInventoryScreenMixin",
+    "DrawContextMixin",
     "DuraGuardMixin",
     "ElytraFeatureRendererMixin",
     "EntityRenderManagerMixin",
@@ -42,7 +43,9 @@
     "PlayWeatherMixin",
     "PlayWorldMixin",
     "PlayerEntityRendererMixin",
-    "TextRendererMixin"
+    "TextRendererMixin",
+    "TrueTypeFontMixin",
+    "TtfGlyphMixin"
   ],
   "injectors": {
     "defaultRequire": 1

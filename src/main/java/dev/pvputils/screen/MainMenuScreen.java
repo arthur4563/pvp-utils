@@ -55,7 +55,7 @@ public class MainMenuScreen extends Screen {
     private boolean inNav(double my) { return my >= wy + navY && my < wy + navY + navH; }
     /** Bis dann ist das Menü ausgeblendet („Im Spiel ansehen“) */
     private long peek;
-    private static final String DISCORD = "https://discord.gg/ffnhaKxzAT";
+    private static final String DISCORD = "https://discord.gg/ffnhaKxzAT", DISCORD_TEXT = "discord.gg/ffnhaKxzAT"; // kurz, damit es ohne Verkleinern (und damit scharf) passt
     /** Discord-Link unten links: {x, y, Breite} */
     private int[] link() { return new int[]{wx + 8, wy + wh - 15, side - 14}; }
     /** Größe der Item-Icons in der Seitenleiste (scharf: ganze Bildschirm-Pixel pro Icon-Pixel). */
@@ -407,7 +407,7 @@ public class MainMenuScreen extends Screen {
         gen.add(new Setting.Header("Menü"));
         gen.add(new Setting.Toggle("Glatte Schrift", "Normale Schrift statt Minecraft-Pixelschrift", () -> c().smoothFont, v -> c().smoothFont = v));
         gen.add(new Setting.Cycle("Menü-Stil", "Klassisch, Milchglas hell oder dunkel", new String[]{"Klassisch", "Milchglas hell", "Milchglas dunkel"}, () -> c().menuStyle, v -> c().menuStyle = v));
-        gen.add(new Setting.ColorPick("Farbe dunkles Milchglas", "Farbe fürs ganze Menü bei „Milchglas dunkel“", () -> c().darkGlassColor, v -> c().darkGlassColor = v & 0xFFFFFF));
+        gen.add(new Setting.Wheel("Farbe dunkles Milchglas", "Farbe fürs ganze Menü bei „Milchglas dunkel“", () -> c().darkGlassColor, (x, y) -> openWheel(x, y, () -> c().darkGlassColor, v -> c().darkGlassColor = v & 0xFFFFFF)));
         gen.add(new Setting.Button("GUI-Editor", "Menü verkleinern, vergrößern und verschieben", "Bearbeiten…", true, () -> editMode = true));
         gen.add(new Setting.Slider("Menü-Größe", "Wie groß das ganze Menü ist", 50, 150, () -> c().menuScale, v -> c().menuScale = v, v -> v + " %"));
         gen.add(new Setting.Toggle("Zoom-Animation", "Menü zoomt beim Öffnen auf und beim Schließen zu", () -> c().menuAnimation, v -> c().menuAnimation = v));
@@ -516,10 +516,10 @@ public class MainMenuScreen extends Screen {
     private double edStartX, edStartY, edCenterX, edCenterY;
     private int edStartScale, edStartOffX, edStartOffY;
 
-    private void layoutWindow() {
+    private void layoutWindow() { wheel = null;
         int baseW = Math.min(width - 16, 600), baseH = Math.min(height - 16, 340);
         ms = c().menuScale / 100f;
-        ms = Math.min(ms, Math.min((width - 8f) / baseW, (height - 8f) / baseH));
+        ms = Ui.fontSnap(Math.min(ms, Math.min((width - 8f) / baseW, (height - 8f) / baseH))); // auf eine Größe, bei der die Schrift scharf ist
         lastScale = c().menuScale; lastOffX = c().menuOffX; lastOffY = c().menuOffY;
         ww = baseW;
         wh = baseH;
@@ -533,21 +533,21 @@ public class MainMenuScreen extends Screen {
         navY = compact() ? 36 : 58;
         showPreview = ww >= 520;
         NAV_H = wh < 260 ? 16 : 18;
-        iconScale = Ui.crisp(0.75f);
+        Ui.fontScale = ms; iconScale = Ui.crisp(0.75f);
         int need = (int) Math.ceil(16 * iconScale) + 4;
         if (navY + (TABS.length + 1) * Math.max(NAV_H, need) > wh - 34) { iconScale = Ui.crispDown(0.75f); need = (int) Math.ceil(16 * iconScale) + 4; }
         NAV_H = Math.max(NAV_H, need);
         // bei wenig Höhe Zeilen und Icons kleiner, damit nichts hinter den Knöpfen unten verschwindet
         if (!compact() && wh < 260) navY = 54;
         navH = wh - (showPreview ? 20 : 32) - navY; int room = navH / (TABS.length + 1);
-        if (room < NAV_H) { NAV_H = Math.max(14, room); while (16 * iconScale + 3 > NAV_H && iconScale > .45f) iconScale -= 1 / Ui.guiScale(); iconScale = Math.max(.3f, iconScale); }
+        if (room < NAV_H) { NAV_H = Math.max(14, room); while (16 * iconScale + 3 > NAV_H && iconScale > .45f) iconScale -= 1 / (Ui.guiScale() * ms); iconScale = Math.max(.3f, iconScale); }
         navMax = Math.max(0, (TABS.length + 1) * NAV_H - navH); navScroll = Math.max(0, Math.min(navMax, navScroll));
         int prevW = showPreview ? Math.max(120, Math.min(160, ww / 4)) : 0;
         prevX = wx + ww - prevW;
         listX = wx + side + 18;
         listY = baseListY = wy + 50;
         listW = prevX - listX - 18;
-        listH = baseListH = wh - 50 - 10;
+        listH = baseListH = wh - 50 - 10; Ui.fontScale = 1f;
     }
 
     /** Für den automatischen Test: GUI-Editor an/aus. */
@@ -786,7 +786,8 @@ public class MainMenuScreen extends Screen {
         Ui.headOverride = style() > 0 ? headColor() : 0;
         Ui.MUTED = switch (style()) { case 1 -> 0xFF5F6070; case 2 -> 0xFFB9B4CC; default -> Ui.MUTED_DEFAULT; };
         Ui.OFF = style() == 1 ? 0xFFC9C9D2 : Ui.OFF_DEFAULT;
-        try { renderMenu(ctx, mx, my, delta); } finally {
+        boolean over = wheel != null && wheel.inside(mx, my);
+        try { renderMenu(ctx, over ? -999 : mx, over ? -999 : my, delta); if (wheel != null) { ctx.createNewRootLayer(); wheel.render(ctx, textRenderer, mx, my, Ui.light ? 0xFFF8F7FC : 0xFF000000 | mix(0x17151E, dg(), style() == 2 ? .12f : 0)); } } finally {
             Ui.accentOverride = 0; Ui.smoothActive = false; Ui.TEXT = Ui.TEXT_DEFAULT;
             Ui.light = false; Ui.headOverride = 0; Ui.MUTED = Ui.MUTED_DEFAULT; Ui.OFF = Ui.OFF_DEFAULT;
             ctx.getMatrices().popMatrix();
@@ -877,8 +878,7 @@ public class MainMenuScreen extends Screen {
         ctx.disableScissor();
         if (navMax > 0) { int bh = Math.max(12, navH * navH / (navH + navMax)); Ui.roundHi(ctx, wx + side - 4, wy + navY + (navH - bh) * navScroll / (float) navMax, 2, bh, 1, 0x50808080); }
         if (!compact() && showPreview) { // Discord statt Tasten-Hinweis, anklickbar
-            int[] k = link(); boolean hov = Ui.in(mx, my, k[0], k[1] - 2, k[2], 13); float s = Math.min(1, k[2] / (float) textRenderer.getWidth(DISCORD)); var q = ctx.getMatrices();
-            q.pushMatrix(); q.translate(k[0], k[1] + (1 - s) * 4); q.scale(s, s); ctx.drawText(textRenderer, DISCORD, 0, 0, hov ? Ui.accent() : Ui.MUTED, false); q.popMatrix();
+            int[] k = link(); boolean hov = Ui.in(mx, my, k[0], k[1] - 2, k[2], 13); ctx.drawText(textRenderer, Setting.fit(DISCORD_TEXT, side - 10), k[0], k[1], hov ? Ui.accent() : Ui.MUTED, false);
         }
 
         // ---------- Kopf
@@ -1323,9 +1323,21 @@ public class MainMenuScreen extends Screen {
         try { return clicked(scaled(click), doubled); } finally { Ui.smoothActive = false; Ui.fontScale = 1f; }
     }
 
+    private dev.pvputils.ui.ColorWheel wheel;
+    /** Farbkreis unter (oder über) dem Knopf aufklappen, rechter Rand bei x. */
+    private void openWheel(int x, int y, java.util.function.IntSupplier get, java.util.function.IntConsumer set) {
+        int w = dev.pvputils.ui.ColorWheel.W, h = dev.pvputils.ui.ColorWheel.H, py = y + Setting.H + h <= wy + wh - 4 ? y + Setting.H - 2 : Math.max(wy + 4, Math.min(y - h, wy + wh - h - 4));
+        wheel = new dev.pvputils.ui.ColorWheel(Math.max(wx + 4, x - w), py, get, set);
+    }
+    public dev.pvputils.ui.ColorWheel testWheel() { return wheel; }
+    /** Für Tests: Mitte vom Bedienelement dieser Einstellung (Bildschirm) */
+    public double[] testControl(String label) { layout(); for (Row r : lay) if (r.s().label.equals(label)) return new double[]{(listX + listW - 12) * ms, (listY - (int) scroll + r.y() + 12) * ms}; return null; }
+    private void closeWheel() { wheel = null; ModConfig.save(); }
+
     private boolean clicked(Click click, boolean doubled) {
         if (System.currentTimeMillis() < peek) { peek = 0; return true; }
         double mx = click.x(), my = click.y();
+        if (wheel != null) { active = null; if (click.button() == 0 && (!wheel.inside(mx, my) || wheel.click(mx, my))) closeWheel(); return true; }
         if (click.button() > 1) for (Setting st : visible()) if (st instanceof Setting.KeyText k && k.mouse(click.button())) { ModConfig.save(); return true; }
         if (click.button() != 0) return super.mouseClicked(click, doubled);
         // Suchfeld
@@ -1385,6 +1397,7 @@ public class MainMenuScreen extends Screen {
     @Override
     public boolean mouseDragged(Click click, double dx, double dy) {
         if (editMode) { editorDrag(click.x(), click.y()); return true; }
+        if (wheel != null) { wheel.drag(click.x() / ms, click.y() / ms); return true; }
         if (active != null) { active.drag(click.x() / ms, listX, listW); return true; }
         return super.mouseDragged(click, dx, dy);
     }
@@ -1392,6 +1405,7 @@ public class MainMenuScreen extends Screen {
     @Override
     public boolean mouseReleased(Click click) {
         if (editMode) { if (editDrag != 0) ModConfig.save(); editDrag = 0; return true; }
+        if (wheel != null) { wheel.release(); return true; }
         if (active != null) { active.release(); ModConfig.save(); }
         return super.mouseReleased(click);
     }
@@ -1399,6 +1413,7 @@ public class MainMenuScreen extends Screen {
     @Override
     public boolean mouseScrolled(double mx, double my, double h, double v) {
         if (editMode) { setScale(c().menuScale + (v > 0 ? 5 : -5)); ModConfig.save(); return true; }
+        if (wheel != null) return true;
         if (mx / ms >= wx && mx / ms < wx + side && navMax > 0) { navScroll = Math.max(0, Math.min(navMax, navScroll - (int) (v * 14))); return true; }
         scroll -= v * 16;
         return true;
@@ -1407,6 +1422,7 @@ public class MainMenuScreen extends Screen {
     @Override
     public boolean keyPressed(KeyInput input) {
         if (editMode) { if (input.key() == 256) { editMode = false; ModConfig.save(); } return true; }
+        if (wheel != null) { if (input.key() == 256) closeWheel(); return true; }
         if (searchFocused) {
             int k = input.key();
             if (k == 259) { if (!search.isEmpty()) { search = search.substring(0, search.length() - 1); scroll = 0; } return true; }

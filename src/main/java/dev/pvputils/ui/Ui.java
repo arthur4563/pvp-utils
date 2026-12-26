@@ -35,24 +35,18 @@ public final class Ui {
 
     /** Glatte Schrift (Inter) statt Pixelschrift, solange true. */
     public static boolean smoothActive = false;
-    private static final net.minecraft.text.StyleSpriteSource.Font[] SMOOTH = new net.minecraft.text.StyleSpriteSource.Font[7];
-
-    private static final net.minecraft.text.StyleSpriteSource.Font[] SMOOTH_BIG = new net.minecraft.text.StyleSpriteSource.Font[7];
+    /** Für diese Schrifthöhen (in Bildschirm-Pixeln) gibt es Schrift-Dateien: 8 bis 32, dann in Vierer-Schritten bis 48 (tools/font/make.py) */
+    private static int size(int p) { return p <= 8 ? 8 : p <= 32 ? p : Math.min(48, p / 4 * 4); }
+    private static final net.minecraft.text.StyleSpriteSource.Font[] SMOOTH = new net.minecraft.text.StyleSpriteSource.Font[49], SMOOTH_BIG = new net.minecraft.text.StyleSpriteSource.Font[49];
+    /** Größter Faktor bis s, bei dem die Schrift genau aufs Pixelraster passt. */
+    public static float fontSnap(float s) { float g = guiScale() * 8; int p = (int) Math.floor(g * s + .01f); return p < 8 ? s : size(p) / g; }
 
     /** Große glatte Schrift für Titel (in Titelgröße erzeugt statt hochskaliert, damit sie scharf bleibt). */
-    public static net.minecraft.text.StyleSpriteSource.Font bigFont() {
-        int n = Math.round(guiScale() * fontScale);
-        n = Math.max(1, Math.min(6, n));
-        if (SMOOTH_BIG[n] == null) SMOOTH_BIG[n] = new net.minecraft.text.StyleSpriteSource.Font(net.minecraft.util.Identifier.of("pvputils", "smoothbig" + n));
-        return SMOOTH_BIG[n];
-    }
-
-    /** Glatte Schrift in der Auflösung der aktuellen GUI-Größe (sonst wirkt sie bei GUI 3/4 pixelig). */
-    public static net.minecraft.text.StyleSpriteSource.Font smoothFont() {
-        int n = Math.round(guiScale() * fontScale);
-        n = Math.max(1, Math.min(6, n));
-        if (SMOOTH[n] == null) SMOOTH[n] = new net.minecraft.text.StyleSpriteSource.Font(net.minecraft.util.Identifier.of("pvputils", "smooth" + n));
-        return SMOOTH[n];
+    public static net.minecraft.text.StyleSpriteSource.Font bigFont() { return font(SMOOTH_BIG, "smoothbig"); }
+    /** Glatte Schrift in der Auflösung der aktuellen GUI- und Menü-Größe. */
+    public static net.minecraft.text.StyleSpriteSource.Font smoothFont() { return font(SMOOTH, "smooth"); }
+    private static net.minecraft.text.StyleSpriteSource.Font font(net.minecraft.text.StyleSpriteSource.Font[] a, String name) {
+        int n = size(Math.round(8 * guiScale() * fontScale)); if (a[n] == null) a[n] = new net.minecraft.text.StyleSpriteSource.Font(net.minecraft.util.Identifier.of("pvputils", name + n)); return a[n];
     }
 
     /** Farbe des gerade offenen Moduls im Menü (0 = normale Akzentfarbe). */
@@ -78,10 +72,11 @@ public final class Ui {
 
     /** Wie roundHi, aber nur die Ecken aus mask sind rund (1 = oben links, 2 = oben rechts, 4 = unten links, 8 = unten rechts). */
     public static void roundHi(DrawContext c, float x, float y, float w, float h, float r, int color, int mask) {
-        float sf = guiScale();
-        int X = Math.round(x * sf), Y = Math.round(y * sf), W = Math.round(x * sf + w * sf) - X, H = Math.round(y * sf + h * sf) - Y;
+        // echte Bildschirm-Pixel, Verschieben und Verkleinern vom Menü mitgerechnet: so bleiben Kanten und Ecken immer scharf
+        var m = c.getMatrices(); boolean flat = Rounds.flat(m); float g = guiScale(), sx = flat ? m.m00 * g : g, sy = flat ? m.m11 * g : g, ox = flat ? m.m20 * g : 0, oy = flat ? m.m21 * g : 0;
+        int X = Math.round(x * sx + ox), Y = Math.round(y * sy + oy), W = Math.round((x + w) * sx + ox) - X, H = Math.round((y + h) * sy + oy) - Y;
         if (W <= 0 || H <= 0 || (color >>> 24) == 0) return;
-        int R = Math.max(0, Math.min(Math.round(r * sf), Math.min(W, H) / 2));
+        int R = Math.max(0, Math.min(Math.round(r * sx), Math.min(W, H) / 2));
         Rounds.add(c, X, Y, W, H, R, color, mask);
     }
 
@@ -159,19 +154,19 @@ public final class Ui {
      * So bleiben Pixelschrift und Item-Icons scharf und gleichmäßig (keine "krummen" Pixel).
      */
     public static float crisp(float s) {
-        float sf = guiScale();
+        float sf = guiScale() * fontScale;
         return Math.max(1, Math.round(s * sf)) / sf;
     }
 
     /** Wie crisp, aber nie größer als s (zum Einpassen in den Platz). */
     public static float crispDown(float s) {
-        float sf = guiScale();
+        float sf = guiScale() * fontScale;
         return Math.max(1, (int) Math.floor(s * sf + 1e-4f)) / sf;
     }
 
     /** Position auf das Bildschirm-Pixelraster legen. */
     public static float snap(float v) {
-        float sf = guiScale();
+        float sf = guiScale() * fontScale;
         return Math.round(v * sf) / sf;
     }
 

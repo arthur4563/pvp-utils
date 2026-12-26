@@ -1,0 +1,19 @@
+{
+ "providers": [
+  {
+   "type": "ttf",
+   "file": "pvputils:inter.ttf",
+   "size": 8.0,
+   "oversample": 1.5,
+   "shift": [
+    0.0,
+    0.6666666666666666
+   ],
+   "skip": "\ue9f1"
+  },
+  {
+   "type": "reference",
+   "id": "minecraft:default"
+  }
+ ]
+}

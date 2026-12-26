@@ -108,7 +108,7 @@ public abstract class Setting {
             Ui.box(c, bx, y + 4, bw, 17, Ui.fieldBg(hover), Ui.fieldBorder(), 6);
             int i = Math.floorMod(get.getAsInt(), options.length);
             c.drawText(tr(), options[i], bx + 6, y + 9, Ui.TEXT, false);
-            c.drawText(tr(), "▸", bx + bw - 10, y + 9, Ui.MUTED, false);
+            c.drawText(tr(), "›", bx + bw - 10, y + 9, Ui.MUTED, false);
         }
         @Override public boolean click(double mx, double my, int x, int y, int w) {
             set.accept(Math.floorMod(get.getAsInt() + 1, options.length)); return true;
@@ -194,6 +194,23 @@ public abstract class Setting {
             set.accept(hue(Math.max(0f, Math.min(0.999f, f))));
         }
         @Override public void release() { dragging = false; }
+    }
+
+    /** Farbe auf einem Knopf, der den Farbkreis aufklappt. */
+    public static class Wheel extends Setting {
+        public interface Open { void at(int x, int y); }
+        private final IntSupplier get; private final Open open;
+        public Wheel(String l, String d, IntSupplier get, Open open) { super(l, d); this.get = get; this.open = open; }
+        private static final String TEXT = "Farbe wählen";
+        private int bw() { return tr().getWidth(TEXT) + 32; }
+        @Override protected int controlWidth(int w) { return bw(); }
+        @Override protected void renderControl(DrawContext c, int x, int y, int w, int mx, int my) {
+            int bw = bw(), bx = x + w - bw; boolean hover = Ui.in(mx, my, bx, y + 4, bw, 17);
+            Ui.box(c, bx, y + 4, bw, 17, Ui.fieldBg(hover), Ui.fieldBorder(), 6);
+            Ui.roundHi(c, bx + 5, y + 7, 11, 11, 5.5f, Ui.light ? 0x33000000 : 0xFFFFFFFF); Ui.roundHi(c, bx + 6, y + 8, 9, 9, 4.5f, 0xFF000000 | get.getAsInt());
+            c.drawText(tr(), TEXT, bx + 22, y + 9, Ui.TEXT, false);
+        }
+        @Override public boolean click(double mx, double my, int x, int y, int w) { if (!Ui.in(mx, my, x + w - bw(), y + 4, bw(), 17)) return false; open.at(x + w, y); return true; }
     }
 
     public static class Button extends Setting {
